@@ -14,7 +14,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { forkJoin, of } from 'rxjs';
-import { catchError, distinctUntilChanged, finalize, startWith, debounceTime, switchMap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, finalize, startWith, debounceTime, map, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SharedModule } from 'src/app/theme/shared/shared.module';
@@ -47,9 +47,10 @@ import { ServiciosService } from 'src/app/demo/catalogos/servicios/servicios.ser
 import { CentroCostoService } from 'src/app/demo/administracion/centro-costo/centro-costo.service';
 import { calculateFiscalTotals } from 'src/app/core/config/fiscal.utils';
 import { FISCAL_CONFIG } from 'src/app/core/config/fiscal.config';
+import { normalizePmsDateDDMMYYYY } from 'src/app/core/utils/pms-date.util';
 import type {
-  ConfirmarFacturaPayload,
-  ConfirmarFacturaResponse,
+  FacturacionFdeskPayload,
+  FacturacionFdeskResponse,
   DetalleForm,
   LineaCalculo,
   NuevaFacturaForm,
@@ -106,7 +107,7 @@ export class NuevaFacturaComponent implements OnInit {
   private readonly centroCostoService            = inject(CentroCostoService);
   private readonly auth                          = inject(AuthService);
 
-  private readonly apiUrl = `${environment.apiUrl}/facturacion/confirmar`;
+  private readonly apiUrl = `${environment.apiUrl}/facturacion-fdesk`;
 
   readonly empresa = this.empresaContext.empresa;
 
@@ -222,6 +223,7 @@ export class NuevaFacturaComponent implements OnInit {
   showConfirmModal         = false;
   errorMessage             : string | null = null;
   successMessage           : string | null = null;
+  facturaTipo              = '';
   facturaSerie             = '';
   facturaNumero            = '';
   locked                   = false;
@@ -509,7 +511,7 @@ export class NuevaFacturaComponent implements OnInit {
 
   verDocumento(): void {
     if (!this.facturaNumero) return;
-    const tipo = this.form.controls.tipDocu.value;
+    const tipo = this.facturaTipo || this.form.controls.tipDocu.value;
     const serie = this.facturaSerie || '000';
     this.router.navigate([this.documentoRoute, tipo, serie, this.facturaNumero]);
   }
@@ -999,7 +1001,7 @@ export class NuevaFacturaComponent implements OnInit {
     console.log('POST Factura payload', payload);
 
     this.http
-      .post<ConfirmarFacturaResponse>(this.apiUrl, payload)
+      .post<FacturacionFdeskResponse>(this.apiUrl, payload)
       .pipe(
         finalize(() => {
           this.isSubmitting = false;
@@ -1008,20 +1010,28 @@ export class NuevaFacturaComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: (response) => this.handleSuccess(response),
+        next: (response) => {
+          if (response?.success === false) {
+            this.errorMessage = response.message || response.mensaje || response.respuesta || 'No se pudo confirmar la factura.';
+            return;
+          }
+          this.handleSuccess(response);
+        },
         error: (error: HttpErrorResponse) => {
-          this.errorMessage = error.error?.mensaje || error.error?.respuesta || error.message || 'No se pudo confirmar la factura.';
+          this.errorMessage = error.error?.message || error.error?.mensaje || error.error?.respuesta || error.message || 'No se pudo confirmar la factura.';
         }
       });
   }
 
-  private handleSuccess(response: ConfirmarFacturaResponse): void {
-    const serie = response?.serie ?? response?.data?.serie ?? '';
-    const numero = response?.numero ?? response?.data?.numero ?? '';
+  private handleSuccess(response: FacturacionFdeskResponse): void {
+    this.facturaTipo = response?.data?.tipoDocumento || response?.tipoDocumento || this.form.controls.tipDocu.value;
+    const serie = response?.data?.serieDocumento || response?.data?.serie || response?.serieDocumento || response?.serieDocu || '000';
+    const numero = response?.data?.numeroDocumento || response?.data?.numero || response?.numeroDocumento || response?.numDocu || '';
     this.facturaSerie = serie;
     this.facturaNumero = numero;
 
     this.successMessage =
+      response?.message ||
       response?.mensaje ||
       response?.respuesta ||
       'Factura confirmada correctamente.';
@@ -1117,9 +1127,9 @@ export class NuevaFacturaComponent implements OnInit {
 
   private resolveServicioCatalogInfo(servicio: ServicioListaPrecioItem) {
     const base = this.buildServicioCatalogInfo(servicio);
-    const hasRequiredData = !!base.areaProdu && !!base.area && !!base.uMedida && base.porImp > 0;
+    const hasRequiredData = !!base.areaProdu && !!base.area && !!base.uMedida;
     if (hasRequiredData) {
-      return of(base);
+      return this.resolveServicioCentroCosto(base);
     }
 
     const codServicio = (servicio.codigoServicio || '').toString().trim();
@@ -1137,20 +1147,25 @@ export class NuevaFacturaComponent implements OnInit {
           porImp: base.porImp
         });
 
-        if (catalogInfo.porImp > 0 || !catalogInfo.areaProdu) {
-          return of(catalogInfo);
-        }
-
-        return this.centroCostoService.getByCodigo(catalogInfo.areaProdu).pipe(
-          switchMap((centroCosto) =>
-            of({
-              ...catalogInfo,
-              porImp: this.resolveCentroCostoTaxPercent(centroCosto?.impuesto, centroCosto?.impuestoValor)
-            })
-          ),
-          catchError(() => of({ ...catalogInfo, porImp: this.getDefaultTaxPercent() }))
-        );
+        return this.resolveServicioCentroCosto(catalogInfo);
       })
+    );
+  }
+
+  private resolveServicioCentroCosto(catalogInfo: ServicioDetalleCatalogInfo) {
+    if (!catalogInfo.areaProdu) {
+      return of(catalogInfo);
+    }
+
+    return this.centroCostoService.getByCodigo(catalogInfo.areaProdu).pipe(
+      map((centroCosto) => ({
+        ...catalogInfo,
+        porImp: this.resolveCentroCostoTaxPercent(centroCosto?.impuesto, centroCosto?.impuestoValor)
+      })),
+      catchError(() => of({
+        ...catalogInfo,
+        porImp: catalogInfo.porImp > 0 ? catalogInfo.porImp : this.getDefaultTaxPercent()
+      }))
     );
   }
 
@@ -2378,88 +2393,105 @@ export class NuevaFacturaComponent implements OnInit {
     return trimmed;
   }
 
-  private buildPayload(): ConfirmarFacturaPayload {
+  private buildPayload(): FacturacionFdeskPayload {
     const value = this.form.getRawValue();
-    const fechaDocu = this.formatDateForSql(value.fechaDocu);
+    const fechaDocu = normalizePmsDateDDMMYYYY(value.fechaDocu);
+    const firstPayment = this.pagosArray.controls[0]?.getRawValue();
     const detalle = this.detalleArray.controls.map((group, index) => {
       const raw = group.getRawValue();
-      const pUndLst = this.toNumber(raw.pUndLst);
-      const porImp = this.toNumber(raw.porImp);
-      const uniSinImp = this.modoReserva
-        ? this.toNumber(raw.uniSinImp || raw.pUndLst)
-        : this.getUnitPriceWithoutTax(pUndLst, porImp);
+      const calculated = this.lineasCalculo[index] ?? { subtotal: 0, descuento: 0, neto: 0, impuesto: 0, total: 0 };
 
       return {
-        orden           : index + 1,
-        fechaConsumo    : this.formatDateForSql(raw.fechaConsumo || value.fechaDocu),
-        codProdu        : raw.codProdu,
-        areaProdu       : raw.areaProdu,
-        descripcion     : raw.descripcion,
-        cantidad        : this.toNumber(raw.cantidad),
-        uMedida         : raw.uMedida,
-        pUndLst         ,
-        uniSinImp       ,
-        porDescu        : this.toNumber(raw.porDescu),
-        porImp          ,
-        porExonera      : this.toNumber(raw.porExonera),
-        mtoImpVarios    : this.toNumber(raw.mtoImpVarios),
-        almacen         : raw.almacen,
-        area            : raw.area,
-        tipComanda      : raw.tipComanda,
-        comanda         : raw.comanda,
-        pntVenta        : value.pntVenta,
-        mozo            : raw.mozo,
-        numHabita       : raw.numHabita,
-        lstPrecio       : (raw.lstPrecio || value.listaPrecio || '').toString(),
-        planTarifa      : (raw.planTarifa || value.planTarifario || '').toString()
+        orden        : index + 1,
+        fecha        : normalizePmsDateDDMMYYYY(raw.fechaConsumo || value.fechaDocu),
+        grupo        : raw.areaProdu,
+        codConsumo   : raw.codProdu,
+        nomConsumo   : raw.descripcion,
+        cantidad     : this.toNumber(raw.cantidad),
+        precio       : this.toNumber(raw.pUndLst),
+        subTotal     : calculated.subtotal,
+        porDescuento : this.toNumber(raw.porDescu),
+        descuento    : calculated.descuento,
+        neto         : calculated.neto,
+        impuest      : calculated.impuesto,
+        total        : calculated.total,
+        tipNPedido   : raw.tipComanda,
+        numNPedido   : raw.comanda,
+        codMozo      : raw.mozo,
+        pntVenta     : value.pntVenta,
+        almacen      : raw.almacen,
+        incluido     : '',
+        moneda       : value.moneda,
+        operador     : value.operador
       };
     });
 
-    const pagos = this.mostrarPagos
+    const frmPago = this.mostrarPagos
       ? this.pagosArray.controls.map((group, index) => {
           const raw = group.getRawValue();
           return {
-            orden         : index + 1,
-            frmPago       : raw.frmPago,
-            tipo          : raw.tipo,
-            moneda        : raw.moneda,
-            monto         : this.toNumber(raw.monto),
-            tCambio       : this.toNumber(raw.tCambio || value.tCambio),
-            referencia    : raw.referencia,
-            numTarjeta    : raw.numTarjeta,
-            vencimiento   : this.normalizeCardExpiry(raw.vencimiento)
+            orden       : index + 1,
+            frmPago     : raw.frmPago,
+            tipo        : raw.tipo,
+            numTarjeta  : raw.numTarjeta,
+            moneda      : raw.moneda,
+            monto       : this.toNumber(raw.monto),
+            vencimiento : this.normalizeCardExpiry(raw.vencimiento),
+            mtoTotal    : this.round(this.convertAmountToDocCurrency(this.toNumber(raw.monto), raw.moneda)),
+            tCambio     : this.toNumber(raw.tCambio || value.tCambio)
           };
         })
       : [];
 
     return {
-      tipDocu           : value.tipDocu,
-      codCliente        : value.codCliente,
-      rucCliente        : value.rucCliente,
-      nomCliente        : value.nomCliente,
-      condicionVenta    : value.condicionVenta,
-      codReserva        : value.codReserva,
-      fechaInicio       : this.formatDateForSql(value.fechaInicio),
-      fechaFin          : this.formatDateForSql(value.fechaFin),
-      voucherRsv        : value.voucherRsv,
-      nProveedor        : value.nProveedor,
-      habitacion        : value.habitacion,
-      master            : value.master,
-      fechaDocu         ,
-      pntVenta          : value.pntVenta,
-      numMesa           : value.numMesa,
-      numPax            : this.toNumber(value.numPax),
-      codVendedor       : value.codVendedor,
-      moneda            : value.moneda,
-      tCambio           : this.toNumber(value.tCambio),
-      codigoActividad   : this.normalizeCodigoActividad(value.codigoActividad),
-      observacion       : value.observacion,
-      operador          : value.operador,
-      detalle           ,
-      pagos             ,
-      respuesta         : value.respuesta,
-      serie             : value.serie,
-      numero            : value.numero
+      proceso      : 1,
+      tipDocu      : value.tipDocu,
+      serieDocu    : value.serie,
+      numDocu      : value.numero || 'GENERA',
+      codCliente   : value.codCliente,
+      rucClie      : value.rucCliente,
+      nomClie      : value.nomCliente,
+      direccion    : (this.selectedCliente?.direccion || '').toString().trim(),
+      numInterno   : '',
+      codReserva   : value.codReserva,
+      habita       : value.habitacion,
+      master       : value.master,
+      fechaDocu    : fechaDocu,
+      fechaPago    : fechaDocu,
+      fechaVen     : fechaDocu,
+      subTotal     : this.resumen.subtotal,
+      descuento    : this.resumen.descuento,
+      neto         : this.resumen.neto,
+      impuesto     : this.resumen.impuesto,
+      exonera      : 0,
+      totDocumento : this.resumen.total,
+      totPago      : this.mostrarPagos ? this.pagosTotal : 0,
+      totPropina   : 0,
+      pntVenta     : value.pntVenta,
+      codVendedor  : value.codVendedor,
+      moneda       : value.moneda,
+      tCambio      : this.toNumber(value.tCambio),
+      estado       : 'P',
+      formaPago    : firstPayment?.frmPago || '',
+      numCuenta    : 0,
+      tipo         : firstPayment ? 'CONTADO' : '',
+      tipNdp       : '',
+      numeroNdp    : '',
+      operador     : value.operador,
+      detDocumento : detalle,
+      frmPago,
+      infoReserva  : [{
+        ppV14_TipoDocu   : '',
+        ppV14_Serie      : '',
+        ppV14_NumDocu    : '',
+        ppV14_CodReserva : value.codReserva,
+        ppV14_FechaIni   : normalizePmsDateDDMMYYYY(value.fechaInicio),
+        ppV14_FechaFin   : normalizePmsDateDDMMYYYY(value.fechaFin),
+        ppV14_VoucherRsv : value.voucherRsv,
+        ppV14_Observacion: value.observacion,
+        ppV14_NProveedor : value.nProveedor,
+        ppV14_CActividad : this.normalizeCodigoActividad(value.codigoActividad)
+      }]
     };
   }
 
@@ -2532,24 +2564,6 @@ export class NuevaFacturaComponent implements OnInit {
 
   private formatCodigoActividadDisplay(value: string | null | undefined): string {
     return (value ?? '').toString().trim();
-  }
-
-  private formatDateForSql(value: string): string {
-    const trimmed = (value || '').toString().trim();
-    if (!trimmed) return '';
-
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-    if (isoMatch) {
-      return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-    }
-
-    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-    if (slashMatch) {
-      const [, day, month, year] = slashMatch;
-      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-    }
-
-    return trimmed;
   }
 
   private syncPuntoVentaLock(): void {

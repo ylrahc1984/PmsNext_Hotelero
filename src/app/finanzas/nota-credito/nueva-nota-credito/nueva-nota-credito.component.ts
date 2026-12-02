@@ -610,21 +610,18 @@ export class NuevaNotaCreditoComponent implements OnInit {
   }
 
   private validateDocumentoParaNotaCredito(header: DocumentoRecord): string {
-    const estadoDocumento = this.readString(header, 'estDocu', 'ppV00_EstadoDocumento', 'PPV00_EstadoDocumento').toUpperCase();
-    const estadoElectronico = this.readString(
-      header,
-      'estDocu',
-      'ppV15_EstadoElectronico',
-      'PPV15_EstadoElectronico'
-    ).toUpperCase();
+    const estadoDocumento = this.readString(header, 'ppV15_Estado_Comprobante').toUpperCase();
 
     if (this.isDocumentoAnulado(estadoDocumento)) {
       return 'No se puede aplicar nota de crédito a un documento anulado.';
     }
-    if (estadoElectronico === 'RECHAZADO') {
+    if (estadoDocumento === 'RECHAZADO') {
       return 'No se puede aplicar nota de crédito a un documento rechazado.';
     }
- 
+    if (estadoDocumento !== 'ACEPTADO') {
+      return 'La nota de crédito solo aplica para documentos aceptados.';
+    }
+
     return '';
   }
 

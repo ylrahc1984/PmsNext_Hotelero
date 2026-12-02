@@ -88,80 +88,110 @@ export interface TotalesResumen {
   total       : number;
 }
 
-export interface ConfirmarFacturaResponse {
-  serie     ?: string;
-  numero    ?: string;
-  mensaje   ?: string;
-  respuesta ?: string;
+export interface FacturacionFdeskDetalle {
+  orden        : number;
+  fecha        : string;
+  grupo        : string;
+  codConsumo   : string;
+  nomConsumo   : string;
+  cantidad     : number;
+  precio       : number;
+  subTotal     : number;
+  porDescuento : number;
+  descuento    : number;
+  neto         : number;
+  impuest      : number;
+  total        : number;
+  tipNPedido   : string;
+  numNPedido   : string;
+  codMozo      : string;
+  pntVenta     : string;
+  almacen      : string;
+  incluido     : string;
+  moneda       : string;
+  operador     : string;
+}
+
+export interface FacturacionFdeskPago {
+  orden       : number;
+  frmPago     : string;
+  tipo        : string;
+  numTarjeta  : string;
+  moneda      : string;
+  monto       : number;
+  vencimiento : string;
+  mtoTotal    : number;
+  tCambio     : number;
+}
+
+export interface FacturacionFdeskInfoReserva {
+  ppV14_TipoDocu   : string;
+  ppV14_Serie      : string;
+  ppV14_NumDocu    : string;
+  ppV14_CodReserva : string;
+  ppV14_FechaIni   : string;
+  ppV14_FechaFin   : string;
+  ppV14_VoucherRsv : string;
+  ppV14_Observacion: string;
+  ppV14_NProveedor : string;
+  ppV14_CActividad : string;
+}
+
+export interface FacturacionFdeskPayload {
+  proceso      : number;
+  tipDocu      : string;
+  serieDocu    : string;
+  numDocu      : string;
+  codCliente   : string;
+  rucClie      : string;
+  nomClie      : string;
+  direccion    : string;
+  numInterno   : string;
+  codReserva   : string;
+  habita       : string;
+  master       : string;
+  fechaDocu    : string;
+  fechaPago    : string;
+  fechaVen     : string;
+  subTotal     : number;
+  descuento    : number;
+  neto         : number;
+  impuesto     : number;
+  exonera      : number;
+  totDocumento : number;
+  totPago      : number;
+  totPropina   : number;
+  pntVenta     : string;
+  codVendedor  : string;
+  moneda       : string;
+  tCambio      : number;
+  estado       : string;
+  formaPago    : string;
+  numCuenta    : number;
+  tipo         : string;
+  tipNdp       : string;
+  numeroNdp    : string;
+  operador     : string;
+  detDocumento : FacturacionFdeskDetalle[];
+  frmPago      : FacturacionFdeskPago[];
+  infoReserva  : FacturacionFdeskInfoReserva[];
+}
+
+export interface FacturacionFdeskResponse {
+  success? : boolean;
+  message? : string;
   data?: {
+    tipoDocumento?: string;
+    numeroDocumento?: string;
+    serieDocumento?: string;
     serie?: string;
     numero?: string;
-  };
-}
-
-export interface DetalleFacturaPayload {
-  orden             : number;
-  fechaConsumo      : string;
-  codProdu          : string;
-  areaProdu         : string;
-  descripcion       : string;
-  cantidad          : number;
-  uMedida           : string;
-  pUndLst           : number;
-  uniSinImp         : number;
-  porDescu          : number;
-  porImp            : number;
-  porExonera        : number;
-  mtoImpVarios      : number;
-  almacen           : string;
-  area              : string;
-  tipComanda        : string;
-  comanda           : string;
-  pntVenta          : string;
-  mozo              : string;
-  numHabita         : string;
-  lstPrecio         : string;
-  planTarifa        : string;
-}
-
-export interface PagoFacturaPayload {
-  orden         : number;
-  frmPago       : string;
-  tipo          : string;
-  moneda        : string;
-  monto         : number;
-  tCambio       : number;
-  referencia    : string;
-  numTarjeta    : string;
-  vencimiento   : string;
-}
-
-export interface ConfirmarFacturaPayload {
-  tipDocu               : string;
-  codCliente            : string;
-  rucCliente            : string;
-  nomCliente            : string;
-  condicionVenta        : string;
-  codReserva            : string;
-  fechaInicio           : string;
-  fechaFin              : string;
-  voucherRsv            : string;
-  nProveedor            : string;
-  habitacion            : string;
-  master                : string;
-  fechaDocu             : string;
-  pntVenta              : string;
-  numMesa               : string;
-  numPax                : number;
-  codVendedor           : string;
-  moneda                : string;
-  tCambio               : number;
-  codigoActividad       : string;
-  observacion           : string;
-  operador              : string;
-  detalle               : DetalleFacturaPayload[];
-  pagos                 : PagoFacturaPayload[];
-  respuesta             : string;
-  serie                 : string;
-  numero                : string;
+  } | null;
+  tipoDocumento?: string;
+  numeroDocumento?: string;
+  serieDocumento?: string;
+  serieDocu?: string;
+  numDocu?: string;
+  mensaje?: string;
+  respuesta?: string;
 }

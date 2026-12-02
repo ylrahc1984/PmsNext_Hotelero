@@ -62,7 +62,7 @@ export class ConsultaDocumentosService {
   }
 
   private mapDocumento(item: DocumentoFacturadoApi): Documento {
-    const estadoElectronico = item.xmlRespuesta?.trim() ? item.xmlRespuesta.trim() : item.clave?.trim() ? 'ACEPTADO' : 'RECHAZADO';
+    const estadoDocumento = item.estDocu?.trim() ?? '';
     return {
       ...item,
       PPV00_TipoDocu: item.tipoDocu ?? '',
@@ -73,7 +73,7 @@ export class ConsultaDocumentosService {
       PPV00_TotalDocu: Number(item.totalDocu ?? 0),
       PPV00_TotalPago: 0,
       PPV00_EstadoDocumento: item.estDocu ?? '',
-      PPV15_EstadoElectronico: estadoElectronico,
+      PPV15_EstadoElectronico: estadoDocumento,
       PPV00_Moneda: item.moneda ?? '',
       PPV00_UsuarioCreacion: item.operador ?? ''
     };

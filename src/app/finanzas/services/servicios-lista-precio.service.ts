@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
@@ -7,12 +7,22 @@ import { environment } from 'src/environments/environment';
 export type ModoPrecio = 'R' | 'N';
 
 export interface ServicioListaPrecioApiItem {
-  ReglaPrecioID: number;
-  CodServicio: string;
-  NomServicio: string;
+  ReglaPrecioID?: number;
+  CodServicio?: string;
+  NomServicio?: string;
+  MPV05_CodLstPrecio?: string;
+  MPV01_CodCategoria?: string;
+  MPV01_CodGrupo?: string;
+  MPV05_CodProducto?: string;
+  MPV05_DesProducto?: string;
+  MPV05_NomCorto?: string;
+  MPV05_PrecioTotal?: number | string | null;
+  MPV05_CostoProdu?: number | string | null;
+  MPV05_Impuesto?: number | string | null;
+  MPV05_Moneda?: string;
+  MPV00_NomCategoria?: string;
   CodGrupo?: string;
   codGrupo?: string;
-  MPV01_CodGrupo?: string;
   mpV01_CodGrupo?: string;
   AreaProdu?: string;
   areaProdu?: string;
@@ -74,23 +84,22 @@ export class ServiciosListaPrecioService {
       return of([]);
     }
 
-    let params = new HttpParams()
-      .set('codLstPrecio', codLstPrecio)
-      .set('pageNumber', String(pageNumber))
-      .set('pageSize', String(pageSize));
-
-    const term = (searchTerm || '').trim();
-    if (term) {
-      if (this.isLikelyCode(term)) {
-        params = params.set('codServicio', term);
-      } else {
-        params = params.set('nombreServicio', term);
-      }
-    }
-
     return this.http
-      .get<ServicioListaPrecioApiResponse>(`${this.apiUrl}/servicios/detalle-precios`, { params })
-      .pipe(map((res) => res?.datos ?? []));
+      .get<ServicioListaPrecioApiResponse>(`${this.apiUrl}/todos/${encodeURIComponent(codLstPrecio)}`)
+      .pipe(
+        map((res) => {
+          const term = (searchTerm || '').trim().toLocaleLowerCase();
+          const filtered = (res?.datos ?? []).filter((item) => {
+            if (!term) return true;
+            const code = this.readString(item, 'MPV05_CodProducto', 'CodServicio');
+            const name = this.readString(item, 'MPV05_DesProducto', 'NomServicio');
+            const shortName = this.readString(item, 'MPV05_NomCorto');
+            return `${code} ${name} ${shortName}`.toLocaleLowerCase().includes(term);
+          });
+          const start = Math.max(0, pageNumber - 1) * pageSize;
+          return filtered.slice(start, start + pageSize);
+        })
+      );
   }
 
   mapServicios(items: ServicioListaPrecioApiItem[], modoPrecio: ModoPrecio): ServicioListaPrecioItem[] {
@@ -105,18 +114,19 @@ export class ServiciosListaPrecioService {
     const paxRow = (item.Precios ?? []).find((precio) => this.normalizeTipoPax(precio?.tipoPax || precio?.tipo) === 'PAX');
     const precioUnitario =
       modoPrecio === 'N'
-        ? this.toNumber(paxRow?.montoComision ?? paxRow?.comision)
-        : this.toNumber(paxRow?.precio);
+        ? this.toNumber(paxRow?.montoComision ?? paxRow?.comision ?? this.readValue(item, 'MPV05_PrecioTotal'))
+        : this.toNumber(paxRow?.precio ?? this.readValue(item, 'MPV05_PrecioTotal'));
 
     return {
       reglaPrecioId: Number(item.ReglaPrecioID ?? 0) || 0,
-      codigoServicio: (item.CodServicio || '').toString().trim(),
-      nombreServicio: (item.NomServicio || item.CodServicio || '').toString().trim(),
+      codigoServicio: this.readString(item, 'MPV05_CodProducto', 'CodServicio'),
+      nombreServicio: this.readString(item, 'MPV05_DesProducto', 'NomServicio', 'MPV05_NomCorto', 'MPV05_CodProducto', 'CodServicio'),
       precioUnitario,
-      moneda: (item.Moneda || '').toString().trim().toUpperCase(),
+      moneda: this.readString(item, 'MPV05_Moneda', 'Moneda').toUpperCase(),
       areaProdu: this.readString(item, 'AreaProdu', 'areaProdu', 'MPV01_CodGrupo', 'mpV01_CodGrupo', 'CodGrupo', 'codGrupo'),
       area: this.readString(item, 'Area', 'area', 'MPV01_CodGrupo', 'mpV01_CodGrupo', 'CodGrupo', 'codGrupo'),
       uMedida: this.readString(item, 'UMedida', 'uMedida', 'MPV01_UMedida', 'mpV01_UMedida', 'unidadMedida'),
+      // MPV05_Impuesto es un indicador del producto; la tasa se resuelve por centro de costo.
       porImp: this.toNumber(this.readValue(item, 'PorImp', 'porImp', 'PorImpuesto', 'porImpuesto', 'PPV01_PorImp', 'Impuesto'))
     };
   }
@@ -154,10 +164,4 @@ export class ServiciosListaPrecioService {
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
-  private isLikelyCode(term: string): boolean {
-    if (!term) return false;
-    if (term.includes(' ')) return false;
-    if (/\d/.test(term)) return true;
-    return term.length <= 6;
-  }
 }

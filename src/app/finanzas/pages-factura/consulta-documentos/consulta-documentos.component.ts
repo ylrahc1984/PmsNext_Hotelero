@@ -243,20 +243,18 @@ export class ConsultaDocumentosComponent implements OnInit {
 
   canCrearNotaCredito(documento: Documento): boolean {
     const estadoDocumento = (documento.estDocu || '').toString().trim().toUpperCase();
-    const estadoElectronico = (documento.estDocu || '').toString().trim().toUpperCase();
-    return !this.isDocumentoAnulado(estadoDocumento) && (estadoElectronico === 'ACEPTADO');
+    return !this.isDocumentoAnulado(estadoDocumento) && estadoDocumento === 'ACEPTADO';
   }
 
   getNotaCreditoDisabledReason(documento: Documento): string {
     const estadoDocumento = (documento.estDocu || '').toString().trim().toUpperCase();
-    const estadoElectronico = (documento.PPV15_EstadoElectronico || '').toString().trim().toUpperCase();
     if (this.isDocumentoAnulado(estadoDocumento)) {
       return 'No se puede aplicar nota de crédito a un documento anulado.';
     }
-    if (estadoElectronico === 'RECHAZADO') {
+    if (estadoDocumento === 'RECHAZADO') {
       return 'No se puede aplicar nota de crédito a un documento rechazado.';
     }
-    if (estadoElectronico !== 'ACEPTADO') {
+    if (estadoDocumento !== 'ACEPTADO') {
       return 'La nota de crédito solo aplica para documentos aceptados.';
     }
     return 'Aplicar nota de crédito';
