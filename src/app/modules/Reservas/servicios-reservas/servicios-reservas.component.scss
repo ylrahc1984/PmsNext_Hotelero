@@ -49,6 +49,7 @@
 .reservation-table, .services-table { margin-bottom: 0; font-size: .82rem; white-space: nowrap; }
 .reservation-table thead th, .services-table thead th { padding: .65rem .55rem; border-bottom: 1px solid #e5eaf0; color: #657181; background: #f8fafc; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; }
 .reservation-table tbody td, .services-table tbody td { padding: .62rem .55rem; border-color: #edf0f4; color: #354252; }
+.reservation-table thead th.plan-column, .reservation-table tbody td.plan-column { width: 1%; padding-inline: .35rem; }
 .reservation-table tbody tr { cursor: pointer; outline: none; }
 .reservation-table tbody tr:hover { background: #f7faff; }
 .reservation-table tbody tr.is-selected { background: #edf4ff; box-shadow: inset 3px 0 #3778ce; }

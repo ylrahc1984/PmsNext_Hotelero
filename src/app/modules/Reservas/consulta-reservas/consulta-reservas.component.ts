@@ -261,11 +261,15 @@ export class ConsultaReservasComponent implements OnInit {
     const motivoPredeterminado = 'ANULACION SOLICITADA DESDE CONSULTA DE RESERVAS';
     const result = await Swal.fire({
       title: 'Anular reserva',
-      html: `Indique el motivo por el que desea anular la reserva <strong>${this.escapeHtml(codReserva)}</strong>. Si lo deja vacío, se registrará: <em>${motivoPredeterminado}</em>.`,
+      html: `¿Desea anular la reserva <strong>${this.escapeHtml(codReserva)}</strong>?
+        <div class="form-check text-start mt-3">
+          <input class="form-check-input" type="checkbox" id="anulacionConPenalidad">
+          <label class="form-check-label" for="anulacionConPenalidad">Aplicar penalidad</label>
+        </div>`,
       icon: 'warning',
       input: 'textarea',
-      inputLabel: 'Motivo de la anulación',
-      inputPlaceholder: 'Digite el motivo de la anulación...',
+      inputLabel: 'Motivo (opcional)',
+      inputPlaceholder: 'Motivo de la anulación...',
       inputAttributes: {
         maxlength: '500',
         rows: '4',
@@ -275,14 +279,19 @@ export class ConsultaReservasComponent implements OnInit {
       confirmButtonText: 'Sí, anular',
       cancelButtonText: 'No, volver',
       confirmButtonColor: '#dc3545',
-      cancelButtonColor: '#6c757d'
+      cancelButtonColor: '#6c757d',
+      preConfirm: () => ({
+        motivo: Swal.getInput()?.value ?? '',
+        conPenalidad: Swal.getHtmlContainer()?.querySelector<HTMLInputElement>('#anulacionConPenalidad')?.checked ?? false
+      })
     });
 
     if (!result.isConfirmed) {
       return;
     }
 
-    const observaciones = String(result.value ?? '').trim() || motivoPredeterminado;
+    const observaciones = String(result.value?.motivo ?? '').trim() || motivoPredeterminado;
+    const procesa = result.value?.conPenalidad ? 1 : 0;
     const operador = this.auth.getCurrentUser()?.usuario?.trim() || reserva.operador?.trim() || 'admin';
     const fecAnulada = normalizePmsDateDDMMYYYY(this.operationalDateService.operationalDate());
     if (!fecAnulada) {
@@ -308,7 +317,7 @@ export class ConsultaReservasComponent implements OnInit {
 
     try {
       const response = await firstValueFrom(
-        this.reservaService.anularReserva(codReserva, fecAnulada, operador, observaciones, 1).pipe(
+        this.reservaService.anularReserva(codReserva, fecAnulada, operador, observaciones, procesa).pipe(
           finalize(() => {
             this.cancellingReserva.set('');
             Swal.close();

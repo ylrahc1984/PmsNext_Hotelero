@@ -130,6 +130,7 @@ export class ReservaHabitacionService implements ReservaHabitacionRepository {
   }
 
   anularReserva(codReserva: string, fecAnulada: string, operador: string, observaciones: string, procesa = 1): Observable<ReservaHabitacionResponse> {
+    
     const url = `${this.apiUrl}/${encodeURIComponent(codReserva.trim())}`;
     const params = new HttpParams()
       .set('fecAnulada', normalizePmsDateDDMMYYYY(fecAnulada))

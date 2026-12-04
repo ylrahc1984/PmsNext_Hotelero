@@ -116,7 +116,7 @@
         <table class="table align-middle reservation-table">
           <thead><tr>
             <th class="expand-column"><span class="visually-hidden">Detalle</span></th><th>Reserva</th><th>Tags</th><th>Descripción</th><th>Ingreso</th><th>Salida</th><th class="text-center">Noches</th><th>Agencia</th>
-            <th class="text-center">Huéspedes</th><th class="text-center">Servicios</th><th>Alimentación</th><th>Estado</th>
+            <th class="text-center">Huéspedes</th><th class="text-center">Servicios</th><th>Alimentación</th><th class="plan-column">PLAN</th><th>Estado</th>
           </tr></thead>
           <tbody>
             <ng-container *ngFor="let reserva of pageReservas(); trackBy: trackReserva">
@@ -138,10 +138,11 @@
               <td class="text-center guest-count"><span>{{ displayNumber(reserva.cantidadAdultos) }}</span><small> / {{ displayNumber(reserva.cantidadNinos) }}</small></td>
               <td class="text-center">{{ reserva.servicios.length }}</td>
               <td><span class="food-badge" *ngIf="hasAlimentacion(reserva)"><i class="feather icon-coffee" aria-hidden="true"></i> Sí</span><span class="text-muted" *ngIf="!hasAlimentacion(reserva)">No</span></td>
+              <td class="plan-column">{{ reserva.codigoPlan || '—' }}</td>
               <td><span class="status-code" [attr.data-status]="normalizeCode(reserva.estadoReserva)">{{ reserva.estadoReserva || '—' }}</span></td>
             </tr>
             <tr class="expanded-detail-row" *ngIf="estaExpandida(reserva.reservaId)" [id]="'reservation-detail-' + reserva.reservaId">
-              <td colspan="12">
+              <td colspan="13">
                 <div class="expanded-detail">
                   <div class="detail-heading">
                     <div><span class="summary-code-label">Detalle de reserva</span><h3>{{ reserva.reservaId }} <small>{{ reserva.reservaDescripcion || 'Sin descripción' }}</small></h3></div>
