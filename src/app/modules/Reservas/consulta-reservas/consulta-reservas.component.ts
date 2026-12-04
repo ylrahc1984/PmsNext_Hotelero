@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -69,6 +69,8 @@ export class ConsultaReservasComponent implements OnInit {
     { valor: 'WLT', etiqueta: 'Lista de espera' },
     { valor: 'ANU', etiqueta: 'Cancelada' }
   ];
+  readonly estadosSeleccionados = signal<string[]>([]);
+  readonly estadoFiltroAbierto = signal(false);
 
   readonly pageSizeOptions                 = [10, 15, 20];
   readonly pageSize                        = signal(10);
@@ -539,6 +541,39 @@ export class ConsultaReservasComponent implements OnInit {
     this.loadReservas();
   }
 
+  toggleEstadoFiltro(): void {
+    this.estadoFiltroAbierto.update((abierto) => !abierto);
+  }
+
+  toggleEstado(valor: string): void {
+    this.estadosSeleccionados.update((seleccionados) =>
+      seleccionados.includes(valor) ? seleccionados.filter((estado) => estado !== valor) : [...seleccionados, valor]
+    );
+    this.filterForm.controls.estado.setValue(this.estadosSeleccionados().join('-'));
+  }
+
+  seleccionarTodosEstados(): void {
+    this.estadosSeleccionados.set([]);
+    this.filterForm.controls.estado.setValue('');
+  }
+
+  get estadoFiltroLabel(): string {
+    const seleccionados = this.estadosSeleccionados();
+    if (!seleccionados.length) return 'Todos';
+    if (seleccionados.length === 1) return this.estados.find((estado) => estado.valor === seleccionados[0])?.etiqueta ?? seleccionados[0];
+    return `${seleccionados.length} estados`;
+  }
+
+  @HostListener('document:click', ['$event'])
+  cerrarEstadoFiltroFuera(event: MouseEvent): void {
+    if (!(event.target as Element | null)?.closest('.estado-multiselect')) this.estadoFiltroAbierto.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarEstadoFiltroConEscape(): void {
+    this.estadoFiltroAbierto.set(false);
+  }
+
   buscarDesdeBusquedaRapida(): void {
     const term = this.quickSearchControl.value.trim();
     if (term.length > 0 && term.length < this.quickSearchMinLength) {
@@ -556,6 +591,8 @@ export class ConsultaReservasComponent implements OnInit {
     }
 
     this.filterForm.reset({ tipoFecha: 'ingreso', fechaInicio: inicio, fechaFinal: salida, agencia: '', estado: '' });
+    this.estadosSeleccionados.set([]);
+    this.estadoFiltroAbierto.set(false);
     this.agenciaSearchControl.setValue('', { emitEvent: false });
     sessionStorage.removeItem(this.selectedAgencyStorageKey);
     sessionStorage.removeItem(this.selectedDatesStorageKey);
@@ -822,7 +859,9 @@ export class ConsultaReservasComponent implements OnInit {
   }
 
   private buildExportFilters(filtro: ReservaFiltro): ConsultaReservasExportFilters {
-    const estadoLabel = this.estados.find((item) => item.valor === this.normalizeEstadoCode(filtro.estado))?.etiqueta ?? filtro.estado;
+    const estadoLabel = filtro.estado.split('-').filter(Boolean).map((codigo) =>
+      this.estados.find((item) => item.valor === this.normalizeEstadoCode(codigo))?.etiqueta ?? codigo
+    ).join(', ');
     return {
       ...filtro,
       agenciaDescripcion: this.agenciaSearchControl.value.trim() || filtro.agencia,

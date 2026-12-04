@@ -66,11 +66,20 @@
           </div>
         </div>
         <div class="col-xl-2 col-lg-3 col-md-6">
-          <label class="form-label" for="estado">Estado</label>
-          <select id="estado" class="form-select" formControlName="estado">
-            <option value="">Todos</option>
-            <option *ngFor="let estado of estados" [value]="estado.valor">{{ estado.etiqueta }}</option>
-          </select>
+          <span class="form-label d-block" id="estadoLabel">Estado</span>
+          <div class="estado-multiselect">
+            <button id="estado" type="button" class="form-select estado-multiselect__trigger" (click)="toggleEstadoFiltro()"
+              [attr.aria-expanded]="estadoFiltroAbierto()" aria-haspopup="true" aria-controls="estadoOpciones" aria-labelledby="estadoLabel estado">
+              {{ estadoFiltroLabel }}
+            </button>
+            <div id="estadoOpciones" class="estado-multiselect__menu" *ngIf="estadoFiltroAbierto()" role="group" aria-labelledby="estadoLabel">
+              <button type="button" class="estado-multiselect__all" (click)="seleccionarTodosEstados()">Todos los estados</button>
+              <label class="estado-multiselect__option" *ngFor="let estado of estados">
+                <input type="checkbox" [checked]="estadosSeleccionados().includes(estado.valor)" (change)="toggleEstado(estado.valor)">
+                <span>{{ estado.etiqueta }}</span>
+              </label>
+            </div>
+          </div>
         </div>
         <div class="col-xl-2 col-lg-12">
           <div class="filter-actions">

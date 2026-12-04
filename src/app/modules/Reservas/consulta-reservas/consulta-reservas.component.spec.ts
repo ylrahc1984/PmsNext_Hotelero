@@ -102,6 +102,30 @@ describe('ConsultaReservasComponent', () => {
     );
   });
 
+  it('envía uno o varios estados separados por guiones y permite volver a Todos', async () => {
+    fixture.nativeElement.querySelector('#estado').click();
+    fixture.detectChanges();
+    const opciones = fixture.nativeElement.querySelectorAll('.estado-multiselect__option input');
+    opciones[2].click(); // CHK
+    opciones[0].click(); // ABI
+    opciones[4].click(); // ANU
+    fixture.detectChanges();
+
+    expect(component.filterForm.controls.estado.value).toBe('CHK-ABI-ANU');
+    expect(fixture.nativeElement.querySelector('#estado').textContent.trim()).toBe('3 estados');
+    await component.buscar();
+    expect(reservaService.consultarReservas).toHaveBeenCalledWith(jasmine.objectContaining({ estado: 'CHK-ABI-ANU' }));
+
+    opciones[0].click();
+    await component.buscar();
+    expect(reservaService.consultarReservas).toHaveBeenCalledWith(jasmine.objectContaining({ estado: 'CHK-ANU' }));
+
+    fixture.nativeElement.querySelector('.estado-multiselect__all').click();
+    await component.buscar();
+    expect(component.filterForm.controls.estado.value).toBe('');
+    expect(reservaService.consultarReservas).toHaveBeenCalledWith(jasmine.objectContaining({ estado: '' }));
+  });
+
   it('permite prepagos para reservas con check-in y restringe las canceladas', () => {
     expect(component.puedeAdministrarPrepagos(buildReserva('ABI'))).toBeTrue();
     expect(component.puedeAdministrarPrepagos(buildReserva('CCR'))).toBeTrue();

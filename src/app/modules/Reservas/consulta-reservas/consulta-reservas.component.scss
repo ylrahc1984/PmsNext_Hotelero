@@ -64,6 +64,56 @@
   position: relative;
 }
 
+.estado-multiselect {
+  position: relative;
+}
+
+.estado-multiselect__trigger {
+  overflow: hidden;
+  padding-right: 2rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.estado-multiselect__menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 190px;
+  padding: 0.35rem;
+  border: 1px solid #d8e2ef;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 16px 34px rgba(15, 35, 68, 0.16);
+}
+
+.estado-multiselect__all,
+.estado-multiselect__option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: 5px;
+  color: #334a72;
+  background: #fff;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.estado-multiselect__all:hover,
+.estado-multiselect__option:hover {
+  background: #f4f7ff;
+}
+
+.estado-multiselect__option input {
+  margin: 0;
+}
+
 .lookup-row {
   display: grid;
   grid-template-columns: 1fr 40px;
