@@ -15,6 +15,7 @@ import { ReservationTagListComponent } from './reservation-tag-list.component';
 export class ReservationTagDetailsComponent {
   readonly reservationCode = input.required<string>();
   readonly tags = input<ReservaTagResumen[]>([]);
+  readonly compact = input(false);
   readonly closed = output<void>();
 
   @HostListener('document:keydown.escape')

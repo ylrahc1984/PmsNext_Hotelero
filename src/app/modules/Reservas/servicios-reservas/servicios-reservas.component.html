@@ -125,9 +125,9 @@
               <td class="reservation-code"><strong>{{ reserva.reservaId }}</strong></td>
               <td class="reservation-tags">
                 <ng-container *ngIf="reserva.tags?.length; else noReservationTags">
-                  <span class="reservation-tag" *ngFor="let tag of reserva.tags" [class.reservation-tag--alert]="tag.esAlerta" [title]="tagTitle(tag)">
+                  <button type="button" class="reservation-tag reservation-tag--button" *ngFor="let tag of reserva.tags" [class.reservation-tag--alert]="tag.esAlerta" [title]="tagTitle(tag)" [attr.aria-label]="'Ver detalle de etiqueta ' + tag.nombre + ' de la reserva ' + reserva.reservaId" (click)="openTagDetails(reserva.reservaId, tag)">
                     <span class="reservation-tag__dot" [style.background-color]="tag.color || '#7890a8'" aria-hidden="true"></span>{{ tag.nombre }}
-                  </span>
+                  </button>
                 </ng-container>
                 <ng-template #noReservationTags><span class="text-muted">—</span></ng-template>
               </td>
@@ -175,11 +175,11 @@
                   <section class="detail-block detail-block--tags">
                     <h4><i class="feather icon-tag"></i>Etiquetas asociadas <span class="service-count">{{ reserva.tags?.length ?? 0 }}</span></h4>
                     <div class="reservation-tag-list" *ngIf="reserva.tags?.length; else noDetailTags">
-                      <span class="reservation-tag" *ngFor="let tag of reserva.tags" [class.reservation-tag--alert]="tag.esAlerta" [title]="tagTitle(tag)">
+                      <button type="button" class="reservation-tag reservation-tag--button" *ngFor="let tag of reserva.tags" [class.reservation-tag--alert]="tag.esAlerta" [title]="tagTitle(tag)" [attr.aria-label]="'Ver detalle de etiqueta ' + tag.nombre + ' de la reserva ' + reserva.reservaId" (click)="openTagDetails(reserva.reservaId, tag)">
                         <span class="reservation-tag__dot" [style.background-color]="tag.color || '#7890a8'" aria-hidden="true"></span>
                         <strong>{{ tag.nombre }}</strong><small>{{ tag.categoria }}</small>
                         <span class="reservation-tag__alert" *ngIf="tag.esAlerta">Alerta</span>
-                      </span>
+                      </button>
                     </div>
                     <ng-template #noDetailTags><p class="reservation-tags-empty">Esta reserva no tiene etiquetas asociadas.</p></ng-template>
                   </section>
@@ -227,3 +227,10 @@
     </div>
   </section>
 </main>
+<app-reservation-tag-details
+  *ngIf="selectedTagDetails() as selected"
+  [reservationCode]="selected.reservationCode"
+  [tags]="[selected.tag]"
+  [compact]="true"
+  (closed)="closeTagDetails()"
+/>

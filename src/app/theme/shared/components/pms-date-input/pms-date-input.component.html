@@ -1,4 +1,4 @@
-<div class="pms-date-input" [class.pms-date-input--disabled]="disabled" [class.pms-date-input--invalid]="hasError">
+<div class="pms-date-input" [class.pms-date-input--disabled]="disabled" [class.pms-date-input--invalid]="hasError" [class.pms-date-input--calendar-open]="localCalendarVisible" (keydown.escape)="onEscape($event)">
   <label class="pms-date-input__label" *ngIf="label" [for]="id">{{ label }}</label>
   <div class="pms-date-input__control">
     <input
@@ -24,11 +24,13 @@
       [disabled]="disabled"
       [attr.aria-label]="'Abrir calendario' + (label ? ' para ' + label : '')"
       aria-haspopup="dialog"
+      [attr.aria-expanded]="localCalendar ? localCalendarVisible : null"
       (click)="openCalendar()"
     >
       <i class="bi bi-calendar3" aria-hidden="true"></i>
     </button>
     <input
+      *ngIf="!localCalendar"
       #calendarInput
       type="date"
       class="pms-date-input__native-picker"
@@ -42,6 +44,21 @@
       (change)="onCalendarChange(calendarInput.value)"
       (keydown.escape)="onEscape($event)"
     />
+  </div>
+  <div *ngIf="localCalendarVisible" class="pms-date-input__local-calendar" role="dialog" [attr.aria-label]="'Calendario de ' + (label || 'fecha')">
+    <div class="pms-date-input__month-heading">
+      <button type="button" (click)="changeCalendarMonth(-1)" aria-label="Mes anterior">‹</button>
+      <strong>{{ calendarTitle }}</strong>
+      <button type="button" (click)="changeCalendarMonth(1)" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="pms-date-input__calendar-grid">
+      <span *ngFor="let weekday of weekdays" class="pms-date-input__weekday">{{ weekday }}</span>
+      <ng-container *ngFor="let date of calendarDays">
+        <button *ngIf="date; else emptyDay" type="button" [disabled]="date.disabled" [class.pms-date-input__selected-day]="date.value === displayValue" [attr.aria-label]="date.value" (click)="selectLocalDate(date.value)">{{ date.day }}</button>
+        <ng-template #emptyDay><span></span></ng-template>
+      </ng-container>
+    </div>
+    <small>Seleccione día/mes/año · dd/MM/yyyy</small>
   </div>
   <small class="pms-date-input__error" *ngIf="hasError" [id]="errorId" role="alert">{{ validationMessage }}</small>
   <small class="pms-date-input__calendar-fallback" *ngIf="fallbackCalendarVisible">

@@ -212,4 +212,26 @@ describe('PmsDateInputComponent', () => {
     component.openCalendar();
     expect(component.fallbackCalendarVisible).toBeTrue();
   });
+
+  it('opens the opt-in Spanish calendar and returns the selected date as dd/MM/yyyy', () => {
+    const fixture = createReactiveFixture();
+    const dateControl = fixture.debugElement.query((node) => node.componentInstance instanceof PmsDateInputComponent);
+    const component = dateControl.componentInstance as PmsDateInputComponent;
+    component.localCalendar = true;
+    fixture.componentInstance.form.controls.date.setValue('05/12/2026');
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('.pms-date-input__calendar-button') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.pms-date-input__month-heading').textContent).toContain('diciembre de 2026');
+    expect(fixture.nativeElement.querySelectorAll('.pms-date-input__weekday')[0].textContent).toBe('L');
+
+    const day = fixture.nativeElement.querySelector('button[aria-label="14/12/2026"]') as HTMLButtonElement;
+    day.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form.controls.date.value).toBe('14/12/2026');
+    expect(getTextInput(fixture).value).toBe('14/12/2026');
+    expect(component.localCalendarVisible).toBeFalse();
+  });
 });

@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, ViewChild, forwardRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, Input, ViewChild, forwardRef, inject } from '@angular/core';
 import { AbstractControl, ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, ValidationErrors, Validator } from '@angular/forms';
 
 import {
   differenceInPmsCalendarDays,
   normalizePmsDateDDMMYYYY,
   normalizePmsDateKeyboardInputDDMMYYYY,
+  parsePmsDate,
   toPmsDateInputValue
 } from 'src/app/core/utils/pms-date.util';
 
@@ -31,10 +32,12 @@ import {
 })
 export class PmsDateInputComponent implements ControlValueAccessor, Validator {
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject(ElementRef<HTMLElement>);
   private static nextId = 0;
 
   @Input() label = '';
   @Input() describedBy: string | null = null;
+  @Input() localCalendar = false;
   private minValue: string | null = null;
   private maxValue: string | null = null;
 
@@ -65,6 +68,9 @@ export class PmsDateInputComponent implements ControlValueAccessor, Validator {
   disabled = false;
   touched = false;
   fallbackCalendarVisible = false;
+  localCalendarVisible = false;
+  calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  readonly weekdays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
   private pointerInitiatedFocus = false;
   private applyingViewValue = false;
@@ -93,6 +99,42 @@ export class PmsDateInputComponent implements ControlValueAccessor, Validator {
     return this.touched && !!this.validationMessage;
   }
 
+  get calendarTitle(): string {
+    return new Intl.DateTimeFormat('es-CR', { month: 'long', year: 'numeric' }).format(this.calendarMonth);
+  }
+
+  get calendarDays(): Array<{ day: number; value: string; disabled: boolean } | null> {
+    const year = this.calendarMonth.getFullYear();
+    const month = this.calendarMonth.getMonth();
+    const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const count = new Date(year, month + 1, 0).getDate();
+    const days: Array<{ day: number; value: string; disabled: boolean } | null> = Array(offset).fill(null);
+    for (let day = 1; day <= count; day++) {
+      const value = normalizePmsDateDDMMYYYY(new Date(year, month, day));
+      days.push({ day, value, disabled: !!this.getRangeError(value) });
+    }
+    return days;
+  }
+
+  @HostListener('document:click', ['$event'])
+  closeLocalCalendarOutside(event: MouseEvent): void {
+    if (this.localCalendarVisible && !this.host.nativeElement.contains(event.target as Node)) {
+      this.localCalendarVisible = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  changeCalendarMonth(offset: number): void {
+    this.calendarMonth = new Date(this.calendarMonth.getFullYear(), this.calendarMonth.getMonth() + offset, 1);
+    this.cdr.markForCheck();
+  }
+
+  selectLocalDate(value: string): void {
+    this.onCalendarChange(toPmsDateInputValue(value));
+    this.localCalendarVisible = false;
+    this.dateInput?.nativeElement.focus();
+  }
+
   writeValue(value: string | null | undefined): void {
     if (this.applyingViewValue) return;
 
@@ -119,7 +161,7 @@ export class PmsDateInputComponent implements ControlValueAccessor, Validator {
 
   setDisabledState(isDisabled: boolean): void {
     this.disabled = isDisabled;
-    if (isDisabled) this.fallbackCalendarVisible = false;
+    if (isDisabled) { this.fallbackCalendarVisible = false; this.localCalendarVisible = false; }
     this.cdr.markForCheck();
   }
 
@@ -174,6 +216,13 @@ export class PmsDateInputComponent implements ControlValueAccessor, Validator {
 
   openCalendar(): void {
     if (this.disabled) return;
+    if (this.localCalendar) {
+      const selected = parsePmsDate(this.displayValue) ?? new Date();
+      this.calendarMonth = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      this.localCalendarVisible = !this.localCalendarVisible;
+      this.cdr.markForCheck();
+      return;
+    }
     const input = this.calendarInput?.nativeElement as (HTMLInputElement & { showPicker?: () => void }) | undefined;
     if (!input) return;
 
@@ -206,6 +255,13 @@ export class PmsDateInputComponent implements ControlValueAccessor, Validator {
   }
 
   onEscape(event: KeyboardEvent): void {
+    if (this.localCalendarVisible) {
+      event.preventDefault();
+      this.localCalendarVisible = false;
+      this.dateInput?.nativeElement.focus();
+      this.cdr.markForCheck();
+      return;
+    }
     if (!this.fallbackCalendarVisible) return;
     event.preventDefault();
     this.fallbackCalendarVisible = false;

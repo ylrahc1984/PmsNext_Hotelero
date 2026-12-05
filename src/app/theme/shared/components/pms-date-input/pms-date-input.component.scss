@@ -4,12 +4,36 @@
 }
 
 .pms-date-input {
+  position: relative;
   display: grid;
   gap: 5px;
   min-width: 0;
   color: #24364b;
   font: inherit;
 }
+
+.pms-date-input--calendar-open { z-index: 30; }
+.pms-date-input__local-calendar {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 31;
+  width: min(292px, 90vw);
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(25, 47, 65, .18);
+}
+.pms-date-input__month-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; text-transform: capitalize; }
+.pms-date-input__month-heading button { width: 32px; height: 32px; border: 0; border-radius: 6px; background: #f1f5f9; color: #24364b; font-size: 1.3rem; line-height: 1; }
+.pms-date-input__calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.pms-date-input__weekday { color: #64748b; font-size: .75rem; text-align: center; padding: 5px 0; font-weight: 700; }
+.pms-date-input__calendar-grid button { height: 32px; border: 0; border-radius: 6px; background: transparent; color: #24364b; }
+.pms-date-input__calendar-grid button:hover:not(:disabled) { background: #e9f4f6; }
+.pms-date-input__calendar-grid button.pms-date-input__selected-day { background: #167d8d; color: #fff; }
+.pms-date-input__calendar-grid button:disabled { color: #b7c1ca; }
+.pms-date-input__local-calendar small { display: block; margin-top: 8px; color: #64748b; text-align: center; font-size: .72rem; }
 
 .pms-date-input__label {
   margin: 0;

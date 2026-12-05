@@ -12,6 +12,7 @@ import { AgenciaServicioOption, ReporteArribosResponse, ReservaServicios, Resume
 import { ReporteArribosService } from '../services/reporte-arribos.service';
 import { ReservaTagsService } from '../services/reserva-tags.service';
 import { ReservaTagResumen } from '../models/reserva-tag.model';
+import { ReservationTagDetailsComponent } from '../components/reservation-tags/reservation-tag-details.component';
 
 interface ServiciosReservasFilterForm {
   fechaIngreso: FormControl<string>;
@@ -21,7 +22,7 @@ interface ServiciosReservasFilterForm {
 @Component({
   selector: 'app-servicios-reservas',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ReservationTagDetailsComponent],
   templateUrl: './servicios-reservas.component.html',
   styleUrls: ['./servicios-reservas.component.scss']
 })
@@ -37,6 +38,7 @@ export class ServiciosReservasComponent {
   readonly hasSearched = signal(false);
   readonly dateRangeError = signal('');
   readonly reservas = signal<ReservaServicios[]>([]);
+  readonly selectedTagDetails = signal<{ reservationCode: string; tag: ReservaTagResumen } | null>(null);
   readonly expandedReservaIds = signal<ReadonlySet<string>>(new Set());
   readonly agenciasSeleccionadas = signal<ReadonlySet<string>>(new Set());
   readonly seleccionAgenciasActiva = signal(false);
@@ -129,6 +131,7 @@ export class ServiciosReservasComponent {
     }
 
     this.loading.set(true);
+    this.selectedTagDetails.set(null);
     this.hasSearched.set(true);
     this.reservas.set([]);
     this.expandedReservaIds.set(new Set());
@@ -161,6 +164,7 @@ export class ServiciosReservasComponent {
   }
 
   limpiar(): void {
+    this.selectedTagDetails.set(null);
     const operationalDate = parsePmsDate(this.operationalDateService.operationalDate()) ?? this.todayLocal();
     const endDate = addPmsCalendarDays(operationalDate, 7) ?? operationalDate;
     this.filterForm.reset({ fechaIngreso: toPmsDateInputValue(operationalDate), fechaSalida: toPmsDateInputValue(endDate) });
@@ -412,6 +416,14 @@ export class ServiciosReservasComponent {
   tagTitle(tag: ReservaTagResumen): string {
     const details = [tag.categoria, tag.descripcion, tag.observacion].filter((value) => this.text(value));
     return details.join(' · ') || tag.nombre;
+  }
+
+  openTagDetails(reservationCode: string, tag: ReservaTagResumen): void {
+    this.selectedTagDetails.set({ reservationCode, tag });
+  }
+
+  closeTagDetails(): void {
+    this.selectedTagDetails.set(null);
   }
 
   trackReserva(_: number, reserva: ReservaServicios): string {

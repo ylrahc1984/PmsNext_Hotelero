@@ -716,6 +716,11 @@ const routes: Routes = [
           import('./modules/Reservas/consulta-reservas/consulta-reservas.component').then((c) => c.ConsultaReservasComponent)
       },
       {
+        path: 'control-prepagos',
+        data: reservasBreadcrumbData('Control de Prepagos'),
+        loadComponent: () => import('./modules/Reservas/control-prepagos/control-prepagos-page.component').then((c) => c.ControlPrepagosPageComponent)
+      },
+      {
         path: 'nueva-hospedaje',
         data: reservasBreadcrumbData('Nueva Reserva', 'Consulta de Reservas'),
         loadComponent: () =>

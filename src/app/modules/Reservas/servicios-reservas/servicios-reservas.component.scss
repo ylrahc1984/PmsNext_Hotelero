@@ -145,6 +145,8 @@
 .reservation-tags { min-width: 140px; }
 .reservation-tag-list { display: flex; flex-wrap: wrap; gap: .4rem; }
 .reservation-tag { display: inline-flex; align-items: center; gap: .32rem; max-width: 190px; padding: .22rem .45rem; border: 1px solid #d9e3ee; border-radius: 999px; color: #34465b; background: #f5f8fc; font-size: .69rem; line-height: 1.25; }
+.reservation-tag--button { cursor: pointer; font: inherit; font-size: .69rem; text-align: left; }
+.reservation-tag--button:hover, .reservation-tag--button:focus-visible { border-color: #3478ce; background: #eaf2fc; outline: 2px solid #3478ce; outline-offset: 2px; }
 .reservation-tag > :not(.reservation-tag__dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reservation-tag__dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
 .reservation-tag--alert { border-color: #f2c7c7; color: #8a3030; background: #fff4f3; }
