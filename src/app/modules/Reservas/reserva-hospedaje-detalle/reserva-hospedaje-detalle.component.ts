@@ -112,9 +112,10 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
     { label: 'Impuestos de servicios', value: this.summarizeAmounts(this.servicios().map((item) => ({ amount: item.impuesto, currency: item.moneda }))) }
   ]);
   readonly accionesBloqueadas           = computed(() => this.esEstadoBloqueado(this.reserva()?.estado));
+  readonly gestionTagsBloqueada          = computed(() => this.esEstadoBloqueadoParaTags(this.reserva()?.estado));
   readonly puedeGestionarTags           = computed(() =>
     Boolean(this.codReserva() && this.reserva())
-    && !this.accionesBloqueadas()
+    && !this.gestionTagsBloqueada()
     && this.operationalPolicy.can(OperationalAction.UpdateOperation)
   );
   readonly puedeGestionarRooming        = computed(() =>
@@ -124,7 +125,7 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
   );
   readonly tagsReadOnlyReason = computed(() => {
     if (!this.codReserva() || !this.reserva()) return 'La reserva todavía no está disponible.';
-    if (this.accionesBloqueadas()) return 'La reserva se encuentra en modo de solo lectura.';
+    if (this.gestionTagsBloqueada()) return 'La reserva se encuentra en modo de solo lectura.';
     return this.operationalPolicy.can(OperationalAction.UpdateOperation)
       ? ''
       : this.operationalPolicy.decision(OperationalAction.UpdateOperation).reason;
@@ -181,7 +182,7 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
   }
 
   async openReservationTagsManagement(): Promise<void> {
-    if (this.accionesBloqueadas()) {
+    if (this.gestionTagsBloqueada()) {
       this.toastService.info('La reserva se encuentra en modo de solo lectura.', 4000, 'Etiquetas');
       return;
     }
@@ -664,6 +665,11 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
   private esEstadoBloqueado(estado: string | undefined): boolean {
     const normalized = (estado ?? '').trim().toUpperCase();
     return normalized === 'ANU' || normalized === 'CANCELADO' || normalized === 'CHK' || normalized === 'IN' || normalized === 'CHECK IN';
+  }
+
+  private esEstadoBloqueadoParaTags(estado: string | undefined): boolean {
+    const normalized = (estado ?? '').trim().toUpperCase();
+    return normalized === 'ANU' || normalized === 'CANCELADO';
   }
 
   private activateReservation(codReserva: string): void {
