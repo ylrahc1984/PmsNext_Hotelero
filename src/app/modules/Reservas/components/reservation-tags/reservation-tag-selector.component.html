@@ -89,12 +89,12 @@
                         <span>Observación opcional</span>
                         <textarea
                           rows="2"
-                          maxlength="200"
+                          maxlength="1000"
                           [value]="observationFor(tag.idTag)"
                           placeholder="Agregue una nota para esta etiqueta..."
                           (input)="onObservationInput(tag.idTag, $event)"
                         ></textarea>
-                        <small>{{ observationFor(tag.idTag).length }}/200</small>
+                        <small>{{ observationFor(tag.idTag).length }}/1000</small>
                       </label>
                     }
                   </article>

@@ -85,8 +85,9 @@
       </div>
       <span class="occupacion-count" *ngIf="resumen as resumenActual">Mostrando {{ habitacionesVisibles.length }} de {{ resumenActual.habitaciones }} habitaciones</span>
       <div class="view-switch" role="group" aria-label="Vista del inventario">
-        <button type="button" [class.view-switch__button--active]="vistaInventario === 'DISTRIBUCION'" (click)="seleccionarVista('DISTRIBUCION')" aria-label="Mostrar distribución de habitaciones"><i class="feather icon-grid" aria-hidden="true"></i> Distribución</button>
-        <button type="button" [class.view-switch__button--active]="vistaInventario === 'LISTA'" (click)="seleccionarVista('LISTA')" aria-label="Mostrar lista de habitaciones"><i class="feather icon-list" aria-hidden="true"></i> Lista</button>
+        <button type="button" [class.view-switch__button--active]="vistaInventario === 'COMPACTA'" [attr.aria-pressed]="vistaInventario === 'COMPACTA'" (click)="seleccionarVista('COMPACTA')"><i class="feather icon-grid" aria-hidden="true"></i> Compacta</button>
+        <button type="button" [class.view-switch__button--active]="vistaInventario === 'GRUPOS'" [attr.aria-pressed]="vistaInventario === 'GRUPOS'" (click)="seleccionarVista('GRUPOS')"><i class="feather icon-layers" aria-hidden="true"></i> Por grupos</button>
+        <button type="button" [class.view-switch__button--active]="vistaInventario === 'LISTA'" [attr.aria-pressed]="vistaInventario === 'LISTA'" (click)="seleccionarVista('LISTA')"><i class="feather icon-list" aria-hidden="true"></i> Lista</button>
       </div>
     </header>
 
@@ -97,15 +98,13 @@
           <strong *ngIf="resumen as resumenActual">{{ estadoCount(estado.codigo, resumenActual) }}</strong>
         </button>
       </div>
-      <div class="ocupacion-legend" aria-label="Leyenda de estados">
-        <span class="legend-item legend-item--disponible"><i aria-hidden="true"></i>Disponible</span>
-        <span class="legend-item legend-item--reservada"><i aria-hidden="true"></i>Reservada</span>
-        <span class="legend-item legend-item--ocupada"><i aria-hidden="true"></i>Ocupada</span>
-        <span class="legend-item legend-item--bloqueada"><i aria-hidden="true"></i>Bloqueada</span>
-      </div>
       <div class="occupacion-search input-group">
         <span class="input-group-text"><i class="feather icon-search" aria-hidden="true"></i></span>
-        <input type="search" class="form-control" [formControl]="busquedaControl" placeholder="Buscar habitación, reserva, agencia o plan..." aria-label="Buscar en habitaciones">
+        <input type="search" class="form-control" [formControl]="busquedaControl" placeholder="Buscar habitación, descripción, agencia o plan..." aria-label="Buscar en habitaciones">
+      </div>
+      <div class="group-actions" *ngIf="vistaInventario !== 'LISTA'">
+        <button type="button" (click)="expandirTodos()">Expandir todos</button>
+        <button type="button" (click)="contraerTodos()">Contraer todos</button>
       </div>
     </div>
 
@@ -129,54 +128,84 @@
       <strong>No hay habitaciones que coincidan con la búsqueda o estado seleccionado.</strong>
     </div>
 
-    <div class="ocupacion-content" *ngIf="!loading && !errorMessage && habitacionesVisibles.length > 0">
-    <div class="ocupacion-distribucion" *ngIf="vistaInventario === 'DISTRIBUCION'">
-      <section class="distribution-group" *ngFor="let grupo of gruposVisibles; trackBy: trackByGrupo">
-        <header class="distribution-group__header">
-          <div><strong>{{ grupo.etiqueta }}</strong><span>{{ grupo.rango }}</span></div>
-          <small>{{ grupo.habitaciones.length }} habitaciones</small>
-        </header>
-        <div class="distribution-group__rooms">
-          <article class="distribution-room" *ngFor="let habitacion of grupo.habitaciones; trackBy: trackByHabitacion" [ngClass]="estadoClass(habitacion.estado)" [attr.aria-label]="'Habitación ' + habitacion.numeroHabitacion + ', ' + estadoLabel(habitacion.estado)" [title]="'Habitación ' + habitacion.numeroHabitacion + ' · ' + estadoLabel(habitacion.estado)">
-            <div class="distribution-room__top">
-              <strong>{{ habitacion.numeroHabitacion }}</strong>
-              <span class="distribution-room__status"><i aria-hidden="true"></i>{{ estadoLabel(habitacion.estado) }}</span>
-            </div>
-            <ng-container *ngIf="normalizeEstado(habitacion.estado) !== 'DISPONIBLE'">
-              <div class="distribution-room__description" *ngIf="habitacion.reservaDescripcion?.trim()" [title]="habitacion.reservaDescripcion">{{ habitacion.reservaDescripcion }}</div>
-              <div class="distribution-room__meta">
-                <span *ngIf="habitacion.agencia">{{ habitacion.agencia }}</span>
-                <span *ngIf="habitacion.tipoPlan">{{ habitacion.tipoPlan }}</span>
-                <span *ngIf="habitacion.cantidadPax > 0">{{ habitacion.cantidadPax }} Pax</span>
-                <span *ngIf="habitacion.cantidadNinos > 0">{{ habitacion.cantidadNinos }} Niños</span>
+    <div class="ocupacion-content" [class.ocupacion-content--detail]="!!habitacionSeleccionada" *ngIf="!loading && !errorMessage && habitacionesVisibles.length > 0">
+      <div class="ocupacion-inventory">
+        <div class="ocupacion-groups" *ngIf="vistaInventario !== 'LISTA'">
+          <section class="distribution-group" *ngFor="let grupo of gruposVisibles; trackBy: trackByGrupo">
+            <header class="distribution-group__header">
+              <button type="button" class="group-toggle" (click)="alternarGrupo(grupo.codigo)" [attr.aria-expanded]="!gruposContraidos.has(grupo.codigo)" [attr.aria-label]="(gruposContraidos.has(grupo.codigo) ? 'Expandir ' : 'Contraer ') + grupo.etiqueta">
+                <i class="feather" [ngClass]="gruposContraidos.has(grupo.codigo) ? 'icon-chevron-right' : 'icon-chevron-down'" aria-hidden="true"></i>
+                <strong>{{ grupo.etiqueta }}</strong>
+                <span>{{ grupo.total }} habitaciones</span>
+                <em *ngIf="grupo.habitaciones.length !== grupo.total">{{ grupo.habitaciones.length }} visibles</em>
+              </button>
+              <div class="group-summary" [attr.aria-label]="'Resumen de ' + grupo.etiqueta">
+                <span class="group-summary--available">{{ grupo.resumen.disponibles }} disponibles</span>
+                <span class="group-summary--reserved">{{ grupo.resumen.reservadas }} reservadas</span>
+                <span class="group-summary--occupied">{{ grupo.resumen.ocupadas }} ocupadas</span>
+                <span class="group-summary--blocked">{{ grupo.resumen.bloqueadas }} bloqueadas</span>
               </div>
-            </ng-container>
-          </article>
+            </header>
+            <div class="distribution-group__body" *ngIf="!gruposContraidos.has(grupo.codigo)">
+              <div class="distribution-group__rooms" [class.distribution-group__rooms--detailed]="vistaInventario === 'GRUPOS'" *ngIf="grupo.habitaciones.length; else emptyGroup">
+                <button type="button" class="distribution-room" *ngFor="let habitacion of grupo.habitaciones; trackBy: trackByHabitacion"
+                  [ngClass]="estadoClass(habitacion.estado)" [class.distribution-room--selected]="habitacionSeleccionada?.numeroHabitacion === habitacion.numeroHabitacion"
+                  [attr.aria-label]="'Habitación ' + habitacion.numeroHabitacion + ', ' + estadoLabel(habitacion.estado) + (habitacion.reservaDescripcion ? ', ' + habitacion.reservaDescripcion : '')"
+                  [attr.aria-pressed]="habitacionSeleccionada?.numeroHabitacion === habitacion.numeroHabitacion"
+                  (click)="seleccionarHabitacion(habitacion)">
+                  <span class="distribution-room__top">
+                    <strong>{{ habitacion.numeroHabitacion }}</strong>
+                    <span class="distribution-room__status"><i aria-hidden="true"></i>{{ estadoLabel(habitacion.estado) }}</span>
+                  </span>
+                  <span class="distribution-room__description" *ngIf="habitacion.reservaDescripcion" [title]="habitacion.reservaDescripcion">{{ habitacion.reservaDescripcion }}</span>
+                  <span class="distribution-room__description distribution-room__description--empty" *ngIf="!habitacion.reservaDescripcion && normalizeEstado(habitacion.estado) !== 'DISPONIBLE'">Sin descripción</span>
+                  <span class="distribution-room__meta" *ngIf="normalizeEstado(habitacion.estado) === 'OCUPADA' || normalizeEstado(habitacion.estado) === 'RESERVADA'">
+                    <span *ngIf="habitacion.cantidadPax > 0">{{ habitacion.cantidadPax }} adultos</span>
+                    <span *ngIf="habitacion.cantidadNinos > 0">{{ habitacion.cantidadNinos }} niños</span>
+                  </span>
+                  <span class="distribution-room__extra" *ngIf="vistaInventario === 'GRUPOS' && (habitacion.agencia || habitacion.tipoPlan)">
+                    <span *ngIf="habitacion.agencia" [title]="habitacion.agencia">{{ habitacion.agencia }}</span>
+                    <span *ngIf="habitacion.tipoPlan" [title]="habitacion.tipoPlan">{{ habitacion.tipoPlan }}</span>
+                  </span>
+                </button>
+              </div>
+              <ng-template #emptyGroup><p class="group-empty">Sin habitaciones visibles con los filtros actuales.</p></ng-template>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>
 
-    <div class="table-responsive ocupacion-table-wrap" *ngIf="!loading && vistaInventario === 'LISTA' && habitacionesVisibles.length > 0">
-      <table class="table ocupacion-table">
-        <thead>
-          <tr><th>Habitación</th><th>Reserva / Descripción</th><th>Pax</th><th>Niños</th><th>Agencia</th><th>Plan</th></tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let habitacion of habitacionesVisibles; trackBy: trackByHabitacion" [class]="'occupancy-row occupancy-row--' + normalizeEstado(habitacion.estado).toLowerCase()">
-            <td class="room-number"><strong>{{ habitacion.numeroHabitacion }}</strong></td>
-            <td class="room-description" [title]="displayText(habitacion.reservaDescripcion)">
-              <span>{{ displayText(habitacion.reservaDescripcion) }}</span>
-              <small class="occupancy-status" [ngClass]="estadoClass(habitacion.estado)"><i aria-hidden="true"></i>{{ estadoLabel(habitacion.estado) }}</small>
-            </td>
-            <td>{{ habitacion.cantidadPax }}</td>
-            <td>{{ habitacion.cantidadNinos }}</td>
-            <td [title]="displayText(habitacion.agencia)">{{ displayText(habitacion.agencia) }}</td>
-            <td>{{ displayText(habitacion.tipoPlan) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+        <div class="table-responsive ocupacion-table-wrap" *ngIf="vistaInventario === 'LISTA'">
+          <table class="table ocupacion-table">
+            <thead><tr><th>Habitación</th><th>Grupo</th><th>Estado</th><th>Reserva / Descripción</th><th>Adultos</th><th>Niños</th><th>Agencia</th><th>Plan</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let habitacion of habitacionesVisibles; trackBy: trackByHabitacion" [class]="'occupancy-row occupancy-row--' + normalizeEstado(habitacion.estado).toLowerCase()" [class.occupancy-row--selected]="habitacionSeleccionada?.numeroHabitacion === habitacion.numeroHabitacion">
+                <td class="room-number"><button type="button" (click)="seleccionarHabitacion(habitacion)" [attr.aria-label]="'Ver detalle de habitación ' + habitacion.numeroHabitacion">{{ habitacion.numeroHabitacion }}</button></td>
+                <td>{{ grupoDeHabitacion(habitacion) }}</td>
+                <td><span class="occupancy-status" [ngClass]="estadoClass(habitacion.estado)"><i aria-hidden="true"></i>{{ estadoLabel(habitacion.estado) }}</span></td>
+                <td class="room-description" [title]="displayText(habitacion.reservaDescripcion)"><span>{{ displayText(habitacion.reservaDescripcion) }}</span></td>
+                <td>{{ habitacion.cantidadPax }}</td><td>{{ habitacion.cantidadNinos }}</td>
+                <td [title]="displayText(habitacion.agencia)">{{ displayText(habitacion.agencia) }}</td><td [title]="displayText(habitacion.tipoPlan)">{{ displayText(habitacion.tipoPlan) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
+      <button type="button" class="room-detail-backdrop" *ngIf="habitacionSeleccionada" (click)="cerrarDetalle()" aria-label="Cerrar detalle de habitación"></button>
+      <aside class="room-detail" *ngIf="habitacionSeleccionada as habitacion" [attr.aria-label]="'Detalle de habitación ' + habitacion.numeroHabitacion">
+        <header class="room-detail__header"><div><small>Detalle de habitación</small><h3>Habitación {{ habitacion.numeroHabitacion }}</h3></div><button type="button" (click)="cerrarDetalle()" aria-label="Cerrar detalle"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+        <div class="room-detail__body">
+          <span class="room-detail__status occupancy-status" [ngClass]="estadoClass(habitacion.estado)"><i aria-hidden="true"></i>{{ estadoLabel(habitacion.estado) }}</span>
+          <dl>
+            <div><dt>Grupo numérico</dt><dd>{{ grupoDeHabitacion(habitacion) }}</dd></div>
+            <div *ngIf="habitacion.reservaDescripcion"><dt>Reserva / descripción</dt><dd>{{ habitacion.reservaDescripcion }}</dd></div>
+            <div *ngIf="habitacion.agencia"><dt>Agencia</dt><dd>{{ habitacion.agencia }}</dd></div>
+            <div *ngIf="habitacion.tipoPlan"><dt>Plan</dt><dd>{{ habitacion.tipoPlan }}</dd></div>
+            <div *ngIf="normalizeEstado(habitacion.estado) === 'OCUPADA' || normalizeEstado(habitacion.estado) === 'RESERVADA'"><dt>Personas</dt><dd>{{ habitacion.cantidadPax }} adultos · {{ habitacion.cantidadNinos }} niños</dd></div>
+          </dl>
+          <p class="room-detail__note">Estado correspondiente a la fecha consultada: {{ resumenFecha() }}.</p>
+        </div>
+      </aside>
     </div>
   </section>
 </section>

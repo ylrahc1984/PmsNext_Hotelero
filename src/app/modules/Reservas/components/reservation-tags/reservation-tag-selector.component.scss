@@ -53,7 +53,7 @@
 .tag-observation > span { color: #475569; font-size: .62rem; font-weight: 800; }
 .tag-observation textarea { width: 100%; resize: vertical; padding: .45rem .55rem; border: 1px solid #d8e1ec; border-radius: 7px; outline: 0; color: #1f2937; font: inherit; font-size: .68rem; }
 .tag-observation textarea:focus { border-color: #16a6b9; box-shadow: 0 0 0 2px rgba(22,166,185,.1); }
-.tag-observation small { position: absolute; right: .75rem; bottom: .65rem; color: #64748b; font-size: .58rem; }
+.tag-observation small { justify-self: end; color: #64748b; font-size: .58rem; }
 .tag-modal__footer { justify-content: flex-end; gap: .55rem; padding: .75rem 1rem; border-top: 1px solid #e2e8f0; }
 .tag-modal__cancel, .tag-modal__confirm { min-height: 34px; padding: 0 .85rem; border-radius: 8px; font-size: .72rem; font-weight: 850; }
 .tag-modal__cancel { border: 1px solid #d8e1ec; color: #475569; background: #fff; }

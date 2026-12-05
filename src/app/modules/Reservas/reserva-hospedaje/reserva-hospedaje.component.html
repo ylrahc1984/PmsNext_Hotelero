@@ -927,13 +927,13 @@
                   <textarea
                     class="form-control"
                     rows="2"
-                    maxlength="200"
+                    maxlength="1000"
                     [id]="'tag-observation-' + tag.idTag"
                     [value]="tagObservation(tag.idTag)"
                     (input)="updateTagObservation(tag.idTag, $event)"
                     placeholder="Agregue una nota para esta etiqueta..."
                   ></textarea>
-                  <small>{{ tagObservation(tag.idTag).length }}/200</small>
+                  <small>{{ tagObservation(tag.idTag).length }}/1000</small>
                 </div>
               </div>
             </div>

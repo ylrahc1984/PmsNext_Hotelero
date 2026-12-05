@@ -80,6 +80,18 @@ describe('ReservationTagSelectorComponent', () => {
     expect(emitted[0][0].observacion).toBe('Coordinar amenidad');
     expect(emitted[0][1].observacion).toBeNull();
   });
+
+  it('keeps up to 1000 characters in a tag observation', () => {
+    const tag = makeCatalogTag(1, 'VIP');
+    const emitted: ReservaTagSeleccionado[][] = [];
+    component.save.subscribe((selections) => emitted.push(selections));
+    component.toggleTag(tag);
+    component.updateObservation(tag.idTag, 'x'.repeat(1001));
+    component.confirmSelection();
+
+    expect(component.observationFor(tag.idTag).length).toBe(1000);
+    expect(emitted[0][0].observacion?.length).toBe(1000);
+  });
 });
 
 function successfulCatalog(tags: ReservaTagCatalogo[]) {

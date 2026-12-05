@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -33,12 +33,20 @@ interface EstadoFiltro {
   etiqueta: string;
 }
 
-type VistaInventario = 'DISTRIBUCION' | 'LISTA';
+type VistaInventario = 'COMPACTA' | 'GRUPOS' | 'LISTA';
+
+interface GrupoResumen {
+  disponibles: number;
+  reservadas: number;
+  ocupadas: number;
+  bloqueadas: number;
+}
 
 interface GrupoHabitacionesViewModel {
-  codigo: number;
+  codigo: string;
   etiqueta: string;
-  rango: string;
+  total: number;
+  resumen: GrupoResumen;
   habitaciones: OcupacionDiariaHabitacion[];
 }
 
@@ -51,6 +59,7 @@ interface GrupoHabitacionesViewModel {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OcupacionDiariaComponent implements OnInit {
+  private static readonly vistaStorageKey = 'pmsnext:ocupacion-diaria:vista';
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly ocupacionService = inject(OcupacionDiariaService);
   private readonly operationalDateService = inject(OperationalDateService);
@@ -59,6 +68,7 @@ export class OcupacionDiariaComponent implements OnInit {
   private readonly ocupacionPdfService = inject(OcupacionDiariaPdfService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private consultaSequence = 0;
 
   readonly filtersForm: FormGroup<OcupacionDiariaForm> = this.fb.group({
     fecha: this.fb.control('', { validators: [Validators.required] }),
@@ -83,7 +93,9 @@ export class OcupacionDiariaComponent implements OnInit {
   resumen: OcupacionDiariaResumen | null = null;
   fechaCargada = '';
   estadoLocal: '' | EstadoOcupacionDiaria = '';
-  vistaInventario: VistaInventario = 'DISTRIBUCION';
+  vistaInventario: VistaInventario = this.restoreVista();
+  gruposContraidos = new Set<string>();
+  habitacionSeleccionada: OcupacionDiariaHabitacion | null = null;
   loading = false;
   loadingCatalogos = false;
   exportingPdf = false;
@@ -102,10 +114,15 @@ export class OcupacionDiariaComponent implements OnInit {
     this.filtersForm.markAllAsTouched();
     const fecha = this.filtersForm.controls.fecha.value;
     if (!fecha) {
+      this.consultaSequence++;
+      this.loading = false;
       this.errorMessage = 'Seleccione una fecha para consultar la ocupación.';
       this.habitaciones = [];
       this.habitacionesVisibles = [];
+      this.gruposVisibles = [];
       this.resumen = null;
+      this.habitacionSeleccionada = null;
+      this.cdr.markForCheck();
       return;
     }
 
@@ -119,23 +136,30 @@ export class OcupacionDiariaComponent implements OnInit {
     this.loading = true;
     this.errorMessage = '';
     this.consultada = true;
+    this.habitacionSeleccionada = null;
+    const consultaActual = ++this.consultaSequence;
 
     this.ocupacionService.consultar(filters).pipe(
       catchError((error: unknown) => {
-        console.error('No se pudo cargar la ocupación diaria.', error);
-        this.errorMessage = 'No se pudo consultar la ocupación diaria para la fecha seleccionada.';
+        if (consultaActual === this.consultaSequence) {
+          console.error('No se pudo cargar la ocupación diaria.', error);
+          this.errorMessage = 'No se pudo consultar la ocupación diaria para la fecha seleccionada.';
+        }
         return of(null);
       }),
       finalize(() => {
-        this.loading = false;
-        this.cdr.markForCheck();
+        if (consultaActual === this.consultaSequence) {
+          this.loading = false;
+          this.cdr.markForCheck();
+        }
       }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((response) => {
+      if (consultaActual !== this.consultaSequence) return;
       if (!response || response.success === false) {
         this.habitaciones = [];
         this.habitacionesVisibles = [];
-      this.gruposVisibles = [];
+        this.gruposVisibles = [];
         this.resumen = null;
         if (response?.success === false) {
           this.errorMessage = response.message || 'El backend no confirmó la consulta de ocupación diaria.';
@@ -156,7 +180,6 @@ export class OcupacionDiariaComponent implements OnInit {
     this.filtersForm.reset({ fecha: date, cateHab: '', codGrp: '', soloActivas: true });
     this.busquedaControl.setValue('', { emitEvent: false });
     this.estadoLocal = '';
-    this.vistaInventario = 'DISTRIBUCION';
     this.submitted = false;
     this.consultar();
   }
@@ -168,7 +191,26 @@ export class OcupacionDiariaComponent implements OnInit {
 
   seleccionarVista(vista: VistaInventario): void {
     this.vistaInventario = vista;
+    try { localStorage.setItem(OcupacionDiariaComponent.vistaStorageKey, vista); } catch { /* Preferencia opcional. */ }
   }
+
+  alternarGrupo(codigo: string): void {
+    const siguiente = new Set(this.gruposContraidos);
+    if (siguiente.has(codigo)) siguiente.delete(codigo);
+    else siguiente.add(codigo);
+    this.gruposContraidos = siguiente;
+  }
+
+  expandirTodos(): void { this.gruposContraidos = new Set<string>(); }
+
+  contraerTodos(): void { this.gruposContraidos = new Set(this.gruposVisibles.map((grupo) => grupo.codigo)); }
+
+  seleccionarHabitacion(habitacion: OcupacionDiariaHabitacion): void { this.habitacionSeleccionada = habitacion; }
+
+  cerrarDetalle(): void { this.habitacionSeleccionada = null; }
+
+  @HostListener('document:keydown.escape')
+  cerrarDetalleConEscape(): void { this.cerrarDetalle(); }
 
   async exportarPdf(): Promise<void> {
     if (this.loading || this.exportingPdf || !this.consultada || !this.resumen || !this.habitaciones.length) {
@@ -196,7 +238,13 @@ export class OcupacionDiariaComponent implements OnInit {
 
   estadoLabel(estado: string): string {
     const normalized = this.normalizeEstado(estado);
-    return this.estados.find((item) => item.codigo === normalized)?.etiqueta || estado || 'Sin estado';
+    switch (normalized) {
+      case 'DISPONIBLE': return 'Disponible';
+      case 'RESERVADA': return 'Reservada';
+      case 'OCUPADA': return 'Ocupada';
+      case 'BLOQUEADA': return 'Bloqueada';
+      default: return estado || 'Sin estado';
+    }
   }
 
   estadoClass(estado: string): string {
@@ -225,9 +273,16 @@ export class OcupacionDiariaComponent implements OnInit {
     return text || fallback;
   }
 
+  grupoDeHabitacion(habitacion: OcupacionDiariaHabitacion): string {
+    const numero = Number(habitacion.numeroHabitacion);
+    return Number.isFinite(numero) && numero > 0
+      ? String(numero < 100 ? 1 : Math.floor(numero / 100) * 100)
+      : 'Sin grupo';
+  }
+
   trackByHabitacion(_: number, habitacion: OcupacionDiariaHabitacion): number { return habitacion.numeroHabitacion; }
 
-  trackByGrupo(_: number, grupo: GrupoHabitacionesViewModel): number { return grupo.codigo; }
+  trackByGrupo(_: number, grupo: GrupoHabitacionesViewModel): string { return grupo.codigo; }
 
   private initializeOperationalDate(): void {
     this.loading = true;
@@ -282,35 +337,53 @@ export class OcupacionDiariaComponent implements OnInit {
       ].join(' '));
       return matchesState && (!term || searchable.includes(term));
     });
-    this.gruposVisibles = this.buildGroups(this.habitacionesVisibles);
+    this.gruposVisibles = this.buildGroups(this.habitaciones, this.habitacionesVisibles);
+    if (this.habitacionSeleccionada && !this.habitacionesVisibles.some((habitacion) => habitacion.numeroHabitacion === this.habitacionSeleccionada?.numeroHabitacion)) {
+      this.habitacionSeleccionada = null;
+    }
     this.cdr.markForCheck();
   }
 
-  private buildGroups(habitaciones: OcupacionDiariaHabitacion[]): GrupoHabitacionesViewModel[] {
-    const groups = new Map<number, OcupacionDiariaHabitacion[]>();
-    habitaciones.forEach((habitacion) => {
-      const numero = Number(habitacion.numeroHabitacion);
-      const codigo = numero < 100 ? 1 : Math.floor(numero / 100) * 100;
-      const items = groups.get(codigo) ?? [];
-      items.push(habitacion);
-      groups.set(codigo, items);
-    });
+  private buildGroups(allRooms: OcupacionDiariaHabitacion[], visibleRooms: OcupacionDiariaHabitacion[]): GrupoHabitacionesViewModel[] {
+    const groups = new Map<string, GrupoHabitacionesViewModel>();
+    const visibleNumbers = new Set(visibleRooms.map((room) => room.numeroHabitacion));
+    for (const room of allRooms) {
+      const grupoNumerico = this.grupoDeHabitacion(room);
+      const codigo = grupoNumerico === 'Sin grupo' ? 'sin-grupo' : grupoNumerico;
+      let group = groups.get(codigo);
+      if (!group) {
+        group = {
+          codigo, etiqueta: codigo === 'sin-grupo' ? 'Sin grupo' : `Grupo ${codigo}`,
+          total: 0, resumen: { disponibles: 0, reservadas: 0, ocupadas: 0, bloqueadas: 0 }, habitaciones: []
+        };
+        groups.set(codigo, group);
+      }
+      group.total++;
+      const estado = this.normalizeEstado(room.estado);
+      if (estado === 'DISPONIBLE') group.resumen.disponibles++;
+      if (estado === 'RESERVADA') group.resumen.reservadas++;
+      if (estado === 'OCUPADA') group.resumen.ocupadas++;
+      if (estado === 'BLOQUEADA') group.resumen.bloqueadas++;
+      if (visibleNumbers.has(room.numeroHabitacion)) group.habitaciones.push(room);
+    }
+    return [...groups.values()]
+      .sort((left, right) => left.codigo === 'sin-grupo' ? 1 : right.codigo === 'sin-grupo' ? -1 : Number(left.codigo) - Number(right.codigo))
+      .map((group) => ({ ...group, habitaciones: group.habitaciones.sort((left, right) => Number(left.numeroHabitacion) - Number(right.numeroHabitacion)) }));
+  }
 
-    return Array.from(groups.entries())
-      .sort(([left], [right]) => left - right)
-      .map(([codigo, items]) => ({
-        codigo,
-        etiqueta: String(codigo),
-        rango: `${Number(items[0]?.numeroHabitacion ?? codigo)}–${Number(items[items.length - 1]?.numeroHabitacion ?? codigo)}`,
-        habitaciones: [...items].sort((left, right) => Number(left.numeroHabitacion) - Number(right.numeroHabitacion))
-      }));
+  private restoreVista(): VistaInventario {
+    try {
+      const saved = localStorage.getItem(OcupacionDiariaComponent.vistaStorageKey);
+      if (saved === 'COMPACTA' || saved === 'GRUPOS' || saved === 'LISTA') return saved;
+    } catch { /* Se usa la vista predeterminada. */ }
+    return 'COMPACTA';
   }
 
   private normalizeSearch(value: string | number | null | undefined): string {
     return String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
-  private resumenFecha(): string {
+  resumenFecha(): string {
     return this.fechaCargada || this.filtersForm.controls.fecha.value;
   }
 }

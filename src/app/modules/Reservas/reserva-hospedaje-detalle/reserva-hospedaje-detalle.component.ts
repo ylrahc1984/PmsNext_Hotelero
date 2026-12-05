@@ -366,7 +366,7 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
     this.tagsService.guardarTagsBatch(codReserva, {
       tags: normalizedSelections.map((selection) => ({
         idTag: selection.tag.idTag,
-        observacion: selection.observacion?.trim().slice(0, 200) || null
+        observacion: selection.observacion?.trim().slice(0, 1000) || null
       }))
     }).pipe(
       finalize(() => this.isSavingReservationTags.set(false)),
@@ -407,12 +407,12 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
     let updated = false;
     await Swal.fire({
       title: 'Editar observación',
-      html: `<div class="tag-observation-editor"><strong>${this.escapeHtml(tag.nombre)}</strong><label for="swal-detail-tag-observation">Observación</label><small id="swal-detail-tag-observation-count">0 / 200 caracteres</small></div>`,
+      html: `<div class="tag-observation-editor"><strong>${this.escapeHtml(tag.nombre)}</strong><label for="swal-detail-tag-observation">Observación</label><small id="swal-detail-tag-observation-count">0 / 1000 caracteres</small></div>`,
       input: 'textarea',
       inputValue: tag.observacion ?? '',
       inputAttributes: {
         id: 'swal-detail-tag-observation',
-        maxlength: '200',
+        maxlength: '1000',
         rows: '4',
         'aria-label': 'Observación del tag'
       },
@@ -428,15 +428,15 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
         const input = Swal.getInput();
         const counter = popup.querySelector<HTMLElement>('#swal-detail-tag-observation-count');
         const updateCounter = () => {
-          if (counter && input) counter.textContent = `${input.value.length} / 200 caracteres`;
+          if (counter && input) counter.textContent = `${input.value.length} / 1000 caracteres`;
         };
         input?.addEventListener('input', updateCounter);
         updateCounter();
       },
       preConfirm: async (value) => {
         const normalized = String(value ?? '').trim();
-        if (normalized.length > 200) {
-          Swal.showValidationMessage('La observación no puede superar los 200 caracteres.');
+        if (normalized.length > 1000) {
+          Swal.showValidationMessage('La observación no puede superar los 1000 caracteres.');
           return false;
         }
         if (normalized === (tag.observacion ?? '').trim()) return true;
@@ -812,7 +812,7 @@ export class ReservaHospedajeDetalleComponent implements OnInit {
       if (!unique.has(selection.tag.idTag)) {
         unique.set(selection.tag.idTag, {
           tag: selection.tag,
-          observacion: selection.observacion?.trim().slice(0, 200) || null
+          observacion: selection.observacion?.trim().slice(0, 1000) || null
         });
       }
     });

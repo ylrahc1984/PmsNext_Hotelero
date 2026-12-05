@@ -195,7 +195,7 @@ export class ReservationTagSelectorComponent implements OnInit, AfterViewInit {
   }
 
   updateObservation(idTag: number, value: string): void {
-    const normalized = value.slice(0, 200);
+    const normalized = value.slice(0, 1000);
     this.selectedTags.update((selections) => selections.map((selection) =>
       selection.tag.idTag === idTag ? { ...selection, observacion: normalized } : selection
     ));
