@@ -13,12 +13,14 @@ import {
 } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgbDatepickerModule, NgbDateStruct } from '@ng-bootstrap/ng-bootstrap';
 
 import { OperationalAction } from 'src/app/core/models/operational-context.model';
 import { OperationalPolicyService } from 'src/app/core/services/operational-policy.service';
 import { ToastService } from 'src/app/core/services/toast.service';
-import { normalizePmsDateDDMMYYYY } from 'src/app/core/utils/pms-date.util';
+import { addPmsCalendarDays, differenceInPmsCalendarDays, normalizePmsDateDDMMYYYY, toPmsDateInputValue } from 'src/app/core/utils/pms-date.util';
 import { CalendarReservation } from '../../interfaces/calendar.interface';
+import { isCheckedInCalendarReservation } from '../../utils/calendar-reservation.util';
 import { ReservaTagAsignado } from '../../../models/reserva-tag.model';
 import { ReservaTagsService } from '../../../services/reserva-tags.service';
 import { ReservaContactoService } from '../../../services/reserva-contacto.service';
@@ -92,7 +94,7 @@ const BREAKDOWN_FIELD_ORDER = [
 @Component({
   selector: 'app-reservation-calendar-detail-panel',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ReservationTagListComponent, GuestPortalAdminCardComponent, RoomingListV2AdminDialogComponent, GuestDigitalFileDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, NgbDatepickerModule, ReservationTagListComponent, GuestPortalAdminCardComponent, RoomingListV2AdminDialogComponent, GuestDigitalFileDialogComponent],
   templateUrl: './reservation-calendar-detail-panel.component.html',
   styleUrls: ['./reservation-calendar-detail-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -103,12 +105,17 @@ export class ReservationCalendarDetailPanelComponent implements OnChanges, OnDes
   @Input() canAssign = false;
   @Input() canMoveToTray = false;
   @Input() canUnassign = false;
+  @Input() canChangeDeparture = false;
+  @Input() departureChangeBusy = false;
+  @Input() operationalDate = '';
 
   @Output() closed = new EventEmitter<void>();
   @Output() editRequested = new EventEmitter<void>();
   @Output() assignRequested = new EventEmitter<void>();
   @Output() moveToTrayRequested = new EventEmitter<void>();
   @Output() unassignRequested = new EventEmitter<void>();
+  @Output() departureChangeRequested = new EventEmitter<string>();
+  @Output() checkoutRequested = new EventEmitter<void>();
 
   readonly detail = signal<ReservationCompleteResponse | null>(null);
   readonly loading = signal(false);
@@ -121,6 +128,9 @@ export class ReservationCalendarDetailPanelComponent implements OnChanges, OnDes
   readonly editingContact = signal(false);
   readonly savingContact = signal(false);
   readonly contactPhonePrefix = signal('+506');
+  readonly editingDeparture = signal(false);
+  readonly proposedDeparture = signal('');
+  readonly departureError = signal('');
   readonly contactPhoneCountries = [
     { label: 'Costa Rica (+506)', prefix: '+506' },
     { label: 'Estados Unidos / Canadá (+1)', prefix: '+1' },
@@ -177,6 +187,9 @@ export class ReservationCalendarDetailPanelComponent implements OnChanges, OnDes
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['reservation']) {
+      this.editingDeparture.set(false);
+      this.proposedDeparture.set('');
+      this.departureError.set('');
       this.loadDetail();
       this.loadTags();
     }
@@ -190,11 +203,73 @@ export class ReservationCalendarDetailPanelComponent implements OnChanges, OnDes
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    if (this.departureChangeBusy) return;
+    if (this.editingDeparture()) {
+      this.cancelDepartureEdit();
+      return;
+    }
     this.close();
   }
 
   close(): void {
+    if (this.departureChangeBusy) return;
     this.closed.emit();
+  }
+
+  startDepartureEdit(): void {
+    if (!this.canChangeDeparture || this.departureChangeBusy) return;
+    this.proposedDeparture.set(this.reservation.endDate);
+    this.departureError.set('');
+    this.editingDeparture.set(true);
+  }
+
+  cancelDepartureEdit(): void {
+    if (this.departureChangeBusy) return;
+    this.editingDeparture.set(false);
+    this.proposedDeparture.set('');
+    this.departureError.set('');
+  }
+
+  departureMinimum(): NgbDateStruct | null {
+    const nextDate = addPmsCalendarDays(this.operationalDate, 1);
+    const isoDate = toPmsDateInputValue(nextDate);
+    return isoDate ? this.departureDateStruct(isoDate) : null;
+  }
+
+  departureDateStruct(value: string): NgbDateStruct {
+    const [year, month, day] = value.split('-').map(Number);
+    return { year, month, day };
+  }
+
+  formatDepartureDate(value: string): string {
+    return normalizePmsDateDDMMYYYY(value);
+  }
+
+  selectDepartureDate(date: NgbDateStruct): void {
+    this.proposedDeparture.set(`${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`);
+    this.departureError.set('');
+  }
+
+  proposedNightsDifference(): number {
+    return differenceInPmsCalendarDays(this.reservation.endDate, this.proposedDeparture()) ?? 0;
+  }
+
+  requestDepartureChange(): void {
+    if (!this.canChangeDeparture || this.departureChangeBusy) return;
+    const proposed = this.proposedDeparture();
+    if (!proposed || proposed <= this.operationalDate) {
+      this.departureError.set('La nueva salida debe ser posterior a la fecha operativa. Para salir hoy, utilice Check-out.');
+      return;
+    }
+    if ((differenceInPmsCalendarDays(this.reservation.startDate, proposed) ?? 0) < 1) {
+      this.departureError.set('La estancia debe conservar al menos una noche.');
+      return;
+    }
+    if (proposed === this.reservation.endDate) {
+      this.departureError.set('Seleccione una fecha distinta a la salida actual.');
+      return;
+    }
+    this.departureChangeRequested.emit(proposed);
   }
 
   onBackdropClick(event: MouseEvent): void {
@@ -465,11 +540,11 @@ export class ReservationCalendarDetailPanelComponent implements OnChanges, OnDes
   }
 
   arrivalDateLabel(): string {
-    return this.summaryDate('prV01_FecIngresa', this.reservation.startDate);
+    return isCheckedInCalendarReservation(this.reservation) ? normalizePmsDateDDMMYYYY(this.reservation.startDate) : this.summaryDate('prV01_FecIngresa', this.reservation.startDate);
   }
 
   departureDateLabel(): string {
-    return this.summaryDate('prV01_FecSalida', this.reservation.endDate);
+    return isCheckedInCalendarReservation(this.reservation) ? normalizePmsDateDDMMYYYY(this.reservation.endDate) : this.summaryDate('prV01_FecSalida', this.reservation.endDate);
   }
 
   totalLabel(): string {

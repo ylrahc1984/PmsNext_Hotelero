@@ -12,6 +12,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
 import { OperationalDateService } from 'src/app/core/services/operational-date.service';
 import { OperationalPolicyService } from 'src/app/core/services/operational-policy.service';
 import {
+  addPmsCalendarDays,
   differenceInPmsCalendarDays,
   normalizePmsDateDDMMYYYY,
   parsePmsDate,
@@ -370,11 +371,18 @@ export class RoomRackComponent implements OnInit {
     }
 
     this.bloqueoForm[field] = formatted;
+    if (field === 'fechaInicial' && (differenceInPmsCalendarDays(formatted, this.bloqueoForm.fechaFin) ?? 0) < 1) {
+      this.bloqueoForm.fechaFin = this.nextBlockDate(formatted);
+    }
     this.bloqueoErrorMessage = '';
   }
 
   toIsoDate(value: string): string {
     return toPmsDateInputValue(value);
+  }
+
+  nextBlockDate(value: string): string {
+    return normalizePmsDateDDMMYYYY(addPmsCalendarDays(value, 1));
   }
 
   actualizarVentana(silent = false): void {
@@ -833,7 +841,7 @@ export class RoomRackComponent implements OnInit {
 
     return {
       fechaInicial: operationalDate,
-      fechaFin: operationalDate,
+      fechaFin: this.nextBlockDate(operationalDate),
       descripcion: 'Bloqueo operativo',
       observaciones: ''
     };
@@ -855,8 +863,8 @@ export class RoomRackComponent implements OnInit {
     const start = this.parseDisplayDate(fechaInicial);
     const end = this.parseDisplayDate(fechaFin);
 
-    if (!start || !end || end.getTime() < start.getTime()) {
-      return 'La fecha final no puede ser menor que la fecha inicial.';
+    if (!start || !end || end.getTime() <= start.getTime()) {
+      return 'La fecha final debe ser al menos un día posterior a la inicial.';
     }
 
     const operationalDate = normalizePmsDateDDMMYYYY(this.fechaOperacion);

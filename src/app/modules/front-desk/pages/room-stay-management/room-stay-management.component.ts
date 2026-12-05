@@ -14,6 +14,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
 import { OperationalDateService } from 'src/app/core/services/operational-date.service';
 import { ToastService } from 'src/app/core/services/toast.service';
 import {
+  addPmsCalendarDays,
   differenceInPmsCalendarDays,
   normalizePmsDateDDMMYYYY,
   normalizePmsDateInputDDMMYYYY,
@@ -472,7 +473,7 @@ export class RoomStayManagementComponent implements OnInit {
   readonly actionDraft                           = signal<ActionModalDraft>(this.buildActionDraft());
   // Keep date object references stable: NgModel schedules another render when its model changes.
   readonly departureCalendarSelection            = computed(() => this.departureCalendarDate(this.actionDraft().newCheckOut));
-  readonly departureCalendarMinimum              = computed(() => this.departureCalendarDate(this.todayDisplayDate()));
+  readonly departureCalendarMinimum              = computed(() => this.departureCalendarDate(normalizePmsDateDDMMYYYY(addPmsCalendarDays(this.todayDisplayDate(), 1))));
   readonly departureCalendarStart                = computed(() => this.departureCalendarSelection() || this.departureCalendarMinimum());
   readonly roomChargeDraft                       = signal<RoomChargeDraft>(this.buildRoomChargeDraft());
   readonly roomChargePointOfSales                = signal<RoomChargePointOfSale[]>([]);
@@ -4946,8 +4947,8 @@ export class RoomStayManagementComponent implements OnInit {
       return 'No fue posible comparar la fecha de salida con la fecha operativa.';
     }
 
-    if (daysFromOperationalDate < 0) {
-      return `La fecha de salida no puede ser anterior a la fecha operativa ${operationalDate}.`;
+    if (daysFromOperationalDate <= 0) {
+      return `La nueva salida debe ser posterior a la fecha operativa ${operationalDate}. Para salir hoy, utilice Check-out.`;
     }
 
     if (selectedDate === normalizePmsDateDDMMYYYY(this.room().checkOut)) {

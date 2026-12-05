@@ -359,7 +359,7 @@
               class="room-block-native-date"
               type="date"
               [value]="toIsoDate(bloqueoForm.fechaFin)"
-              [min]="toIsoDate(bloqueoForm.fechaInicial || fechaOperacion)"
+              [min]="toIsoDate(nextBlockDate(bloqueoForm.fechaInicial || fechaOperacion))"
               [disabled]="bloqueandoHabitacion"
               tabindex="-1"
               aria-hidden="true"

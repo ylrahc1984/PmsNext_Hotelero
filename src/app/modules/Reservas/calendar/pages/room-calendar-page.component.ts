@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { NgbDatepickerModule, NgbDateStruct } from '@ng-bootstrap/ng-bootstrap';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom, of } from 'rxjs';
@@ -19,6 +21,7 @@ import {
   toPmsDateInputValue
 } from 'src/app/core/utils/pms-date.util';
 import { RoomStatus, RoomType } from '../../interfaces/room-status.interface';
+import { RoomBlockRequest, RoomRackService } from '../../../front-desk/pages/room-rack/services/room-rack.service';
 import { RoomGroup } from '../../../front-desk/settings/room-groups/models/room-group.model';
 import { RoomGroupsService } from '../../../front-desk/settings/room-groups/services/room-groups.service';
 import {
@@ -64,6 +67,8 @@ interface PendingRoomMoveVerification {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
+    NgbDatepickerModule,
     CalendarToolbarComponent,
     RoomSidebarComponent,
     CalendarHeaderComponent,
@@ -77,6 +82,7 @@ interface PendingRoomMoveVerification {
 })
 export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCreate {
   private readonly calendarService = inject(CalendarService);
+  private readonly roomRackService = inject(RoomRackService);
   private readonly roomGroupsService = inject(RoomGroupsService);
   private readonly roomStayManagementService = inject(RoomStayManagementService);
   private readonly destroyRef = inject(DestroyRef);
@@ -128,6 +134,7 @@ export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCr
   private isBatchAssignmentRunning      = false;
   selectedReservationDetailBlock      : CalendarReservationBlockView | null = null;
   selectedReservationDetailIsPending  = false;
+  isChangingDeparture                 = false;
   exchangeMode                        = false;
   exchangeTrayReservations            : ExchangeTrayReservation[] = [];
   exchangeSessionChanges              : RoomExchangeChange[] = [];
@@ -137,6 +144,14 @@ export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCr
   private workingReservations         : CalendarReservation[] = [];
   private pendingRoomMoveVerification : PendingRoomMoveVerification | null = null;
   private pendingDateRangeInitialized = false;
+  blockRoom: { roomNumber: string; categoryCode: string } | null = null;
+  blockStartDate = '';
+  blockEndDate = '';
+  blockReason = 'Bloqueo operativo';
+  blockNotes = '';
+  blockError = '';
+  isBlockingRoom = false;
+  activeBlockDatePicker: 'start' | 'end' | null = null;
   calendarData                        : CalendarData = this.calendarService.getCalendarData(
     this.buildQuery(),
     this.rooms,
@@ -263,6 +278,116 @@ export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCr
     this.selectedReservationDetailIsPending = false;
     this.selectedReservationDetailBlock = payload.block;
     this.cdr.markForCheck();
+  }
+
+  async openBlockRoom(target: { roomNumber: string; categoryCode: string; date: string }): Promise<void> {
+    if (this.isLoading || this.isAssigningRoom || this.exchangeMode || this.selectedPendingReservation || this.selectedExchangeTrayReservationId || this.selectedGroupReservations.length || this.isBatchAssignmentArmed) return;
+    if (!(await this.operationalPolicy.require(OperationalAction.CreateOperation))) return;
+    if (target.date < this.operationalDate || !this.isRoomPlacementValid(target.roomNumber, target.date, this.shiftDate(target.date, 1), '')) return;
+
+    this.blockRoom = { roomNumber: target.roomNumber, categoryCode: target.categoryCode };
+    this.blockStartDate = target.date;
+    this.blockEndDate = this.shiftDate(target.date, 1);
+    this.blockReason = 'Bloqueo operativo';
+    this.blockNotes = '';
+    this.blockError = '';
+    this.activeBlockDatePicker = null;
+    this.cdr.markForCheck();
+  }
+
+  closeBlockRoom(): void {
+    if (this.isBlockingRoom) return;
+    this.blockRoom = null;
+    this.activeBlockDatePicker = null;
+  }
+
+  blockDateStruct(value: string): NgbDateStruct {
+    const [year, month, day] = value.split('-').map(Number);
+    return { year, month, day };
+  }
+
+  minimumBlockEndDate(): NgbDateStruct {
+    return this.blockDateStruct(this.shiftDate(this.blockStartDate, 1));
+  }
+
+  chooseBlockDate(field: 'start' | 'end', date: NgbDateStruct): void {
+    const isoDate = `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
+    if (field === 'start') {
+      this.blockStartDate = isoDate;
+      if (this.blockEndDate <= isoDate) this.blockEndDate = this.shiftDate(isoDate, 1);
+    } else {
+      this.blockEndDate = isoDate;
+    }
+    this.activeBlockDatePicker = null;
+    this.blockError = '';
+  }
+
+  async confirmBlockRoom(): Promise<void> {
+    const room = this.blockRoom;
+    if (!room || this.isBlockingRoom) return;
+    if (!(await this.operationalPolicy.require(OperationalAction.CreateOperation, { refresh: true }))) return;
+
+    const startDate = this.blockStartDate;
+    const endDate = this.blockEndDate;
+    const reason = this.blockReason.trim();
+    this.isBlockingRoom = true;
+    this.blockError = '';
+    this.cdr.markForCheck();
+    try {
+      const currentOperationalDate = toPmsDateInputValue(await firstValueFrom(this.operationalDateService.refresh()));
+      if (!currentOperationalDate || !startDate || !endDate || startDate < currentOperationalDate) {
+        this.blockError = 'La fecha inicial no puede ser anterior a la fecha operativa.';
+        return;
+      }
+      if ((differenceInPmsCalendarDays(startDate, endDate) ?? 0) < 1) {
+        this.blockError = 'La fecha final debe ser al menos un día posterior a la inicial.';
+        return;
+      }
+      if (!reason) {
+        this.blockError = 'Indique el motivo del bloqueo.';
+        return;
+      }
+
+      const lastBlockedDate = this.shiftDate(endDate, -1);
+      const current = await firstValueFrom(this.calendarService.getCalendarApiData(startDate, lastBlockedDate, currentOperationalDate));
+      if (!current.rooms.some((item) => item.roomNumber === room.roomNumber)) {
+        this.blockError = 'La habitación ya no está disponible en el inventario.';
+        return;
+      }
+      if (current.reservations.some((item) => item.roomNumber === room.roomNumber && startDate < item.endDate && endDate > item.startDate)) {
+        this.blockError = 'El rango seleccionado se traslapa con una reserva o bloqueo. Actualice las fechas.';
+        this.loadCalendar();
+        return;
+      }
+
+      const payload: RoomBlockRequest = {
+        proceso: 1,
+        numeroHabitacion: Number(room.roomNumber),
+        categoriaHabitacion: room.categoryCode,
+        descripcionHabitacion: room.categoryCode,
+        fechaInicial: normalizePmsDateDDMMYYYY(startDate),
+        fechaFin: normalizePmsDateDDMMYYYY(endDate),
+        descripcion: reason,
+        observaciones: this.blockNotes.trim(),
+        operador: this.getOperator(),
+        respuesta: ''
+      };
+      if (!Number.isInteger(payload.numeroHabitacion) || payload.numeroHabitacion <= 0) {
+        this.blockError = 'El número de habitación no es válido para el bloqueo.';
+        return;
+      }
+      await firstValueFrom(this.roomRackService.blockRoom(payload));
+      this.blockRoom = null;
+      this.activeBlockDatePicker = null;
+      this.loadCalendar();
+      await Swal.fire({ title: 'Habitación bloqueada', text: `La habitación ${room.roomNumber} quedó bloqueada desde ${payload.fechaInicial} hasta ${payload.fechaFin} (salida exclusiva).`, icon: 'success', confirmButtonText: 'Aceptar' });
+    } catch (error) {
+      console.error('No se pudo bloquear la habitación desde el calendario.', error);
+      this.blockError = 'No se pudo validar o registrar el bloqueo. Intente de nuevo.';
+    } finally {
+      this.isBlockingRoom = false;
+      this.cdr.markForCheck();
+    }
   }
 
   onReservationDrop(drop: CalendarReservationDropRequest): void {
@@ -523,6 +648,106 @@ export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCr
     await this.router.navigate(['/reservas/editar-hospedaje', reservationCode], {
       queryParams: { returnUrl: '/reservas/calendario' }
     });
+  }
+
+  async onDetailCheckoutRequested(): Promise<void> {
+    const reservation = this.selectedReservationDetailBlock?.reservation;
+    if (!reservation || !this.isCheckedInReservation(reservation) || !reservation.roomNumber?.trim()) return;
+    await this.router.navigate(['/front-desk/habitaciones/room-stay-management', reservation.roomNumber]);
+  }
+
+  async onDetailDepartureChangeRequested(newEndDate: string): Promise<void> {
+    const selected = this.selectedReservationDetailBlock?.reservation;
+    if (!selected || this.isChangingDeparture || !this.isCheckedInReservation(selected) || selected.isOperationalBlock || this.selectedReservationDetailIsPending) return;
+    if (!(await this.operationalPolicy.require(OperationalAction.UpdateOperation, { refresh: true }))) return;
+
+    const roomNumber = selected.roomNumber.trim();
+    const reservationCode = selected.reservationCode?.trim() || '';
+    const operator = this.auth.getCurrentUser()?.usuario?.trim() || '';
+    if (!roomNumber || !reservationCode || !operator) {
+      await Swal.fire({ title: 'No se puede cambiar la salida', text: 'Faltan la habitación, el código de reserva o el operador.', icon: 'warning', confirmButtonText: 'Aceptar' });
+      return;
+    }
+
+    this.isChangingDeparture = true;
+    this.cdr.markForCheck();
+    let changeSent = false;
+    try {
+      const operationalDate = toPmsDateInputValue(await firstValueFrom(this.operationalDateService.refresh()));
+      if (!operationalDate) throw new Error('No se pudo consultar la fecha operativa.');
+      if (newEndDate <= operationalDate) throw new Error('La nueva salida debe ser posterior a la fecha operativa. Para salir hoy, utilice Check-out.');
+      if ((differenceInPmsCalendarDays(selected.startDate, newEndDate) ?? 0) < 1) throw new Error('La estancia debe conservar al menos una noche.');
+
+      const stay = await firstValueFrom(this.roomStayManagementService.getRoomStay(roomNumber, reservationCode));
+      const stayRoomNumber = stay?.numHabita?.trim() || '';
+      const sameRoom = this.normalizeCode(stayRoomNumber) === this.normalizeCode(roomNumber)
+        || (Number.isInteger(Number(roomNumber)) && Number(stayRoomNumber) === Number(roomNumber));
+      if (!stay || this.normalizeCode(stay.codReserva) !== this.normalizeCode(reservationCode) || !sameRoom) {
+        throw new Error('La habitación ya no corresponde a esta reserva. Actualice el calendario.');
+      }
+      const currentEndDate = toPmsDateInputValue(stay.fechaSal);
+      if (!currentEndDate || currentEndDate !== selected.endDate) {
+        throw new Error('La salida cambió desde que abrió el detalle. Actualice el calendario antes de continuar.');
+      }
+      if (newEndDate === currentEndDate) throw new Error('Seleccione una fecha distinta a la salida actual.');
+
+      if (newEndDate > currentEndDate) {
+        const addedLastDay = this.shiftDate(newEndDate, -1);
+        const addedRange = await firstValueFrom(this.calendarService.getCalendarApiData(currentEndDate, addedLastDay, operationalDate));
+        if (!addedRange.rooms.some((room) => room.roomNumber === roomNumber)) throw new Error('La habitación ya no está disponible en el inventario.');
+        if (addedRange.reservations.some((item) => item.roomNumber === roomNumber && currentEndDate < item.endDate && newEndDate > item.startDate)) {
+          throw new Error('Los días añadidos se traslapan con otra reserva o bloqueo de esta habitación.');
+        }
+      }
+
+      const difference = differenceInPmsCalendarDays(currentEndDate, newEndDate) ?? 0;
+      const action = difference > 0 ? `extender ${difference} noche(s)` : `recortar ${Math.abs(difference)} noche(s)`;
+      const confirmation = await Swal.fire({
+        title: 'Confirmar cambio de salida',
+        text: `Se va a ${action} la estancia de la habitación ${roomNumber}. Salida actual: ${this.formatDisplayDate(currentEndDate)}. Nueva salida: ${this.formatDisplayDate(newEndDate)}.${difference > 0 ? ' La extensión puede generar cargos.' : ' Revise los cargos de la estancia después del recorte.'}`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, cambiar salida',
+        cancelButtonText: 'Cancelar'
+      });
+      if (!confirmation.isConfirmed) return;
+
+      const response = await firstValueFrom(this.roomStayManagementService.changeDepartureDate({
+        codReserva: reservationCode,
+        habitacion: roomNumber,
+        fechaSalida: this.formatDisplayDate(newEndDate),
+        operador: operator
+      })) as { success?: boolean; message?: string } | null;
+      if (response?.success === false) throw new Error(response.message || 'El API rechazó el cambio de salida.');
+      changeSent = true;
+
+      const refreshed = await firstValueFrom(this.calendarService.getCalendarApiData(this.startDate, this.endDate, operationalDate));
+      this.rooms = refreshed.rooms;
+      this.workingReservations = refreshed.reservations;
+      this.typeOptions = refreshed.typeOptions;
+      this.reloadCalendar();
+      const updatedBlock = this.calendarData.rows.flatMap((row) => row.blocks).find((block) =>
+        block.reservation.roomNumber === roomNumber && this.normalizeCode(block.reservation.reservationCode) === this.normalizeCode(reservationCode)
+      );
+      this.selectedReservationDetailBlock = updatedBlock ?? null;
+      this.selectedReservationDetailIsPending = false;
+      const persisted = refreshed.reservations.find((item) => item.roomNumber === roomNumber && this.normalizeCode(item.reservationCode) === this.normalizeCode(reservationCode));
+      if (persisted && persisted.endDate !== newEndDate) {
+        this.selectedReservationDetailBlock = null;
+        await Swal.fire({ title: 'Cambio sin verificar', text: 'El API aceptó la solicitud, pero el calendario aún muestra otra fecha de salida. Revise la estancia antes de intentar otro cambio.', icon: 'warning', confirmButtonText: 'Aceptar' });
+        return;
+      }
+      await Swal.fire({ title: 'Salida actualizada', text: `Nueva salida de la habitación ${roomNumber}: ${this.formatDisplayDate(newEndDate)}.`, icon: 'success', confirmButtonText: 'Aceptar' });
+    } catch (error) {
+      console.error('No se pudo cambiar la salida desde el calendario.', error);
+      const apiMessage = (error as { error?: { message?: string }; message?: string })?.error?.message;
+      if (changeSent) this.selectedReservationDetailBlock = null;
+      await Swal.fire({ title: changeSent ? 'Cambio enviado, actualización pendiente' : 'No se pudo cambiar la salida', text: changeSent ? 'El API aceptó el cambio, pero no se pudo actualizar el calendario. Consulte la estancia antes de intentar otro cambio.' : apiMessage || (error instanceof Error ? error.message : 'Revise los datos e intente nuevamente.'), icon: 'warning', confirmButtonText: 'Aceptar' });
+      this.loadCalendar();
+    } finally {
+      this.isChangingDeparture = false;
+      this.cdr.markForCheck();
+    }
   }
 
   async createReservation(): Promise<void> {
@@ -1687,7 +1912,7 @@ export class RoomCalendarPageComponent implements OnInit, CanDeactivateReservaCr
     return this.auth.getCurrentUser()?.usuario?.trim() || 'admin';
   }
 
-  private isCheckedInReservation(reservation: CalendarReservation): boolean {
+  isCheckedInReservation(reservation: CalendarReservation): boolean {
     return isCheckedInCalendarReservation(reservation);
   }
 

@@ -45,6 +45,18 @@
         <app-calendar-cell *ngFor="let date of dates; trackBy: trackByDate" [isToday]="date.isToday" [isWeekend]="date.isWeekend"></app-calendar-cell>
       </div>
 
+      <div class="calendar-grid__block-targets" *ngIf="blockSelectionEnabled && !assignmentMode && !batchAssignmentMode && !exchangeMode">
+        <button
+          type="button"
+          class="calendar-grid__block-cell"
+          *ngFor="let date of dates; let dateIndex = index; trackBy: trackByDate"
+          [disabled]="!isFreeCell(row, dateIndex)"
+          [attr.aria-label]="'Bloquear habitación ' + row.room.roomNumber + ' desde ' + date.isoDate"
+          [title]="isFreeCell(row, dateIndex) ? 'Bloquear habitación ' + row.room.roomNumber + ' desde ' + date.isoDate : ''"
+          (click)="onFreeCellSelect(row, date, dateIndex)"
+        ></button>
+      </div>
+
       <div class="calendar-grid__assignment-targets" *ngIf="assignmentMode || batchAssignmentMode">
         <button
           type="button"

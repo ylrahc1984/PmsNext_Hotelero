@@ -1,5 +1,5 @@
 <div class="reservation-detail-backdrop" role="presentation" (click)="onBackdropClick($event)">
-  <aside class="reservation-detail-panel" role="dialog" aria-modal="true" aria-labelledby="reservation-detail-title">
+  <aside class="reservation-detail-panel" [class.reservation-detail-panel--editing-departure]="editingDeparture() && canChangeDeparture" role="dialog" aria-modal="true" aria-labelledby="reservation-detail-title">
     <header class="reservation-detail-panel__header">
       <div class="reservation-detail-panel__identity">
         <span class="reservation-detail-panel__eyebrow">Detalle completo de reserva</span>
@@ -53,11 +53,37 @@
         <i class="feather icon-log-out" aria-hidden="true"></i>
         <span>Salida</span>
         <strong>{{ departureDateLabel() }}</strong>
+        <button type="button" class="reservation-detail-departure-link" *ngIf="canChangeDeparture" [disabled]="departureChangeBusy" (click)="startDepartureEdit()">Cambiar salida</button>
       </div>
       <div class="reservation-detail-summary-item">
         <i class="feather icon-briefcase" aria-hidden="true"></i>
         <span>Agencia</span>
         <strong>{{ agencyName() }}</strong>
+      </div>
+    </section>
+
+    <section class="reservation-detail-departure-editor" *ngIf="editingDeparture() && canChangeDeparture" aria-label="Cambiar salida de la habitación seleccionada">
+      <div class="reservation-detail-departure-heading">
+        <div><strong>Salida de la habitación {{ roomNumberLabel() }}</strong><small>Fecha actual: {{ departureDateLabel() }} · Fecha operativa: {{ formatDepartureDate(operationalDate) }}</small></div>
+        <button type="button" [disabled]="departureChangeBusy" (click)="cancelDepartureEdit()" aria-label="Cancelar edición de salida">×</button>
+      </div>
+      <p>Seleccione una fecha posterior a la fecha operativa. La fecha de salida es exclusiva.</p>
+      <ngb-datepicker
+        [startDate]="departureDateStruct(proposedDeparture())"
+        [minDate]="departureMinimum()"
+        [outsideDays]="'collapsed'"
+        [navigation]="'select'"
+        (dateSelect)="selectDepartureDate($event)"
+        aria-label="Nueva fecha de salida"
+      />
+      <div class="reservation-detail-departure-preview">
+        <span>Nueva salida: <strong>{{ formatDepartureDate(proposedDeparture()) }}</strong></span>
+        <span *ngIf="proposedNightsDifference() !== 0">{{ proposedNightsDifference() > 0 ? '+' : '' }}{{ proposedNightsDifference() }} noche(s)</span>
+      </div>
+      <div class="reservation-detail-departure-error" *ngIf="departureError()" role="alert">{{ departureError() }}</div>
+      <div class="reservation-detail-departure-actions">
+        <button type="button" class="reservation-detail-departure-checkout" [disabled]="departureChangeBusy" (click)="checkoutRequested.emit()">¿Salida hoy? Ir a Check-out</button>
+        <button type="button" class="reservation-detail-departure-save" [disabled]="departureChangeBusy || !proposedDeparture() || proposedDeparture() === reservation.endDate" (click)="requestDepartureChange()">{{ departureChangeBusy ? 'Actualizando…' : 'Confirmar nueva salida' }}</button>
       </div>
     </section>
 

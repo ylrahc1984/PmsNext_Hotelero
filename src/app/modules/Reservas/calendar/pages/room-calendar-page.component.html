@@ -136,11 +136,14 @@
           [exchangeMode]="exchangeMode"
           [exchangeTrayReservations]="exchangeTrayReservations"
           [exchangeTrayHeight]="exchangeTrayHeight"
+          [minimumBlockDate]="operationalDate"
+          [blockSelectionEnabled]="!isLoading && !isAssigningRoom && !selectedPendingReservation && !selectedExchangeTrayReservationId && !selectedGroupReservations.length && !isBatchAssignmentArmed"
           (scrollLeftChange)="onGridScrollLeft($event)"
           (scrollTopChange)="onGridScrollTop($event)"
           (viewportHeightChange)="onGridViewportHeightChange($event)"
           (scrollContentHeightChange)="onGridScrollContentHeightChange($event)"
           (reservationSelect)="openReservationDetail($event)"
+          (freeCellSelect)="openBlockRoom($event)"
           (reservationDrop)="onReservationDrop($event)"
           (assignmentTargetSelect)="onAssignmentTargetSelect($event)"
           (reservationTrayDrop)="onReservationTrayDrop($event)"
@@ -172,10 +175,39 @@
     [canAssign]="selectedReservationDetailIsPending && !!selectedPendingReservation && !isAssigningRoom"
     [canMoveToTray]="exchangeMode && canManageSelectedReservation() && !isAssigningRoom"
     [canUnassign]="canUnassignSelectedReservation() && !isAssigningRoom"
+    [canChangeDeparture]="!selectedReservationDetailIsPending && isCheckedInReservation(selectedDetail.reservation) && !exchangeMode"
+    [departureChangeBusy]="isChangingDeparture"
+    [operationalDate]="operationalDate"
     (closed)="closeReservationDetail()"
     (editRequested)="onDetailEditRequested()"
     (assignRequested)="onDetailAssignRequested()"
     (moveToTrayRequested)="onDetailMoveToTrayRequested()"
     (unassignRequested)="onDetailUnassignRequested()"
+    (departureChangeRequested)="onDetailDepartureChangeRequested($event)"
+    (checkoutRequested)="onDetailCheckoutRequested()"
   ></app-reservation-calendar-detail-panel>
+  <div class="calendar-block-modal" *ngIf="blockRoom as room" role="presentation" (click)="closeBlockRoom()" (keydown.escape)="closeBlockRoom()">
+    <form class="calendar-block-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarBlockTitle" (ngSubmit)="confirmBlockRoom()" (click)="$event.stopPropagation()">
+      <header>
+        <div><small>Bloqueo de habitación</small><h2 id="calendarBlockTitle">Habitación {{ room.roomNumber }}</h2><span>{{ room.categoryCode }}</span></div>
+        <button type="button" class="calendar-block-close" aria-label="Cerrar" [disabled]="isBlockingRoom" (click)="closeBlockRoom()">×</button>
+      </header>
+      <p>La fecha final es exclusiva. La habitación vuelve a estar disponible ese día.</p>
+      <div class="calendar-block-dates">
+        <div class="calendar-block-field">
+          <label for="blockStartDate">Desde</label>
+          <button id="blockStartDate" type="button" class="calendar-block-date" [disabled]="isBlockingRoom" (click)="activeBlockDatePicker = activeBlockDatePicker === 'start' ? null : 'start'">{{ formatDisplayDate(blockStartDate) }} <i class="bi bi-calendar3" aria-hidden="true"></i></button>
+        </div>
+        <div class="calendar-block-field">
+          <label for="blockEndDate">Hasta (exclusiva)</label>
+          <button id="blockEndDate" type="button" class="calendar-block-date" [disabled]="isBlockingRoom" (click)="activeBlockDatePicker = activeBlockDatePicker === 'end' ? null : 'end'">{{ formatDisplayDate(blockEndDate) }} <i class="bi bi-calendar3" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <ngb-datepicker *ngIf="activeBlockDatePicker as field" class="calendar-block-picker" [startDate]="blockDateStruct(field === 'start' ? blockStartDate : blockEndDate)" [minDate]="field === 'start' ? blockDateStruct(operationalDate) : minimumBlockEndDate()" [outsideDays]="'collapsed'" [navigation]="'select'" (dateSelect)="chooseBlockDate(field, $event)" aria-label="Seleccione una fecha de bloqueo" />
+      <div class="calendar-block-field"><label for="blockReason">Motivo</label><input id="blockReason" name="blockReason" type="text" [(ngModel)]="blockReason" maxlength="200" required [disabled]="isBlockingRoom" /></div>
+      <div class="calendar-block-field"><label for="blockNotes">Observaciones</label><textarea id="blockNotes" name="blockNotes" [(ngModel)]="blockNotes" rows="2" [disabled]="isBlockingRoom"></textarea></div>
+      <div class="calendar-block-error" *ngIf="blockError" role="alert">{{ blockError }}</div>
+      <footer><button type="button" [disabled]="isBlockingRoom" (click)="closeBlockRoom()">Cancelar</button><button type="submit" [disabled]="isBlockingRoom">{{ isBlockingRoom ? 'Bloqueando…' : 'Bloquear habitación' }}</button></footer>
+    </form>
+  </div>
 </section>

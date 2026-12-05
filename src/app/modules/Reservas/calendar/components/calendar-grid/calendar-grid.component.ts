@@ -68,6 +68,8 @@ export class CalendarGridComponent implements AfterViewInit, OnChanges, OnDestro
   @Input() exchangeMode = false;
   @Input() exchangeTrayReservations: ExchangeTrayReservation[] = [];
   @Input() exchangeTrayHeight = 64;
+  @Input() minimumBlockDate = '';
+  @Input() blockSelectionEnabled = true;
 
   @Output() scrollTopChange = new EventEmitter<number>();
   @Output() scrollLeftChange = new EventEmitter<number>();
@@ -79,6 +81,7 @@ export class CalendarGridComponent implements AfterViewInit, OnChanges, OnDestro
   @Output() reservationTrayDrop = new EventEmitter<string>();
   @Output() trayReservationDrop = new EventEmitter<CalendarExchangeTrayAssignmentRequest>();
   @Output() trayReservationSelect = new EventEmitter<string>();
+  @Output() freeCellSelect = new EventEmitter<{ roomNumber: string; categoryCode: string; date: string }>();
 
   @ViewChild('scrollContainer') private scrollContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('scrollContent') private scrollContent?: ElementRef<HTMLDivElement>;
@@ -324,6 +327,19 @@ export class CalendarGridComponent implements AfterViewInit, OnChanges, OnDestro
 
   isAssignmentTargetValid(row: CalendarRoomRowView, dateIndex: number): boolean {
     return this.isPlacementValid(row, dateIndex, Math.max(this.assignmentSpan, 1), this.assignmentReservationId ?? '');
+  }
+
+  isFreeCell(row: CalendarRoomRowView, dateIndex: number): boolean {
+    const date = this.dates[dateIndex]?.isoDate;
+    return !!date && date >= this.minimumBlockDate && this.isPlacementValid(row, dateIndex, 1, '');
+  }
+
+  onFreeCellSelect(row: CalendarRoomRowView, date: CalendarDate, dateIndex: number): void {
+    if (!this.blockSelectionEnabled || this.assignmentMode || this.batchAssignmentMode || this.exchangeMode || !this.isFreeCell(row, dateIndex)) {
+      return;
+    }
+
+    this.freeCellSelect.emit({ roomNumber: row.room.roomNumber, categoryCode: row.room.type, date: date.isoDate });
   }
 
   private beginDrag(state: CalendarGridDragState, event: PointerEvent): void {
