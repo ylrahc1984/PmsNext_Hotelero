@@ -144,7 +144,7 @@ app-room-calendar-page app-reservation-block .reservation-block.reservation-bloc
 .reservation-block--operational {
   --reservation-background: linear-gradient(90deg, var(--room-blocked-start), var(--room-blocked-end));
   color: var(--room-blocked-ink);
-  cursor: default;
+  cursor: pointer;
 }
 
 .popover.calendar-operational-popover {

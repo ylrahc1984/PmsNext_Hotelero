@@ -186,10 +186,55 @@
     (departureChangeRequested)="onDetailDepartureChangeRequested($event)"
     (checkoutRequested)="onDetailCheckoutRequested()"
   ></app-reservation-calendar-detail-panel>
+  <ng-container *ngIf="selectedBlockReservation as selectedBlock">
+  <div class="calendar-block-modal" *ngIf="!blockRoom" role="presentation" (click)="closeBlockDetails()" (keydown.escape)="closeBlockDetails()">
+    <section class="calendar-block-detail" role="dialog" aria-modal="true" aria-labelledby="calendarBlockDetailTitle" (click)="$event.stopPropagation()">
+      <header class="calendar-block-detail__header">
+        <div class="calendar-block-detail__icon" aria-hidden="true"><i class="feather icon-slash"></i></div>
+        <div>
+          <span class="calendar-block-detail__eyebrow">Bloqueo operativo</span>
+          <h2 id="calendarBlockDetailTitle">Habitación {{ selectedBlock.roomNumber }}</h2>
+          <p>Revise el bloqueo antes de modificarlo o desbloquear la habitación.</p>
+        </div>
+        <button type="button" class="calendar-block-close" aria-label="Cerrar detalle del bloqueo" [disabled]="isUnlockingRoom" (click)="closeBlockDetails()">×</button>
+      </header>
+
+      <div class="calendar-block-detail__loading" *ngIf="isLoadingBlockDetails"><i class="feather icon-loader" aria-hidden="true"></i> Consultando el bloqueo…</div>
+      <ng-container *ngIf="editingBlock as detail">
+        <div class="calendar-block-detail__facts">
+          <div><span>Categoría</span><strong>{{ detail.categoryCode || 'N/D' }}</strong></div>
+          <div><span>Habitación</span><strong>{{ detail.roomDescription || detail.roomNumber }}</strong></div>
+          <div><span>Desde</span><strong>{{ formatDisplayDate(detail.startDate) }}</strong></div>
+          <div><span>Hasta (exclusiva)</span><strong>{{ formatDisplayDate(detail.endDate) }}</strong></div>
+        </div>
+        <div class="calendar-block-detail__description"><span>Motivo</span><strong>{{ detail.description || 'Sin motivo registrado' }}</strong></div>
+        <div class="calendar-block-detail__description"><span>Observaciones</span><p>{{ detail.observations || 'Sin observaciones' }}</p></div>
+        <div class="calendar-block-detail__operator" *ngIf="detail.operator">Registrado por {{ detail.operator }}</div>
+      </ng-container>
+
+      <div class="calendar-block-error" *ngIf="blockDetailError" role="alert">{{ blockDetailError }}</div>
+      <button type="button" class="calendar-block-detail__retry" *ngIf="blockDetailError && !editingBlock" (click)="openBlockDetails(selectedBlock)">Reintentar consulta</button>
+
+      <div class="calendar-block-detail__confirm" *ngIf="confirmingUnlock && editingBlock">
+        <strong>¿Desbloquear la habitación {{ selectedBlock.roomNumber }}?</strong>
+        <p>El bloqueo dejará de aplicarse al rango mostrado.</p>
+        <div>
+          <button type="button" [disabled]="isUnlockingRoom" (click)="confirmingUnlock = false">Volver</button>
+          <button type="button" class="calendar-block-detail__confirm-action" [disabled]="isUnlockingRoom" (click)="desbloquearHabitacion()">{{ isUnlockingRoom ? 'Desbloqueando…' : 'Sí, desbloquear' }}</button>
+        </div>
+      </div>
+
+      <footer class="calendar-block-detail__actions" *ngIf="!confirmingUnlock">
+        <button type="button" class="calendar-block-detail__edit" [disabled]="!editingBlock || isLoadingBlockDetails || isUnlockingRoom" (click)="beginEditBlockDates()"><i class="feather icon-calendar" aria-hidden="true"></i> Modificar fechas</button>
+        <button type="button" class="calendar-block-detail__unlock" [disabled]="!editingBlock || isLoadingBlockDetails || isUnlockingRoom" (click)="confirmingUnlock = true"><i class="feather icon-unlock" aria-hidden="true"></i> Desbloquear habitación</button>
+      </footer>
+    </section>
+  </div>
+  </ng-container>
   <div class="calendar-block-modal" *ngIf="blockRoom as room" role="presentation" (click)="closeBlockRoom()" (keydown.escape)="closeBlockRoom()">
-    <form class="calendar-block-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarBlockTitle" (ngSubmit)="confirmBlockRoom()" (click)="$event.stopPropagation()">
+    <form class="calendar-block-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarBlockTitle" (ngSubmit)="editingBlock ? confirmEditBlockRoom() : confirmBlockRoom()" (click)="$event.stopPropagation()">
       <header>
-        <div><small>Bloqueo de habitación</small><h2 id="calendarBlockTitle">Habitación {{ room.roomNumber }}</h2><span>{{ room.categoryCode }}</span></div>
+        <div><small>{{ editingBlock ? 'Modificar fechas de bloqueo' : 'Bloqueo de habitación' }}</small><h2 id="calendarBlockTitle">Habitación {{ room.roomNumber }}</h2><span>{{ room.categoryCode }}</span></div>
         <button type="button" class="calendar-block-close" aria-label="Cerrar" [disabled]="isBlockingRoom" (click)="closeBlockRoom()">×</button>
       </header>
       <p>La fecha final es exclusiva. La habitación vuelve a estar disponible ese día.</p>
@@ -204,10 +249,10 @@
         </div>
       </div>
       <ngb-datepicker *ngIf="activeBlockDatePicker as field" class="calendar-block-picker" [startDate]="blockDateStruct(field === 'start' ? blockStartDate : blockEndDate)" [minDate]="field === 'start' ? blockDateStruct(operationalDate) : minimumBlockEndDate()" [outsideDays]="'collapsed'" [navigation]="'select'" (dateSelect)="chooseBlockDate(field, $event)" aria-label="Seleccione una fecha de bloqueo" />
-      <div class="calendar-block-field"><label for="blockReason">Motivo</label><input id="blockReason" name="blockReason" type="text" [(ngModel)]="blockReason" maxlength="200" required [disabled]="isBlockingRoom" /></div>
-      <div class="calendar-block-field"><label for="blockNotes">Observaciones</label><textarea id="blockNotes" name="blockNotes" [(ngModel)]="blockNotes" rows="2" [disabled]="isBlockingRoom"></textarea></div>
+      <div class="calendar-block-field"><label for="blockReason">Motivo</label><input id="blockReason" name="blockReason" type="text" [(ngModel)]="blockReason" maxlength="200" required [disabled]="isBlockingRoom || !!editingBlock" /></div>
+      <div class="calendar-block-field"><label for="blockNotes">Observaciones</label><textarea id="blockNotes" name="blockNotes" [(ngModel)]="blockNotes" rows="2" [disabled]="isBlockingRoom || !!editingBlock"></textarea></div>
       <div class="calendar-block-error" *ngIf="blockError" role="alert">{{ blockError }}</div>
-      <footer><button type="button" [disabled]="isBlockingRoom" (click)="closeBlockRoom()">Cancelar</button><button type="submit" [disabled]="isBlockingRoom">{{ isBlockingRoom ? 'Bloqueando…' : 'Bloquear habitación' }}</button></footer>
+      <footer><button type="button" [disabled]="isBlockingRoom" (click)="closeBlockRoom()">{{ editingBlock ? 'Volver al detalle' : 'Cancelar' }}</button><button type="submit" [disabled]="isBlockingRoom">{{ isBlockingRoom ? (editingBlock ? 'Guardando…' : 'Bloqueando…') : (editingBlock ? 'Guardar fechas' : 'Bloquear habitación') }}</button></footer>
     </form>
   </div>
 </section>

@@ -10,8 +10,7 @@
   [class.reservation-block--operational]="block.reservation.isOperationalBlock"
   [style.left.px]="block.left"
   [style.width.px]="block.width"
-  [attr.aria-label]="block.tooltip"
-  [attr.aria-disabled]="block.reservation.isOperationalBlock || null"
+  [attr.aria-label]="block.reservation.isOperationalBlock ? 'Opciones de bloqueo de la habitación ' + block.reservation.roomNumber : block.tooltip"
   #reservationPopover="ngbPopover"
   [ngbPopover]="operationalDetailPopover"
   popoverClass="calendar-operational-popover"
@@ -160,7 +159,7 @@
 
     <div class="operational-detail__notice" *ngIf="block.reservation.isOperationalBlock">
       <i class="feather icon-info" aria-hidden="true"></i>
-      <span>Este evento corresponde a un bloqueo y no está asociado a una reserva.</span>
+      <span>Este evento corresponde a un bloqueo. Selecciónelo para modificar las fechas o desbloquear la habitación.</span>
     </div>
 
     <footer class="operational-detail__footer" *ngIf="!block.reservation.isOperationalBlock">

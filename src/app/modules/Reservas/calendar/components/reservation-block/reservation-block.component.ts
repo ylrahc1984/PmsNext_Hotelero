@@ -124,10 +124,6 @@ export class ReservationBlockComponent implements OnDestroy {
   onSelect(event: MouseEvent): void {
     this.dismissPopoverForInteraction();
 
-    if (this.block.reservation.isOperationalBlock) {
-      return;
-    }
-
     this.reservationSelect.emit({ block: this.block, event });
   }
 

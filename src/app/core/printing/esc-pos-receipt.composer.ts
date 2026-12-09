@@ -71,20 +71,22 @@ export class EscPosReceiptComposer {
 
   wrappedColumns(
     left: string | number | null | undefined,
-    right: string | number | null | undefined
+    right: string | number | null | undefined,
+    indent = ''
   ): this {
-    const cleanRight = this.clean(right).slice(-(this.width - 1));
-    const leftWidth = Math.max(1, this.width - cleanRight.length - 1);
+    const safeIndent = indent.replace(/[^\x20-\x7E]/g, '').slice(0, Math.max(0, this.width - 1));
+    const cleanRight = this.clean(right).slice(-(this.width - safeIndent.length - 1));
+    const leftWidth = Math.max(1, this.width - safeIndent.length - cleanRight.length - 1);
     const leftLines = this.wrap(left, leftWidth);
 
     leftLines.forEach((line, index) => {
       if (index === 0 && cleanRight) {
-        const spaces = Math.max(1, this.width - line.length - cleanRight.length);
-        this.output.push(`${line}${' '.repeat(spaces)}${cleanRight}\n`);
+        const spaces = Math.max(1, this.width - safeIndent.length - line.length - cleanRight.length);
+        this.output.push(`${safeIndent}${line}${' '.repeat(spaces)}${cleanRight}\n`);
         return;
       }
 
-      this.output.push(`${line}\n`);
+      this.output.push(`${safeIndent}${line}\n`);
     });
 
     return this;

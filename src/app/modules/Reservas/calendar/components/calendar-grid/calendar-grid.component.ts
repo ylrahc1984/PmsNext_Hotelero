@@ -278,10 +278,6 @@ export class CalendarGridComponent implements AfterViewInit, OnChanges, OnDestro
   }
 
   onReservationSelect(payload: CalendarReservationBlockSelect): void {
-    if (payload.block.reservation.isOperationalBlock) {
-      return;
-    }
-
     if (this.wasDragCommitted) {
       this.wasDragCommitted = false;
       return;

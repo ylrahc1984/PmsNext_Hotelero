@@ -65,24 +65,29 @@ export class BlockedRoomsService {
   }
 
   extendBlockedRoom(room: BlockedRoom, newEndDate: string, observations: string, operator: string): Observable<unknown> {
+    return this.modifyBlockedRoomDates({ ...room, observations }, room.startDate, newEndDate, operator);
+  }
+
+  modifyBlockedRoomDates(room: BlockedRoom, newStartDate: string, newEndDate: string, operator: string): Observable<unknown> {
     const roomNumber = Number.isFinite(room.roomNumber) ? Math.trunc(room.roomNumber) : 0;
 
-    return this.http.put(`${this.apiUrl}/3`, {
-      proceso: 3,
+    return this.http.put(`${this.apiUrl}/${roomNumber}`, {
+      proceso: 2,
       numeroHabitacion: roomNumber,
       categoriaHabitacion: room.categoryCode,
       descripcionHabitacion: room.roomDescription,
-      fechaInicial: normalizePmsDateDDMMYYYY(room.startDate),
+      fechaInicial: normalizePmsDateDDMMYYYY(newStartDate),
       fechaFin: normalizePmsDateDDMMYYYY(newEndDate),
       descripcion: room.description,
-      observaciones: observations,
+      observaciones: room.observations,
       operador: operator,
       respuesta: ''
     });
   }
 
-  unlockBlockedRoom(room: BlockedRoom, operator: string): Observable<unknown> {
-    const roomNumber = Number.isFinite(room.roomNumber) ? Math.trunc(room.roomNumber) : 0;
+  unlockBlockedRoom(room: BlockedRoom | number, operator: string): Observable<unknown> {
+    const number = typeof room === 'number' ? room : room.roomNumber;
+    const roomNumber = Number.isFinite(number) ? Math.trunc(number) : 0;
     const params = new HttpParams().set('operador', operator);
 
     return this.http.delete(`${this.apiUrl}/${roomNumber}`, { params }).pipe(catchError((error) => throwError(() => error)));
