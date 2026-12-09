@@ -244,6 +244,32 @@ textarea {
   border-radius: 10px;
   background: #f8fbff;
   overflow-wrap: anywhere;
+  color: $ink;
+  text-align: left;
+  cursor: pointer;
+  min-height: 54px;
+}
+
+.modifier-card--selected {
+  border-color: $blue;
+  background: rgba($blue, 0.12);
+  box-shadow: inset 0 0 0 1px $blue;
+}
+
+.modifier-card:focus-visible {
+  outline: 2px solid $blue;
+  outline-offset: 2px;
+}
+
+.config-amount {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #edf5ff;
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 .modifier-card strong {

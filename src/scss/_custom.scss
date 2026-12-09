@@ -218,7 +218,7 @@ header {
   min-height: 72px !important;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .pcoded-header .navbar-collapse,
   .pcoded-header .navbar-nav {
     display: flex !important;
@@ -406,5 +406,53 @@ pre code {
   .pcoded-header .navbar-collapse.topbar-shell,
   .pcoded-header .navbar-nav {
     height: auto !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .pcoded-navbar.navbar-collapsed:not(:hover) {
+    .header-logo {
+      overflow: hidden !important;
+    }
+
+    .header-logo .sidebar-brand-header {
+      width: $Menu-collapsed-width;
+      padding: 8px !important;
+    }
+
+    .header-logo .b-brand,
+    .sidebar-branding,
+    .pcoded-inner-navbar .pcoded-menu-caption,
+    .pcoded-inner-navbar .pcoded-submenu,
+    .pcoded-inner-navbar .pcoded-hasmenu > a::after,
+    .pcoded-inner-navbar .nav-lock-badge {
+      display: none !important;
+    }
+
+    .header-logo .sidebar-toggle {
+      top: 28px;
+      right: 22px;
+    }
+
+    .pcoded-inner-navbar {
+      padding: 14px 8px 18px !important;
+    }
+
+    .pcoded-inner-navbar li > a {
+      width: 64px !important;
+      min-height: 48px;
+      justify-content: center !important;
+      margin: 0 auto !important;
+      padding: 8px 0 !important;
+      border-radius: 12px;
+    }
+
+    .pcoded-inner-navbar li > a > .pcoded-micon {
+      margin: 0 !important;
+    }
+
+    .pcoded-inner-navbar li > a > .pcoded-mtext {
+      display: none !important;
+    }
   }
 }

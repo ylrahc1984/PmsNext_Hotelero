@@ -57,6 +57,8 @@ export interface MesaDetalle {
 
 export interface ConsumoMesa {
   id            : number;
+  tipoItem      : 'PRO' | 'MOD';
+  idPadre       : number | null;
   codigo        : string;
   producto      : string;
   cantidad      : number;
@@ -65,6 +67,24 @@ export interface ConsumoMesa {
   moneda        : string;
   orden         : number;
   cuenta        : string;
+}
+
+export function ordenarConsumoMesa(consumos: ConsumoMesa[]): ConsumoMesa[] {
+  const principales = new Set(consumos.filter((item) => item.tipoItem !== 'MOD').map((item) => item.id));
+  const modificadoresPorPadre = new Map<number, ConsumoMesa[]>();
+  const filasPrincipales: ConsumoMesa[] = [];
+
+  for (const item of consumos) {
+    if (item.tipoItem === 'MOD' && item.idPadre !== null && principales.has(item.idPadre)) {
+      const modificadores = modificadoresPorPadre.get(item.idPadre) ?? [];
+      modificadores.push(item);
+      modificadoresPorPadre.set(item.idPadre, modificadores);
+    } else {
+      filasPrincipales.push(item);
+    }
+  }
+
+  return filasPrincipales.flatMap((item) => [item, ...(modificadoresPorPadre.get(item.id) ?? [])]);
 }
 
 export interface NotaPedidoMesaInfo {
@@ -1807,11 +1827,13 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     this.eliminandoItems.clear();
     this.cambiandoCuentaItems.clear();
     this.dividiendoItems.clear();
-    this.consumoActual = (response.detalles || []).map((detalle) => {
+    this.consumoActual = ordenarConsumoMesa((response.detalles || []).map((detalle) => {
       const cantidad = Number(detalle.ppV08_Cantidad || 0);
       const precio = Number(detalle.ppV08_UniConImp || 0);
       return {
         id          : detalle.ppV08_ID,
+        tipoItem    : detalle.ppV08_TipoItem?.trim().toUpperCase() === 'MOD' ? 'MOD' as const : 'PRO' as const,
+        idPadre     : detalle.ppV08_IdPadre == null ? null : Number(detalle.ppV08_IdPadre),
         codigo      : detalle.ppV08_CodProducto,
         producto    : (detalle.ppV08_NomProducto || '').trim(),
         cantidad    ,
@@ -1821,7 +1843,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
         orden       : detalle.ppV08_Orden,
         cuenta      : detalle.ppV08_NCuenta || ''
       };
-    });
+    }));
 
     const firstCurrency = this.consumoActual[0]?.moneda;
     this.monedaActual = firstCurrency || this.monedaActual;

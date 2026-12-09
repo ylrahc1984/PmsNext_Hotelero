@@ -1,3 +1,13 @@
+export interface RestaurantePedidoModificador {
+  codModificador: string;
+  nombreModificador: string;
+  precio: number;
+  moneda: string;
+  grupo: string;
+  categoria: string;
+  codigoImpuesto: number;
+}
+
 export interface RestaurantePedidoItem {
   codRsv        : string;
   numHab        : string;
@@ -25,4 +35,5 @@ export interface RestaurantePedidoItem {
   operador      : string;
   puestoMesa    : number;
   impuesto      ?: number;
+  modificadores ?: RestaurantePedidoModificador[];
 }

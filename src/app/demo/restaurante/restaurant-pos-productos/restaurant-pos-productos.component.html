@@ -101,7 +101,17 @@
                 <strong>{{ item.cantidad }}x {{ item.nomConsumo }}</strong>
                 <span>{{ item.moneda }} {{ item.precio | number:'1.2-2' }} c/u</span>
                 <small>| Puesto {{ item.puestoMesa }} | Tiempo {{ item.tiempo }} |</small>
-                <small>Total {{ item.moneda }} {{ subtotalItem(item) | number:'1.2-2' }}</small>
+                @if (item.comentario) {
+                  <small>{{ item.comentario }}</small>
+                }
+                @if (item.modificadores?.length) {
+                  <div class="pedido-modificadores">
+                    @for (modificador of item.modificadores; track modificador.codModificador) {
+                      <small>+ {{ item.cantidad }}x {{ modificador.nombreModificador }} · {{ modificador.moneda }} {{ item.cantidad * modificador.precio | number:'1.2-2' }}</small>
+                    }
+                  </div>
+                }
+                <small class="pedido-item__total">Total {{ item.moneda }} {{ subtotalItem(item) | number:'1.2-2' }}</small>
               </div>
               <div class="qty-actions">
                 <button type="button" (click)="disminuir(item)">-</button>

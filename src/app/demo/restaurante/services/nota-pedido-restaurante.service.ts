@@ -21,6 +21,8 @@ export interface NotaPedidoRestauranteDetalleRequest {
   comentario: string;
   orden: number;
   operador: string;
+  tipoItem: 'PRO' | 'MOD';
+  ordenPadre: number | null;
 }
 
 export interface NotaPedidoRestauranteRequest {
@@ -66,6 +68,8 @@ export interface NotaPedidoRestauranteEjecutarResponse {
 
 export interface NotaPedidoRestauranteDetalle {
   ppV08_ID: number;
+  ppV08_TipoItem?: string | null;
+  ppV08_IdPadre?: number | null;
   ppV08_TipNDP: string;
   ppV08_SerieNDP: string;
   ppV08_NumNDP: string;
@@ -125,14 +129,23 @@ export interface NotaPedidoRestauranteProceso91Params {
 }
 
 export interface NotaPedidoRestauranteComandaDetalle {
-  ppV08_NomProducto: string;
-  ppV08_Grupo: string;
+  ppV08_NomProducto: string | null;
+  ppV08_Grupo: string | null;
   ppV08_Cantidad: number;
-  ppV08_Tiempo: string | number;
+  ppV08_Tiempo: string | number | null;
   ppV08_Comentario: string | null;
-  ppV07_CodVendedor: string;
+  ppV07_CodVendedor: string | null;
   ppV08_Precio: number;
   ppV07_Comentario: string | null;
+  ppV08_ID?: number | null;
+  ppV08_TipoItem?: string | null;
+  ppV08_IdPadre?: number | null;
+  ppV08_Orden?: number | null;
+  ppV08_NCuenta?: number | null;
+  idPrincipal?: number | null;
+  ordenPrincipal?: number | null;
+  tiempoPrincipal?: number | null;
+  grupoImpresion?: string | null;
 }
 
 export interface NotaPedidoRestauranteProceso110Response {

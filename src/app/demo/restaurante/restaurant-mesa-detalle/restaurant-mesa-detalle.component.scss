@@ -104,7 +104,7 @@ $next-ink: #10263b;
 }
 
 .acciones-panel {
-  padding: 8px;
+  padding: 6px 8px;
   background: linear-gradient(180deg, rgba($next-paper, 0.97), rgba($next-paper, 0.92));
 }
 
@@ -460,7 +460,7 @@ $next-ink: #10263b;
 }
 
 .consumo-table-wrap {
-  height: clamp(180px, calc(100vh - 620px), 520px);
+  height: clamp(180px, calc(100vh - 600px), 540px);
   min-height: 180px;
   overflow: auto;
   border: 1px solid rgba($next-bg, 0.08);
@@ -516,6 +516,26 @@ $next-ink: #10263b;
 
 .consumo-table tbody tr:hover {
   background: rgba($next-blue, 0.05);
+}
+
+.consumo-table tbody tr.consumo-table__modificador {
+  background: rgba($next-blue, 0.035);
+}
+
+.consumo-table__modificador td {
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.consumo-table__modificador td:first-child {
+  padding-left: 24px;
+}
+
+.consumo-table__modificador-indicador {
+  display: block;
+  color: $next-blue;
+  font-size: 0.65rem;
+  font-weight: 800;
 }
 
 .consumo-table .consumo-table__status:hover {
@@ -680,13 +700,13 @@ $next-ink: #10263b;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 7px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .action-btn {
   border:1px solid rgba($next-bg,.1);
   border-radius:10px;
-  padding:16px 7px;
+  padding:9px 7px;
   background:rgba($next-bg,.03);
   color:$next-ink;
   font-size:.8rem;

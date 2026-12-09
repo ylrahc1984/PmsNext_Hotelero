@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ProductoMenu } from '../../interfaces/producto-menu.interface';
-import { ModificadoresState } from '../../interfaces/receta-modificador-disponible.interface';
+import { ModificadoresState, RecetaModificadorDisponible } from '../../interfaces/receta-modificador-disponible.interface';
 import { RestaurantePedidoItem } from '../../interfaces/restaurante-pedido-item.interface';
 
 interface ProductConfigContext {
@@ -20,7 +20,7 @@ interface ProductConfigContext {
   styleUrls: ['./restaurant-product-config-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RestaurantProductConfigDialogComponent {
+export class RestaurantProductConfigDialogComponent implements OnChanges {
   @Input({ required: true }) producto!: ProductoMenu;
   @Input() categoriaNombre = '';
   @Input() modificadoresState: ModificadoresState = { status: 'idle', items: [], error: null };
@@ -40,6 +40,13 @@ export class RestaurantProductConfigDialogComponent {
   tiempo         = 2;
   comentario     = '';
   submitted      = false;
+  readonly modificadoresSeleccionados = new Set<number>();
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['producto'] && !changes['producto'].firstChange) {
+      this.modificadoresSeleccionados.clear();
+    }
+  }
 
   readonly tiempos = [
     { value: 1, title: 'Entrada' },
@@ -67,6 +74,20 @@ export class RestaurantProductConfigDialogComponent {
     this.tiempo = tiempo;
   }
 
+  alternarModificador(id: number): void {
+    if (this.modificadoresSeleccionados.has(id)) {
+      this.modificadoresSeleccionados.delete(id);
+    } else {
+      this.modificadoresSeleccionados.add(id);
+    }
+  }
+
+  importeConfiguracion(): number {
+    const adicionales = this.modificadoresState.items.reduce((sum, modificador) =>
+      sum + (this.modificadoresSeleccionados.has(modificador.id) ? Number(modificador.precio || 0) : 0), 0);
+    return this.cantidad * (Number(this.producto.MPV05_PrecioTotal || 0) + adicionales);
+  }
+
   confirmar(): void {
     this.submitted = true;
     if (!this.cantidad || !this.puestoMesa || !this.tiempo) {
@@ -75,6 +96,17 @@ export class RestaurantProductConfigDialogComponent {
 
     const fecha = new Date();
     const precio = Number(this.producto.MPV05_PrecioTotal ?? 0);
+    const modificadores = this.modificadoresState.items
+      .filter((modificador: RecetaModificadorDisponible) => this.modificadoresSeleccionados.has(modificador.id))
+      .map((modificador) => ({
+        codModificador: modificador.codModificador,
+        nombreModificador: modificador.nombreModificador,
+        precio: Number(modificador.precio || 0),
+        moneda: modificador.moneda,
+        grupo: modificador.codGrupo,
+        categoria: modificador.codCategoria,
+        codigoImpuesto: modificador.codigoImpuesto
+      }));
     const item: RestaurantePedidoItem = {
       codRsv          : '',
       numHab          : '',
@@ -101,7 +133,8 @@ export class RestaurantProductConfigDialogComponent {
       comentario      : this.comentario.trim(),
       operador        : this.context.operador,
       puestoMesa      : this.puestoMesa,
-      impuesto        : Number(this.producto.MPV05_Impuesto ?? 0)
+      impuesto        : Number(this.producto.MPV05_Impuesto ?? 0),
+      modificadores
     };
 
     this.confirmado.emit(item);

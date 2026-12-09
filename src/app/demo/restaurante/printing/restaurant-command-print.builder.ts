@@ -73,9 +73,28 @@ export class RestaurantCommandPrintBuilder {
 
     receipt.separator('=');
 
-    data.detalles.forEach((item, index) => {
+    const principales = new Set(data.detalles
+      .filter((item) => !this.isModifier(item) && item.ppV08_ID != null)
+      .map((item) => item.ppV08_ID));
+    const modificadoresPorPadre = new Map<number, NotaPedidoRestauranteComandaDetalle[]>();
+    const filas = data.detalles.filter((item) => {
+      if (this.isModifier(item) && item.ppV08_IdPadre != null && principales.has(item.ppV08_IdPadre)) {
+        const modificadores = modificadoresPorPadre.get(item.ppV08_IdPadre) ?? [];
+        modificadores.push(item);
+        modificadoresPorPadre.set(item.ppV08_IdPadre, modificadores);
+        return false;
+      }
+      return true;
+    });
+
+    filas.forEach((item, index) => {
       if (index > 0) receipt.separator('-');
-      this.appendItem(receipt, item, index);
+      if (this.isModifier(item)) {
+        this.appendModifier(receipt, item, index);
+        receipt.wrapped('PADRE NO DISPONIBLE', '  ');
+      } else {
+        this.appendItem(receipt, item, index, modificadoresPorPadre.get(item.ppV08_ID ?? -1) ?? []);
+      }
     });
 
     if (generalComments.length) {
@@ -110,12 +129,10 @@ export class RestaurantCommandPrintBuilder {
   private appendItem(
     receipt: EscPosReceiptComposer,
     item: NotaPedidoRestauranteComandaDetalle,
-    index: number
+    index: number,
+    modificadores: NotaPedidoRestauranteComandaDetalle[]
   ): void {
-    const quantity = receipt.number(item.ppV08_Cantidad);
-    const quantityLabel = Number.isInteger(quantity)
-      ? quantity.toFixed(0)
-      : quantity.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    const quantityLabel = this.quantityLabel(receipt, item.ppV08_Cantidad);
     const product = item.ppV08_NomProducto || `PRODUCTO ${index + 1}`;
     const time = (item.ppV08_Tiempo ?? '').toString().trim();
 
@@ -128,10 +145,38 @@ export class RestaurantCommandPrintBuilder {
       receipt.wrapped(`  TIEMPO: ${time}`);
     }
 
+    modificadores.forEach((modificador, modifierIndex) =>
+      this.appendModifier(receipt, modificador, modifierIndex));
+
     const itemComment = (item.ppV08_Comentario || '').trim();
     if (itemComment) {
       receipt.bold(true).wrapped(`  NOTA: ${itemComment}`).bold(false);
     }
+  }
+
+  private appendModifier(
+    receipt: EscPosReceiptComposer,
+    item: NotaPedidoRestauranteComandaDetalle,
+    index: number
+  ): void {
+    const quantityLabel = this.quantityLabel(receipt, item.ppV08_Cantidad);
+    const product = item.ppV08_NomProducto || `MODIFICADOR ${index + 1}`;
+    receipt.wrappedIndented(`${quantityLabel} ${product}`, '   + ');
+    const comment = (item.ppV08_Comentario || '').trim();
+    if (comment) {
+      receipt.bold(true).wrapped(`NOTA: ${comment}`, '  ').bold(false);
+    }
+  }
+
+  private isModifier(item: NotaPedidoRestauranteComandaDetalle): boolean {
+    return item.ppV08_TipoItem?.trim().toUpperCase() === 'MOD';
+  }
+
+  private quantityLabel(receipt: EscPosReceiptComposer, value: number): string {
+    const quantity = receipt.number(value);
+    return Number.isInteger(quantity)
+      ? quantity.toFixed(0)
+      : quantity.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
   }
 
   private documentNumber(documento: NotaPedidoRestauranteDocumento): string {

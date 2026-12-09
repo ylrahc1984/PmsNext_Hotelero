@@ -51,6 +51,13 @@ export class EscPosReceiptComposer {
     return this;
   }
 
+  wrappedIndented(value: string | number | null | undefined, indent: string): this {
+    const safeIndent = indent.replace(/[^\x20-\x7E]/g, '').slice(0, Math.max(0, this.width - 1));
+    const contentWidth = Math.max(1, this.width - safeIndent.length);
+    this.wrap(value, contentWidth).forEach((text) => this.output.push(`${safeIndent}${text}\n`));
+    return this;
+  }
+
   columns(left: string | number | null | undefined, right: string | number | null | undefined): this {
     const cleanLeft = this.clean(left);
     const cleanRight = this.clean(right);

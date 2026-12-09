@@ -182,14 +182,14 @@
                 </button>
               </td>
             </tr>
-            <tr *ngFor="let item of consumoActual">
-              <td>{{ item.producto }}</td>
+            <tr *ngFor="let item of consumoActual" [class.consumo-table__modificador]="item.tipoItem === 'MOD'">
+              <td><span *ngIf="item.tipoItem === 'MOD'" class="consumo-table__modificador-indicador">+ Modificador</span>{{ item.producto }}</td>
               <td class="text-end">{{ item.cantidad }}</td>
               <td class="text-end">{{ item.precio | number:'1.2-2' }}</td>
               <td class="text-end">{{ item.subtotal | number:'1.2-2' }}</td>
               <td class="text-center">{{ item.cuenta || '-' }}</td>
               <td class="text-center">
-                <details class="acciones-dropdown line-dropdown">
+                <details *ngIf="item.tipoItem !== 'MOD'" class="acciones-dropdown line-dropdown">
                   <summary><i class="feather icon-more-horizontal"></i></summary>
                   <div class="acciones-dropdown__menu">
                     <button

@@ -69,7 +69,7 @@ describe('RestaurantPosProductosComponent modifier display', () => {
     expect(component.modificadoresState.items.map((item) => item.id)).toEqual([1, 2, 3]);
     expect(fixture.nativeElement.querySelectorAll('.modifier-card').length).toBe(3);
     expect(fixture.nativeElement.querySelector('.has-modifiers')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.modifiers-section button, .modifiers-section input')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.modifiers-section button').length).toBe(3);
   });
 
   it('hides the section and compact layout for an empty response', () => {
@@ -150,10 +150,100 @@ describe('RestaurantPosProductosComponent modifier display', () => {
       codConsumo: 'CRC-0047', nomConsumo: 'NACHOS LOCOS', grupo: 'ALIMEN', categoria: '026',
       cantidad: 2, precio: 10000, total: 20000, modificar: '', incluido: false,
       exonerado: '0', moneda: 'COL', pax: 4, tiempo: 3, comentario: 'Sin cebolla',
-      orden: 1, operador: 'TEST'
+      orden: 1, operador: 'TEST', tipoItem: 'PRO', ordenPadre: null
     });
     expect('modificadores' in payload.detalle[0]).toBeFalse();
     expect(component.productoConfigActivo).toBeNull();
     expect(requests[0].observed).toBeFalse();
+  });
+
+  it('selects and deselects modifiers and updates the configured amount with quantity', () => {
+    component.abrirModalConfiguracion(product('CRC-0047'));
+    requests[0].next([modifier(1, 1), { ...modifier(2, 2), precio: 2500 }]);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.modifier-card') as NodeListOf<HTMLButtonElement>;
+    cards[0].click();
+    cards[1].click();
+    dialog().cantidad = 2;
+    fixture.detectChanges();
+    expect(cards[0].getAttribute('aria-pressed')).toBe('true');
+    expect(dialog().importeConfiguracion()).toBe(29000);
+    cards[0].click();
+    fixture.detectChanges();
+    expect(cards[0].getAttribute('aria-pressed')).toBe('false');
+    expect(dialog().importeConfiguracion()).toBe(25000);
+  });
+
+  it('sends one selected modifier as a child while preserving the base product price', () => {
+    component.abrirModalConfiguracion(product('CRC-0047'));
+    requests[0].next([modifier(1, 1)]);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.modifier-card') as HTMLButtonElement).click();
+    dialog().confirmar();
+    const item = component.restaurantCartStore.items()[0];
+    expect(item.precio).toBe(10000);
+    expect(component.subtotal()).toBe(12000);
+    expect(component['buildNotaPedidoPayload']([item]).detalle.map((line) => ({
+      tipoItem: line.tipoItem, orden: line.orden, ordenPadre: line.ordenPadre, precio: line.precio
+    }))).toEqual([
+      { tipoItem: 'PRO', orden: 1, ordenPadre: null, precio: 10000 },
+      { tipoItem: 'MOD', orden: 2, ordenPadre: 1, precio: 2000 }
+    ]);
+  });
+
+  it('keeps separate configurations, recalculates modifiers, and flattens unique parent links', () => {
+    component.abrirModalConfiguracion(product('CRC-0047'));
+    requests[0].next([modifier(1, 1), { ...modifier(2, 2), precio: 2500 }]);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.modifier-card') as NodeListOf<HTMLButtonElement>;
+    cards[0].click();
+    cards[1].click();
+    dialog().cantidad = 2;
+    dialog().comentario = 'Sin cebolla';
+    dialog().confirmar();
+    fixture.detectChanges();
+
+    component.abrirModalConfiguracion(product('CRC-0047'));
+    requests[1].next([modifier(1, 1)]);
+    fixture.detectChanges();
+    dialog().confirmar();
+
+    const items = component.restaurantCartStore.items();
+    expect(items.length).toBe(2);
+    expect(items[0].precio).toBe(10000);
+    expect(items[0].total).toBe(20000);
+    expect(items[0].modificadores?.length).toBe(2);
+    expect(items[1].modificadores).toEqual([]);
+    expect(component.subtotal()).toBe(39000);
+
+    const payload = component['buildNotaPedidoPayload'](items);
+    expect(payload.proceso).toBe(1);
+    expect(payload.nItem).toBe(4);
+    expect(payload.subtotal).toBe(39000);
+    expect(payload.totalDoc).toBe(39000);
+    expect(payload.detalle.map((line) => [line.orden, line.tipoItem, line.ordenPadre, line.total]))
+      .toEqual([[1, 'PRO', null, 20000], [2, 'MOD', 1, 4000], [3, 'MOD', 1, 5000], [4, 'PRO', null, 10000]]);
+    expect(payload.detalle[0].comentario).toBe('Sin cebolla');
+    expect(payload.detalle[1].comentario).toBe('');
+    expect(payload.detalle[1].cantidad).toBe(2);
+    expect(payload.detalle[1].codConsumo).toBe('CRC-1');
+
+    Object.defineProperty(component, 'notaPedidoActiva', {
+      value: { tipNp: 'RR', serieNp: '001', numNp: '123', fecha: '08/12/2026' }
+    });
+    const existingOrderPayload = component['buildNotaPedidoPayload'](items);
+    expect(existingOrderPayload.proceso).toBe(2);
+    expect(existingOrderPayload.numNp).toBe('123');
+    expect(existingOrderPayload.detalle.map((line) => [line.orden, line.ordenPadre]))
+      .toEqual([[1, null], [2, 1], [3, 1], [4, null]]);
+
+    component.incrementar(items[0]);
+    expect(component.subtotal()).toBe(53500);
+    expect(component.restaurantCartStore.items()[0].modificadores?.length).toBe(2);
+    component.disminuir(component.restaurantCartStore.items()[0]);
+    expect(component.subtotal()).toBe(39000);
+    component.eliminar(items[0]);
+    expect(component.restaurantCartStore.items().length).toBe(1);
+    expect(component.subtotal()).toBe(10000);
   });
 });

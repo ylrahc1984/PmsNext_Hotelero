@@ -417,7 +417,7 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
   }
 
   subtotalItem(item: RestaurantePedidoItem): number {
-    return item.total;
+    return this.restaurantCartStore.totalItem(item);
   }
 
   moneda(): string {
@@ -500,6 +500,49 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
     const now = new Date();
     const total = this.subtotal();
     const notaPedido = this.notaPedidoActiva;
+    let orden = 0;
+    const detalle: NotaPedidoRestauranteRequest['detalle'] = items.flatMap((item) => {
+      const ordenPadre = ++orden;
+      return [{
+        codConsumo    : item.codConsumo,
+        nomConsumo    : item.nomConsumo,
+        grupo         : item.grupo,
+        categoria     : item.categoria,
+        cantidad      : item.cantidad,
+        precio        : item.precio,
+        total         : item.total,
+        modificar     : item.modificar,
+        incluido      : item.incluido === 1,
+        exonerado     : String(item.exonerado),
+        moneda        : item.moneda,
+        pax           : item.pax,
+        tiempo        : item.tiempo,
+        comentario    : item.comentario,
+        orden         : ordenPadre,
+        operador      : item.operador || this.operador,
+        tipoItem      : 'PRO' as const,
+        ordenPadre    : null
+      }, ...(item.modificadores ?? []).map((modificador) => ({
+        codConsumo    : modificador.codModificador,
+        nomConsumo    : modificador.nombreModificador,
+        grupo         : modificador.grupo,
+        categoria     : modificador.categoria,
+        cantidad      : item.cantidad,
+        precio        : modificador.precio,
+        total         : item.cantidad * modificador.precio,
+        modificar     : '',
+        incluido      : modificador.precio === 0,
+        exonerado     : String(item.exonerado),
+        moneda        : modificador.moneda,
+        pax           : item.pax,
+        tiempo        : item.tiempo,
+        comentario    : '',
+        orden         : ++orden,
+        operador      : item.operador || this.operador,
+        tipoItem      : 'MOD' as const,
+        ordenPadre
+      }))];
+    });
     return {
       proceso         : notaPedido ? 2 : 1,
       tipNp           : notaPedido?.tipNp || this.codComanda,
@@ -522,28 +565,11 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
       moneda          : this.moneda(),
       tCambio         : 1,
       lPrecio         : this.listaPrecio,
-      nItem           : items.length,
+      nItem           : detalle.length,
       nRoom           : '',
       comentario      : '',
       operador        : this.operador,
-      detalle         : items.map((item) => ({
-        codConsumo    : item.codConsumo,
-        nomConsumo    : item.nomConsumo,
-        grupo         : item.grupo,
-        categoria     : item.categoria,
-        cantidad      : item.cantidad,
-        precio        : item.precio,
-        total         : item.total,
-        modificar     : item.modificar,
-        incluido      : item.incluido === 1,
-        exonerado     : String(item.exonerado),
-        moneda        : item.moneda,
-        pax           : item.pax,
-        tiempo        : item.tiempo,
-        comentario    : item.comentario,
-        orden         : item.orden,
-        operador      : item.operador || this.operador
-      })),
+      detalle,
       respuesta       : ''
     };
   }

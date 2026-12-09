@@ -78,14 +78,19 @@
         <h3>Modificadores disponibles</h3>
         <div class="modifiers-grid">
           @for (modificador of modificadoresState.items; track modificador.id) {
-            <article class="modifier-card">
+            <button type="button" class="modifier-card" [class.modifier-card--selected]="modificadoresSeleccionados.has(modificador.id)" [attr.aria-pressed]="modificadoresSeleccionados.has(modificador.id)" (click)="alternarModificador(modificador.id)">
               <strong>{{ modificador.nombreModificador }}</strong>
               <span>+ {{ modificador.moneda }} {{ modificador.precio | number:'1.2-2' }}</span>
-            </article>
+            </button>
           }
         </div>
       </section>
     }
+
+    <div class="config-amount" aria-live="polite">
+      <span>Importe de la configuración</span>
+      <strong>{{ producto.MPV05_Moneda }} {{ importeConfiguracion() | number:'1.2-2' }}</strong>
+    </div>
 
     <section class="config-section">
       <h3>Comentarios</h3>
