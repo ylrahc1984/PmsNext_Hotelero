@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, finalize, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
+import { Subscription, catchError, finalize, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
 import Swal from 'sweetalert2';
 import { OperationalAction } from 'src/app/core/models/operational-context.model';
 import { AuthService } from 'src/app/core/services/auth.service';
@@ -10,6 +10,7 @@ import { OperationalPolicyService } from 'src/app/core/services/operational-poli
 import { RestaurantProductConfigDialogComponent } from '../dialogs/restaurant-product-config-dialog/restaurant-product-config-dialog.component';
 import { CategoriaVisible } from '../interfaces/categoria-visible.interface';
 import { ProductoMenu } from '../interfaces/producto-menu.interface';
+import { ModificadoresState } from '../interfaces/receta-modificador-disponible.interface';
 import { RestaurantePedidoItem } from '../interfaces/restaurante-pedido-item.interface';
 import { SelectedRestaurantTableContext } from '../models/restaurant-operacion.models';
 import {
@@ -25,6 +26,7 @@ import {
   NotaPedidoRestauranteService
 } from '../services/nota-pedido-restaurante.service';
 import { ProductosMenuService } from '../services/productos-menu.service';
+import { RecetaModificadorService } from '../services/receta-modificador.service';
 import { RestaurantOperationContextService } from '../services/restaurant-operation-context.service';
 import { normalizeRestaurantDateDDMMYYYY } from '../services/restaurant-date.util';
 import { RestaurantCartStore } from '../store/restaurant-cart.store';
@@ -70,6 +72,7 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
   private readonly router                  = inject(Router);
   private readonly categoriasService       = inject(CategoriasMenuService);
   private readonly productosService        = inject(ProductosMenuService);
+  private readonly modificadorService      = inject(RecetaModificadorService);
   private readonly notaPedidoService       = inject(NotaPedidoRestauranteService);
   private readonly operationContext        = inject(RestaurantOperationContextService);
   private readonly operationalPolicy       = inject(OperationalPolicyService);
@@ -97,6 +100,9 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
   productos               : ProductoMenu[] = [];
   categoriaActiva         : CategoriaVisible | null = null;
   productoConfigActivo    : ProductoMenu | null = null;
+  modificadoresState      : ModificadoresState = { status: 'idle', items: [], error: null };
+  private modificadoresRequest: Subscription | null = null;
+  private modificadoresRequestId = 0;
   busqueda                = '';
   activeTab               : PosTab = 'productos';
   loadingCategorias       = false;
@@ -120,6 +126,7 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelarConsultaModificadores();
     this.restaurantCartStore.limpiar();
   }
 
@@ -162,19 +169,77 @@ export class RestaurantPosProductosComponent implements OnInit, OnDestroy {
   }
 
   abrirModalConfiguracion(producto: ProductoMenu): void {
+    this.cancelarConsultaModificadores();
+    this.modificadoresState = { status: 'idle', items: [], error: null };
     this.productoConfigActivo = producto;
     this.mensaje = '';
+    this.consultarModificadores();
   }
 
   cerrarModalConfiguracion(): void {
+    this.cancelarConsultaModificadores();
+    this.modificadoresState = { status: 'idle', items: [], error: null };
     this.productoConfigActivo = null;
   }
 
   agregarItemConfigurado(item: RestaurantePedidoItem): void {
+    this.cancelarConsultaModificadores();
+    this.modificadoresState = { status: 'idle', items: [], error: null };
     this.restaurantCartStore.agregarItem(item);
     this.productoConfigActivo = null;
     this.mensaje = '';
     this.cdr.markForCheck();
+  }
+
+  reintentarModificadores(): void {
+    if (this.productoConfigActivo) {
+      this.consultarModificadores();
+    }
+  }
+
+  private consultarModificadores(): void {
+    this.cancelarConsultaModificadores();
+    const codReceta = this.productoConfigActivo?.MPV05_CodProducto?.trim() || '';
+    const codLstPrecio = this.listaPrecio.trim();
+    if (!codReceta || !codLstPrecio) {
+      this.modificadoresState = {
+        status: 'error',
+        items: [],
+        error: 'No fue posible consultar los modificadores.'
+      };
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const requestId = this.modificadoresRequestId;
+    this.modificadoresState = { status: 'loading', items: [], error: null };
+    this.cdr.markForCheck();
+    this.modificadoresRequest = this.modificadorService.obtenerDisponibles(codReceta, codLstPrecio).subscribe({
+      next: (items) => {
+        if (requestId !== this.modificadoresRequestId) return;
+        this.modificadoresState = {
+          status: 'success',
+          items: [...items].sort((a, b) => a.orden - b.orden || a.id - b.id),
+          error: null
+        };
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        if (requestId !== this.modificadoresRequestId) return;
+        this.modificadoresState = {
+          status: 'error',
+          items: [],
+          error: 'No fue posible consultar los modificadores.'
+        };
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private cancelarConsultaModificadores(): void {
+    this.modificadoresRequestId += 1;
+    this.modificadoresRequest?.unsubscribe();
+    this.modificadoresRequest = null;
   }
 
   contextoModalProducto() {

@@ -143,8 +143,10 @@
       [producto]="productoConfigActivo"
       [categoriaNombre]="categoriaActiva?.MPV00_NomCategoria || ''"
       [context]="contextoModalProducto()"
+      [modificadoresState]="modificadoresState"
       (cancelado)="cerrarModalConfiguracion()"
       (confirmado)="agregarItemConfigurado($event)"
+      (reintentarModificadores)="reintentarModificadores()"
     />
   }
 </section>

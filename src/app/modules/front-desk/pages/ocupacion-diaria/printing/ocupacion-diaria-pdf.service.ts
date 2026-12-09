@@ -263,9 +263,9 @@ export class OcupacionDiariaPdfService {
 
   private stateFill(estado: EstadoOcupacionDiaria | ''): string {
     switch (estado) {
-      case 'RESERVADA': return '#FFF9E8';
-      case 'OCUPADA': return '#FFF1F0';
-      case 'BLOQUEADA': return '#F5F1FA';
+      case 'RESERVADA': return '#FFE6A3';
+      case 'OCUPADA': return '#FFD1CC';
+      case 'BLOQUEADA': return '#A3ADB8';
       default: return '#FFFFFF';
     }
   }

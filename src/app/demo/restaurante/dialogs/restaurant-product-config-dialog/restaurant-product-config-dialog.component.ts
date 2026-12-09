@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ProductoMenu } from '../../interfaces/producto-menu.interface';
+import { ModificadoresState } from '../../interfaces/receta-modificador-disponible.interface';
 import { RestaurantePedidoItem } from '../../interfaces/restaurante-pedido-item.interface';
 
 interface ProductConfigContext {
@@ -22,6 +23,7 @@ interface ProductConfigContext {
 export class RestaurantProductConfigDialogComponent {
   @Input({ required: true }) producto!: ProductoMenu;
   @Input() categoriaNombre = '';
+  @Input() modificadoresState: ModificadoresState = { status: 'idle', items: [], error: null };
   @Input() context: ProductConfigContext = {
     pntVenta    : '',
     codMozo     : '',
@@ -31,6 +33,7 @@ export class RestaurantProductConfigDialogComponent {
 
   @Output() cancelado = new EventEmitter<void>();
   @Output() confirmado = new EventEmitter<RestaurantePedidoItem>();
+  @Output() reintentarModificadores = new EventEmitter<void>();
 
   cantidad       = 1;
   puestoMesa     = 1;

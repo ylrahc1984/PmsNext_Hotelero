@@ -229,6 +229,84 @@ textarea {
   background: linear-gradient(135deg, $cyan, $blue);
 }
 
+.modifiers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.modifier-card {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba($blue, 0.3);
+  border-radius: 10px;
+  background: #f8fbff;
+  overflow-wrap: anywhere;
+}
+
+.modifier-card strong {
+  font-size: 0.9rem;
+}
+
+.modifier-card span {
+  font-size: 0.82rem;
+}
+
+.modifiers-status {
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  color: $muted;
+  font-size: 0.82rem;
+}
+
+.modifiers-status--error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modifiers-status button {
+  border: 0;
+  background: transparent;
+  color: $blue;
+  font-weight: 800;
+}
+
+.has-modifiers {
+  gap: 8px;
+
+  .config-header {
+    padding: 10px 14px;
+  }
+
+  .product-meta article {
+    padding: 7px 10px;
+  }
+
+  .config-section--quantity,
+  .config-section--puestos,
+  .config-section--tiempos {
+    padding: 9px 12px;
+  }
+
+  .config-section.centered {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    justify-items: stretch;
+    text-align: left;
+  }
+
+  .quantity-control {
+    justify-self: end;
+    min-height: 46px;
+  }
+}
+
 @media (max-width: 560px) {
   .product-config-dialog {
     padding: 12px;
@@ -241,5 +319,10 @@ textarea {
 
   .config-footer {
     display: grid;
+  }
+
+  .modifiers-grid,
+  .has-modifiers .config-section.centered {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
