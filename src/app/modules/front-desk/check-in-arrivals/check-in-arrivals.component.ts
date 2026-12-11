@@ -417,6 +417,8 @@ export class CheckInArrivalsComponent implements OnInit {
   getCheckInDisabledReason(arrival: CheckInArrival): string {
     if (Number(arrival.procesado) === 1) return 'Check-In realizado';
     if (this.checkingInKey === this.getArrivalKey(arrival)) return 'Check-In en proceso';
+    const dateReason = this.getCheckInDateReason(arrival);
+    if (dateReason) return dateReason;
     if (!this.hasHabitacion(arrival)) return 'Debe asignar una habitación antes del Check-In';
     const roomingStatus = this.getRoomingListStatus(arrival);
     if (roomingStatus === 'MISSING') return 'Debe ingresar al menos un huésped en el rooming list';
@@ -448,6 +450,11 @@ export class CheckInArrivalsComponent implements OnInit {
   async realizarCheckIn(reserva: CheckInArrival): Promise<void> {
     this.closeActionsMenu();
     if (Number(reserva.procesado) === 1 || this.checkingInKey === this.getArrivalKey(reserva)) return;
+    const dateReason = this.getCheckInDateReason(reserva);
+    if (dateReason) {
+      await Swal.fire({ title: 'Fecha de ingreso no permitida', text: dateReason, icon: 'warning' });
+      return;
+    }
     if (!this.hasHabitacion(reserva)) {
       await Swal.fire({ title: 'Habitación requerida', text: 'Asigne una habitación antes de realizar el Check-In.', icon: 'warning' });
       return;
@@ -474,6 +481,24 @@ export class CheckInArrivalsComponent implements OnInit {
 
     this.checkingInKey = this.getArrivalKey(reserva);
     this.cdr.markForCheck();
+    let operationalDate: string;
+    try {
+      operationalDate = await firstValueFrom(this.operationalDateService.refresh());
+    } catch {
+      this.checkingInKey = null;
+      this.cdr.markForCheck();
+      await Swal.fire({ title: 'Fecha operativa no disponible', text: 'No se pudo verificar la fecha operativa. Intente nuevamente.', icon: 'error' });
+      return;
+    }
+
+    const refreshedDateReason = this.getCheckInDateReason(reserva, operationalDate);
+    if (refreshedDateReason) {
+      this.checkingInKey = null;
+      this.cdr.markForCheck();
+      await Swal.fire({ title: 'Fecha de ingreso no permitida', text: refreshedDateReason, icon: 'warning' });
+      return;
+    }
+
     this.arrivalsService.checkIn({
       proceso: 0,
       numHabitacion: reserva.numHabita,
@@ -1197,6 +1222,17 @@ export class CheckInArrivalsComponent implements OnInit {
 
   private formatCheckInDate(value: string): string {
     return normalizePmsDateDDMMYYYY(value);
+  }
+
+  private getCheckInDateReason(reserva: CheckInArrival, operationalDate = this.operationalDateService.operationalDate()): string {
+    const arrivalDate = this.formatCheckInDate(reserva.fechaIng);
+    const currentDate = this.formatCheckInDate(operationalDate);
+    if (!currentDate) return 'No se puede realizar el Check-In sin una fecha operativa válida.';
+    if (!arrivalDate) return 'La fecha de ingreso de la reserva no es válida.';
+    if (arrivalDate !== currentDate) {
+      return `La fecha de ingreso de la reserva (${arrivalDate}) debe coincidir con la fecha operativa (${currentDate}).`;
+    }
+    return '';
   }
 
   private initializeOperationalDate(): void {

@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import Swal from 'sweetalert2';
 
 import { OperationalDateService } from 'src/app/core/services/operational-date.service';
 import { environment } from 'src/environments/environment';
@@ -124,6 +125,48 @@ describe('CheckInArrivalsComponent', () => {
 
     expect(component.getRoomingListBadgeLabel(component.arrivals[0])).toBe('Rooming registrado');
     expect(component.isCheckInDisabled(component.arrivals[0])).toBeFalse();
+  });
+
+  it('bloquea reservas cuya fecha de ingreso no coincide con la fecha operativa, aunque el filtro muestre ese día', async () => {
+    const arrival = { ...makeArrival(), fechaIng: '30/07/2026' };
+    component.filtersForm.controls.fechaIngreso.setValue('2026-07-30');
+    const alert = spyOn(Swal, 'fire').and.resolveTo({} as never);
+
+    expect(component.isCheckInDisabled(arrival)).toBeTrue();
+    expect(component.getCheckInDisabledReason(arrival)).toContain('29/07/2026');
+
+    await component.realizarCheckIn(arrival);
+
+    expect(alert).toHaveBeenCalled();
+    expect(operationalDateService.refresh).not.toHaveBeenCalled();
+    httpMock.expectNone((req) => req.url === `${environment.apiUrl}/checkin`);
+  });
+
+  it('vuelve a verificar la fecha operativa antes de enviar el Check-In y bloquea si cambió', async () => {
+    const arrival = makeArrival();
+    component.roomingStatusByRoom.set('RSV-1-101', 'COMPLETE');
+    operationalDateService.refresh.and.returnValue(of('30/07/2026'));
+    const alert = spyOn(Swal, 'fire').and.resolveTo({} as never);
+
+    await component.realizarCheckIn(arrival);
+
+    expect(operationalDateService.refresh).toHaveBeenCalled();
+    expect(alert).toHaveBeenCalled();
+    expect(component.checkingInKey).toBeNull();
+    httpMock.expectNone((req) => req.url === `${environment.apiUrl}/checkin`);
+  });
+
+  it('envía el Check-In cuando la fecha de ingreso coincide con la fecha operativa actualizada', async () => {
+    const arrival = makeArrival();
+    component.roomingStatusByRoom.set('RSV-1-101', 'COMPLETE');
+
+    await component.realizarCheckIn(arrival);
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/checkin` && req.method === 'POST');
+    expect(request.request.body.fecIngreso).toBe('29/07/2026');
+    expect(operationalDateService.refresh).toHaveBeenCalled();
+    request.flush({ success: true });
+    httpMock.expectOne((req) => req.url === `${environment.apiUrl}/checkin/pendientes`).flush([]);
   });
 
   it('imprime con los huéspedes ya consultados sin duplicar la petición de rooming list', async () => {
