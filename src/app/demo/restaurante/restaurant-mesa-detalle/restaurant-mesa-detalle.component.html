@@ -234,9 +234,15 @@
       </div>
 
       <div class="consumo-actions" aria-label="Acciones de consumo">
-        <button type="button" class="consumo-action">
+        <button
+          type="button"
+          class="consumo-action"
+          [disabled]="!notaPedidoInfo || isRoomServiceSaving"
+          [attr.title]="notaPedidoInfo ? 'Agregar Service a una cuenta' : 'Requiere una nota de pedido activa'"
+          (click)="registrarRoomService()"
+        >
           <i class="feather icon-shopping-bag"></i>
-          <span>Service</span>
+          <span>{{ isRoomServiceSaving ? 'Agregando Service...' : 'Service' }}</span>
         </button>
         <button
           type="button"

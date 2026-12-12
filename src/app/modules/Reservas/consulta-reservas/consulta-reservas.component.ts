@@ -60,6 +60,7 @@ export class ConsultaReservasComponent implements OnInit {
   private readonly quickSearchMinLength = 4;
   private readonly selectedAgencyStorageKey = 'consulta-reservas.selected-agency';
   private readonly selectedDatesStorageKey = 'consulta-reservas.selected-dates';
+  private readonly selectedEstadosStorageKey = 'consulta-reservas.selected-estados';
   private agencyModalRequestId = 0;
 
   readonly estados: EstadoReservaOption[] = [
@@ -162,6 +163,7 @@ export class ConsultaReservasComponent implements OnInit {
     this.bindFocusRefresh();
     this.restoreSelectedAgency();
     this.restoreSelectedDates();
+    this.restoreSelectedEstados();
     this.filterForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.persistSelectedDates());
     this.initializeOperationalDate();
   }
@@ -550,11 +552,13 @@ export class ConsultaReservasComponent implements OnInit {
       seleccionados.includes(valor) ? seleccionados.filter((estado) => estado !== valor) : [...seleccionados, valor]
     );
     this.filterForm.controls.estado.setValue(this.estadosSeleccionados().join('-'));
+    this.persistSelectedEstados();
   }
 
   seleccionarTodosEstados(): void {
     this.estadosSeleccionados.set([]);
     this.filterForm.controls.estado.setValue('');
+    this.persistSelectedEstados();
   }
 
   get estadoFiltroLabel(): string {
@@ -596,6 +600,7 @@ export class ConsultaReservasComponent implements OnInit {
     this.agenciaSearchControl.setValue('', { emitEvent: false });
     sessionStorage.removeItem(this.selectedAgencyStorageKey);
     sessionStorage.removeItem(this.selectedDatesStorageKey);
+    sessionStorage.removeItem(this.selectedEstadosStorageKey);
     this.closeAgencyModal();
     this.quickSearchControl.setValue('', { emitEvent: false });
     this.filtro.set({
@@ -1111,6 +1116,31 @@ export class ConsultaReservasComponent implements OnInit {
   private persistSelectedDates(): void {
     const { tipoFecha, fechaInicio, fechaFinal } = this.filterForm.getRawValue();
     sessionStorage.setItem(this.selectedDatesStorageKey, JSON.stringify({ tipoFecha, fechaInicio, fechaFinal }));
+  }
+
+  private restoreSelectedEstados(): void {
+    const storedValue = sessionStorage.getItem(this.selectedEstadosStorageKey);
+    if (!storedValue) return;
+
+    try {
+      const stored: unknown = JSON.parse(storedValue);
+      if (!Array.isArray(stored) || !stored.every((valor) => typeof valor === 'string' && this.estados.some((estado) => estado.valor === valor))) {
+        sessionStorage.removeItem(this.selectedEstadosStorageKey);
+        return;
+      }
+
+      const seleccionados = [...new Set(stored as string[])];
+      const estado = seleccionados.join('-');
+      this.estadosSeleccionados.set(seleccionados);
+      this.filterForm.controls.estado.setValue(estado, { emitEvent: false });
+      this.filtro.update((current) => ({ ...current, estado }));
+    } catch {
+      sessionStorage.removeItem(this.selectedEstadosStorageKey);
+    }
+  }
+
+  private persistSelectedEstados(): void {
+    sessionStorage.setItem(this.selectedEstadosStorageKey, JSON.stringify(this.estadosSeleccionados()));
   }
 
   private getAgenciaFilterCode(): string {

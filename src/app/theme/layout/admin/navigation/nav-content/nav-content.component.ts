@@ -131,6 +131,7 @@ export class NavContentComponent {
 
     return {
       ...item,
+      hidden: item.hidden === true || (item.hideWhenUnauthorized === true && deniedByModule),
       locked: staticallyLocked || deniedByModule,
       lockReason: this.resolveLockReason(staticallyLocked, deniedByModule, state),
       children: item.children?.map((child) => this.buildNavigationItem(child, state))

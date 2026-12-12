@@ -82,4 +82,42 @@ describe('NotaPedidoRestauranteService', () => {
     expect(request.request.body.nItem).toBe(17);
     request.flush({ respuesta: 'OK', tablas: [] });
   });
+
+  it('registra Service en la cuenta seleccionada con proceso 3 y la nota activa', () => {
+    service.registrarRoomService({
+      tipNp: 'RR',
+      serieNp: '001',
+      numNp: '0000020803',
+      moneda: 'USD',
+      nCuenta: 2,
+      operador: 'MARICEL'
+    }).subscribe();
+
+    const request = httpMock.expectOne((candidate) => candidate.url.endsWith('/divide-producto/room-service'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      proceso: 3,
+      tipNp: 'RR',
+      serieNp: '001',
+      numNp: '0000020803',
+      codProducto: '',
+      nomProducto: 'SERVICIO',
+      grupo: '',
+      categoria: '',
+      uMedida: '',
+      cantidad: 0,
+      unidConImp: 0,
+      precio: 0,
+      incluido: 0,
+      moneda: 'USD',
+      nCuenta: 2,
+      tiempo: 0,
+      estado: 0,
+      operador: 'MARICEL',
+      ordenOrigen: 0,
+      partes: 0,
+      respuesta: ''
+    });
+    request.flush({ respuesta: 'OK', tablas: [] });
+  });
 });

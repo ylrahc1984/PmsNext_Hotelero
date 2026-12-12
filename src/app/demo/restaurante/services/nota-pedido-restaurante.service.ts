@@ -228,6 +228,15 @@ export interface RegistrarPropinaParams {
   nCuenta: number;
 }
 
+export interface RegistrarRoomServiceParams {
+  tipNp: string;
+  serieNp: string;
+  numNp: string;
+  moneda: string;
+  nCuenta: number;
+  operador: string;
+}
+
 export interface VerificarFinalizarNotaPedidoRequest {
   tipNp: string;
   serieNp: string;
@@ -417,6 +426,13 @@ export class NotaPedidoRestauranteService {
     return this.http.post<NotaPedidoRestauranteEjecutarResponse>(
       `${this.baseUrl}/divide-producto/propina`,
       this.buildPropinaPayload(params)
+    );
+  }
+
+  registrarRoomService(params: RegistrarRoomServiceParams): Observable<NotaPedidoRestauranteEjecutarResponse> {
+    return this.http.post<NotaPedidoRestauranteEjecutarResponse>(
+      `${this.baseUrl}/divide-producto/room-service`,
+      this.buildRoomServicePayload(params)
     );
   }
 
@@ -618,6 +634,32 @@ export class NotaPedidoRestauranteService {
       tiempo: 0,
       estado: 0,
       operador: '',
+      ordenOrigen: 0,
+      partes: 0,
+      respuesta: ''
+    };
+  }
+
+  private buildRoomServicePayload(params: RegistrarRoomServiceParams): DivideProductoRequest {
+    return {
+      proceso: 3,
+      tipNp: params.tipNp,
+      serieNp: params.serieNp,
+      numNp: params.numNp,
+      codProducto: '',
+      nomProducto: 'SERVICIO',
+      grupo: '',
+      categoria: '',
+      uMedida: '',
+      cantidad: 0,
+      unidConImp: 0,
+      precio: 0,
+      incluido: 0,
+      moneda: params.moneda,
+      nCuenta: params.nCuenta,
+      tiempo: 0,
+      estado: 0,
+      operador: params.operador,
       ordenOrigen: 0,
       partes: 0,
       respuesta: ''

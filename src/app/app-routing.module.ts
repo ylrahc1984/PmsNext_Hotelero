@@ -585,6 +585,21 @@ const routes: Routes = [
     ['historial-reparaciones', 'Historial de Reparaciones']
   ]),
   {
+    path: 'human-resources',
+    component: AdminComponent,
+    canMatch: [ModuleAccessGuard],
+    canActivate: [AuthGuard, ModuleAccessGuard],
+    canActivateChild: [AuthGuard],
+    data: { requiredModules: ['RRHH'] },
+    children: [
+      {
+        path: 'attendance',
+        data: { breadcrumbTrail: [{ title: 'Recursos Humanos', url: '/human-resources/attendance' }, { title: 'Control de Asistencia' }] },
+        loadComponent: () => import('./modules/human-resources/attendance/attendance-control-page.component').then((c) => c.AttendanceControlPageComponent)
+      }
+    ]
+  },
+  {
     path: 'acerca-de-pmsnext',
     component: AdminComponent,
     canActivate: [AuthGuard],

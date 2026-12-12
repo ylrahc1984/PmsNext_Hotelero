@@ -29,6 +29,9 @@ describe('ConsultaReservasComponent', () => {
   let router: jasmine.SpyObj<Router>;
 
   beforeEach(async () => {
+    sessionStorage.removeItem('consulta-reservas.selected-agency');
+    sessionStorage.removeItem('consulta-reservas.selected-dates');
+    sessionStorage.removeItem('consulta-reservas.selected-estados');
     reservaService = jasmine.createSpyObj<ReservaHabitacionService>('ReservaHabitacionService', [
       'consultarReservas',
       'buscarReservas',
@@ -124,6 +127,42 @@ describe('ConsultaReservasComponent', () => {
     await component.buscar();
     expect(component.filterForm.controls.estado.value).toBe('');
     expect(reservaService.consultarReservas).toHaveBeenCalledWith(jasmine.objectContaining({ estado: '' }));
+  });
+
+  it('restaura los estados seleccionados y los aplica al volver del detalle', async () => {
+    component.toggleEstado('CHK');
+    component.toggleEstado('ABI');
+    await component.buscar();
+    await component.consultarReserva(buildReserva('CHK'));
+    expect(router.navigate).toHaveBeenCalledWith(['/reservas/detalle-hospedaje', 'RS26000001']);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ConsultaReservasComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.estadosSeleccionados()).toEqual(['CHK', 'ABI']);
+    expect(component.filterForm.controls.estado.value).toBe('CHK-ABI');
+    expect(component.filtro().estado).toBe('CHK-ABI');
+    expect(fixture.nativeElement.querySelector('#estado').textContent.trim()).toBe('2 estados');
+    expect(reservaService.consultarReservas.calls.mostRecent().args[0].estado).toBe('CHK-ABI');
+
+    component.seleccionarTodosEstados();
+    fixture.destroy();
+    fixture = TestBed.createComponent(ConsultaReservasComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(component.estadosSeleccionados()).toEqual([]);
+    expect(reservaService.consultarReservas.calls.mostRecent().args[0].estado).toBe('');
+  });
+
+  it('limpiar elimina el estado guardado de la sesión', () => {
+    component.toggleEstado('ANU');
+    component.limpiar();
+
+    expect(sessionStorage.getItem('consulta-reservas.selected-estados')).toBeNull();
+    expect(component.estadosSeleccionados()).toEqual([]);
+    expect(component.filtro().estado).toBe('');
   });
 
   it('permite prepagos para reservas con check-in y restringe las canceladas', () => {

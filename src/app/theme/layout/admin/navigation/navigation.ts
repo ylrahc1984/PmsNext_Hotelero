@@ -7,6 +7,7 @@ export interface NavigationItem {
   translate?: string;
   icon?: string;
   hidden?: boolean;
+  hideWhenUnauthorized?: boolean;
   url?: string;
   classes?: string;
   exactMatch?: boolean;
@@ -356,6 +357,7 @@ export const NavigationItems: NavigationItem[] = [
         title: 'Mantenimiento',
         type: 'collapse',
         icon: 'feather icon-settings',
+        hidden: true,
         locked: true,
         children: [
           { id: 'mantenimiento-incidentes', title: 'Reporte de Incidentes', type: 'item', url: '/mantenimiento/incidentes', icon: 'feather icon-alert-circle', classes: 'nav-item' },
@@ -364,6 +366,17 @@ export const NavigationItems: NavigationItem[] = [
           { id: 'mantenimiento-correctivo', title: 'Mantenimiento Correctivo', type: 'item', url: '/mantenimiento/correctivo', icon: 'feather icon-settings', classes: 'nav-item' },
           { id: 'mantenimiento-fuera-servicio', title: 'Habitaciones Fuera de Servicio', type: 'item', url: '/mantenimiento/habitaciones-fuera-servicio', icon: 'feather icon-slash', classes: 'nav-item' },
           { id: 'mantenimiento-historial', title: 'Historial de Reparaciones', type: 'item', url: '/mantenimiento/historial-reparaciones', icon: 'feather icon-clock', classes: 'nav-item' }
+        ]
+      },
+      {
+        id: 'human-resources',
+        title: 'Recursos Humanos',
+        type: 'collapse',
+        icon: 'feather icon-users',
+        requiredModules: ['RRHH'],
+        hideWhenUnauthorized: true,
+        children: [
+          { id: 'attendance-control', title: 'Control de Asistencia', type: 'item', url: '/human-resources/attendance', icon: 'feather icon-calendar', classes: 'nav-item' }
         ]
       },
       {

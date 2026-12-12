@@ -1,0 +1,430 @@
+<section class="attendance-page" aria-label="Control de Asistencia">
+  <header class="attendance-hero">
+    <div>
+      <span class="eyebrow">Recursos Humanos</span>
+      <h1>Control de Asistencia</h1>
+      <p>Gestión y análisis de jornadas laborales</p>
+    </div>
+    <div class="hero-actions">
+      <label class="btn btn-primary" [class.disabled]="processing()">
+        <i class="feather icon-upload" aria-hidden="true"></i>
+        Importar marcaciones
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          [disabled]="processing()"
+          (change)="importFile($event)"
+          aria-label="Importar archivo CSV de BioStar"
+        />
+      </label>
+      @if (result()) {
+        <button type="button" class="btn btn-outline-light" [disabled]="processing()" (click)="clearImport()">
+          <i class="feather icon-trash-2" aria-hidden="true"></i>
+          Limpiar importación
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (processing()) {
+    <div class="alert alert-info" role="status">Procesando archivo de marcaciones...</div>
+  }
+
+  @if (result(); as importResult) {
+    <section class="file-card" aria-label="Archivo importado">
+      <div>
+        <strong>{{ importResult.summary.fileName }}</strong>
+        <span>
+          Período detectado: {{ formatDate(importResult.summary.startDate!) }} – {{ formatDate(importResult.summary.endDate!) }} · Archivo
+          procesado
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-primary"
+        (click)="summaryOpen.set(!summaryOpen())"
+        [attr.aria-expanded]="summaryOpen()"
+      >
+        {{ summaryOpen() ? 'Ocultar' : 'Ver' }} resumen de importación
+      </button>
+    </section>
+    @if (summaryOpen()) {
+      <section class="import-summary" aria-label="Resumen de importación">
+        <div>
+          <span>Registros originales</span>
+          <strong>{{ importResult.summary.totalRecords }}</strong>
+        </div>
+        <div>
+          <span>Marcaciones válidas</span>
+          <strong>{{ importResult.summary.validPunches }}</strong>
+        </div>
+        <div>
+          <span>Otros eventos</span>
+          <strong>{{ importResult.summary.ignoredEvents }}</strong>
+        </div>
+        <div>
+          <span>Registros inválidos</span>
+          <strong>{{ importResult.summary.invalidRecords }}</strong>
+        </div>
+        <div>
+          <span>Duplicados exactos excluidos</span>
+          <strong>{{ importResult.summary.exactDuplicateRecords }}</strong>
+        </div>
+        <div>
+          <span>Cambios de hora del dispositivo</span>
+          <strong>{{ importResult.summary.deviceTimeChangedEvents }}</strong>
+        </div>
+        <div>
+          <span>Posibles repeticiones</span>
+          <strong>{{ importResult.summary.possibleDuplicatePunches }}</strong>
+        </div>
+        <div>
+          <span>Conflictos de departamento</span>
+          <strong>{{ importResult.summary.departmentConflictEmployees }}</strong>
+        </div>
+        <p>Los eventos ignorados y los duplicados exactos no se suman a las jornadas. Las advertencias conservan su fila de origen.</p>
+        @if (ignoredEventCounts().length) {
+          <div class="summary-list">
+            <strong>Eventos ignorados</strong>
+            @for (entry of ignoredEventCounts(); track entry[0]) {
+              <span>{{ entry[0] }}: {{ entry[1] }}</span>
+            }
+          </div>
+        }
+        @if (importWarnings().length) {
+          <div class="summary-list">
+            <strong>Advertencias de filas · {{ importWarnings().length }}</strong>
+            @for (warning of importWarnings().slice(0, 20); track $index) {
+              <span>{{ warning.message }}</span>
+            }
+            @if (importWarnings().length > 20) {
+              <span>Se muestran las primeras 20 advertencias.</span>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <section class="metrics" aria-label="Indicadores de la importación completa">
+      <article>
+        <i class="feather icon-users" aria-hidden="true"></i>
+        <span>Colaboradores</span>
+        <strong>{{ importResult.summary.employeeCount }}</strong>
+      </article>
+      <article>
+        <i class="feather icon-grid" aria-hidden="true"></i>
+        <span>Departamentos</span>
+        <strong>{{ importResult.summary.departmentCount }}</strong>
+      </article>
+      <article>
+        <i class="feather icon-check-circle" aria-hidden="true"></i>
+        <span>Marcaciones válidas</span>
+        <strong>{{ importResult.summary.validPunches }}</strong>
+      </article>
+      <article>
+        <i class="feather icon-calendar" aria-hidden="true"></i>
+        <span>Días registrados</span>
+        <strong>{{ importResult.summary.recordedDays }}</strong>
+      </article>
+      <article class="metric-review">
+        <i class="feather icon-alert-triangle" aria-hidden="true"></i>
+        <span>Jornadas por revisar</span>
+        <strong>{{ importResult.summary.reviewRequiredDays }}</strong>
+      </article>
+      <article class="metric-incomplete">
+        <i class="feather icon-alert-circle" aria-hidden="true"></i>
+        <span>Jornadas incompletas</span>
+        <strong>{{ importResult.summary.incompleteDays }}</strong>
+      </article>
+    </section>
+
+    <section class="attendance-filters" aria-label="Filtros del calendario">
+      <label>
+        Departamento
+        <select class="form-select" [ngModel]="departmentFilter()" (ngModelChange)="departmentFilter.set($event)">
+          <option value="">Todos los departamentos</option>
+          @for (department of departments(); track department) {
+            <option [value]="department">{{ department }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Colaborador
+        <input
+          class="form-control"
+          type="search"
+          placeholder="Código o nombre"
+          [ngModel]="employeeFilter()"
+          (ngModelChange)="employeeFilter.set($event)"
+        />
+      </label>
+      <label>
+        Estado
+        <select class="form-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+          <option value="">Todos</option>
+          <option value="INTERPRETABLE">Interpretable</option>
+          <option value="REVIEW_REQUIRED">Por revisar</option>
+          <option value="INCOMPLETE">Incompleta</option>
+          <option value="NO_RECORD">Sin marcaciones</option>
+        </select>
+      </label>
+      <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()">Limpiar filtros</button>
+    </section>
+
+    <section class="calendar-panel" aria-label="Calendario de asistencia">
+      <div class="calendar-toolbar">
+        <div class="period-modes" role="group" aria-label="Vista del calendario">
+          <button type="button" [class.active]="mode() === 'week'" [attr.aria-pressed]="mode() === 'week'" (click)="setMode('week')">
+            Semana
+          </button>
+          <button
+            type="button"
+            [class.active]="mode() === 'half-month'"
+            [attr.aria-pressed]="mode() === 'half-month'"
+            (click)="setMode('half-month')"
+          >
+            Quincena
+          </button>
+          <button type="button" [class.active]="mode() === 'month'" [attr.aria-pressed]="mode() === 'month'" (click)="setMode('month')">
+            Mes
+          </button>
+        </div>
+        <div class="period-navigation">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="!canGoPrevious()"
+            (click)="move(-1)"
+            aria-label="Período anterior"
+          >
+            <i class="feather icon-chevron-left" aria-hidden="true"></i>
+            Anterior
+          </button>
+          <strong aria-live="polite">{{ period()?.label }}</strong>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!canGoNext()" (click)="move(1)">
+            Siguiente
+            <i class="feather icon-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+      @if (groups().length) {
+        <div class="calendar-scroll" tabindex="0" aria-label="Calendario con desplazamiento horizontal">
+          <table class="attendance-calendar" [class.compact]="mode() !== 'week'">
+            <thead>
+              <tr>
+                <th scope="col" class="employee-column">Colaborador</th>
+                @for (date of period()!.dates; track date) {
+                  <th scope="col">{{ dayLabel(date) }}</th>
+                }
+                <th scope="col" class="total-column">Total registrado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of groups(); track group.department) {
+                <tr class="group-row">
+                  <th [attr.colspan]="period()!.dates.length + 2" scope="rowgroup">
+                    <button
+                      type="button"
+                      (click)="toggleDepartment(group.department)"
+                      [attr.aria-expanded]="!collapsedDepartments().has(group.department)"
+                    >
+                      <i
+                        class="feather"
+                        [class.icon-chevron-down]="!collapsedDepartments().has(group.department)"
+                        [class.icon-chevron-right]="collapsedDepartments().has(group.department)"
+                        aria-hidden="true"
+                      ></i>
+                      {{ group.department | uppercase }} · {{ group.rows.length }} colaboradores
+                      @if (group.department === 'All Users') {
+                        <span class="unclassified">Pendiente de clasificación</span>
+                      }
+                    </button>
+                  </th>
+                </tr>
+                @if (!collapsedDepartments().has(group.department)) {
+                  @for (row of group.rows; track row.employee.code) {
+                    <tr>
+                      <th scope="row" class="employee-column">
+                        <strong>{{ row.employee.name }}</strong>
+                        <small>
+                          {{ row.employee.code }}
+                          @if (row.employee.hasDepartmentConflict || row.employee.hasNameConflict) {
+                            <span title="Datos del colaborador por revisar">⚠</span>
+                          }
+                        </small>
+                      </th>
+                      @for (cell of row.cells; track cell.date) {
+                        <td>
+                          <button
+                            type="button"
+                            class="day-cell"
+                            [class.outside]="!cell.inRange"
+                            [class.muted]="!cell.matchesStatus"
+                            [class.interpretable]="cell.day?.status === 'INTERPRETABLE'"
+                            [class.review]="cell.day?.status === 'REVIEW_REQUIRED'"
+                            [class.incomplete]="cell.day?.status === 'INCOMPLETE'"
+                            [disabled]="!cell.inRange"
+                            [attr.aria-label]="
+                              row.employee.name + ', ' + formatDate(cell.date) + ', ' + statusLabel(cell.day?.status || 'NO_RECORD')
+                            "
+                            (click)="openDay(row.employee, cell)"
+                          >
+                            @if (cell.inRange) {
+                              @if (cell.day; as day) {
+                                @if (mode() === 'week') {
+                                  <strong>
+                                    {{ day.firstPunch?.slice(0, 5) }}
+                                    @if (day.lastPunch) {
+                                      → {{ day.lastPunch.slice(0, 5) }}
+                                    }
+                                  </strong>
+                                  <span>{{ formatDuration(day.elapsedSeconds) }}</span>
+                                } @else {
+                                  <strong>{{ formatDuration(day.elapsedSeconds) }}</strong>
+                                }
+                                <small>
+                                  {{ day.punchCount }} marc.
+                                  @if (day.issues.length) {
+                                    <span aria-hidden="true">⚠</span>
+                                  }
+                                </small>
+                              } @else {
+                                <span>—</span>
+                              }
+                            }
+                          </button>
+                        </td>
+                      }
+                      <td class="total-cell">
+                        <strong>{{ formatDuration(row.totalSeconds) }}</strong>
+                        @if (row.excludedDays) {
+                          <small>{{ row.excludedDays }} jornadas pendientes</small>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="calendar-empty">No hay colaboradores que coincidan con los filtros del período.</div>
+      }
+      <div class="legend">
+        <span>
+          <b class="legend-dot interpretable"></b>
+          Patrón interpretable
+        </span>
+        <span>
+          <b class="legend-dot review"></b>
+          Por revisar
+        </span>
+        <span>
+          <b class="legend-dot incomplete"></b>
+          Incompleta
+        </span>
+        <span>
+          <b class="legend-dot"></b>
+          Sin marcaciones
+        </span>
+      </div>
+      <p class="calendar-note">
+        El tiempo transcurrido no representa horas trabajadas validadas. Los totales solo incluyen jornadas interpretables.
+      </p>
+    </section>
+  } @else if (!processing()) {
+    <section class="empty-state">
+      <i class="feather icon-calendar" aria-hidden="true"></i>
+      <h2>No hay marcaciones importadas</h2>
+      <p>Importa un archivo CSV del reloj marcador para comenzar a visualizar y analizar las jornadas laborales de los colaboradores.</p>
+      <label class="btn btn-primary">
+        Seleccionar archivo CSV
+        <input type="file" accept=".csv,text/csv" (change)="importFile($event)" aria-label="Seleccionar archivo CSV" />
+      </label>
+      <small>Formato compatible: BioStar CSV</small>
+    </section>
+  }
+
+  @if (selectedDay(); as day) {
+    <button type="button" class="detail-backdrop" aria-label="Cerrar detalle de jornada" (click)="selectedDay.set(null)"></button>
+    <aside class="day-detail" role="dialog" aria-modal="true" aria-label="Detalle de jornada">
+      <header>
+        <div>
+          <span>Recursos Humanos</span>
+          <h2>Detalle de jornada</h2>
+        </div>
+        <button type="button" class="btn-close" aria-label="Cerrar detalle" (click)="selectedDay.set(null)"></button>
+      </header>
+      <div class="detail-content">
+        <h3>{{ day.employeeName }}</h3>
+        <p>
+          Código {{ day.employeeCode }} · {{ day.department }}
+          <br />
+          {{ formatDate(day.date) }}
+        </p>
+        <span
+          class="status-pill"
+          [class.interpretable]="day.status === 'INTERPRETABLE'"
+          [class.review]="day.status === 'REVIEW_REQUIRED'"
+          [class.incomplete]="day.status === 'INCOMPLETE'"
+        >
+          {{ statusLabel(day.status) }}
+        </span>
+        <dl class="day-summary">
+          <div>
+            <dt>Primera marcación</dt>
+            <dd>{{ day.firstPunch || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Última marcación</dt>
+            <dd>{{ day.lastPunch || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Cantidad</dt>
+            <dd>{{ day.punchCount }}</dd>
+          </div>
+          <div>
+            <dt>Tiempo transcurrido</dt>
+            <dd>{{ formatDuration(day.elapsedSeconds) }}</dd>
+          </div>
+        </dl>
+        <h4>Marcaciones originales</h4>
+        @for (punch of day.punches; track punch.id) {
+          <article class="punch-entry">
+            <strong>{{ punch.time }}</strong>
+            <span>Autenticación facial exitosa</span>
+            <small>
+              Fila {{ punch.sourceRowNumber }} · {{ punch.deviceName || punch.deviceId || 'Dispositivo sin nombre' }} · Grupo original:
+              {{ punch.rawDepartment || 'Sin departamento' }}
+            </small>
+          </article>
+        }
+        @if (!day.punches.length) {
+          <p>No hay marcaciones para esta fecha. No se infiere ausencia.</p>
+        }
+        @if (day.relatedPunches.length) {
+          <h4>Marcaciones relacionadas de otro día</h4>
+          @for (punch of day.relatedPunches; track punch.id) {
+            <p class="related-punch">{{ formatDate(punch.date) }} · {{ punch.time }} · fila {{ punch.sourceRowNumber }}</p>
+          }
+        }
+        <h4>Incidencias</h4>
+        @if (day.issues.length) {
+          @for (issue of day.issues; track $index) {
+            <p class="issue-entry">⚠ {{ issue.message }}</p>
+          }
+        } @else {
+          <p>No se detectaron incidencias en las marcaciones de esta fecha.</p>
+        }
+        <p class="detail-note">
+          El reloj registra autenticaciones; no identifica entradas, salidas ni descansos. El tiempo mostrado requiere interpretación
+          humana.
+        </p>
+      </div>
+    </aside>
+  }
+</section>

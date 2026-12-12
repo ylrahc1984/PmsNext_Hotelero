@@ -200,6 +200,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   propinaMonto                  : number | null = null;
   isPropinaSaving               = false;
   propinaError                  = '';
+  isRoomServiceSaving           = false;
   isReturningToMain            = false;
   isPrintingAccount            = false;
   isReprintingCommand          = false;
@@ -398,6 +399,66 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   private getCurrentComentarioReference(): string {
     const nota = this.notaPedidoInfo;
     return nota ? this.buildComentarioReference(nota.tipNp, nota.serieNp, nota.numNp) : '';
+  }
+
+  async registrarRoomService(): Promise<void> {
+    const nota = this.notaPedidoInfo;
+    if (!nota || this.isRoomServiceSaving) return;
+
+    const selection = await Swal.fire({
+      title: 'Agregar Service',
+      text: 'Seleccione la cuenta a la que se agregará el servicio.',
+      input: 'select',
+      inputOptions: Object.fromEntries(this.cuentasDisponibles.map((cuenta) => [String(cuenta), `Cuenta ${cuenta}`])),
+      inputValue: String(this.cuentaFiltroActual || 1),
+      showCancelButton: true,
+      confirmButtonText: 'Agregar',
+      cancelButtonText: 'Cancelar',
+      customClass: { popup: 'next-confirm-modal' }
+    });
+
+    if (!selection.isConfirmed) return;
+    const cuenta = Number(selection.value);
+    if (!this.cuentasDisponibles.includes(cuenta) || this.getCurrentComentarioReference() !== this.buildComentarioReference(nota.tipNp, nota.serieNp, nota.numNp)) {
+      void Swal.fire({ title: 'No se pudo agregar Service', text: 'Verifique la cuenta y la nota de pedido activa e intente nuevamente.', icon: 'warning' });
+      return;
+    }
+
+    this.isRoomServiceSaving = true;
+    this.cdr.markForCheck();
+    this.notaPedidoService.registrarRoomService({
+      tipNp: nota.tipNp,
+      serieNp: nota.serieNp,
+      numNp: nota.numNp,
+      moneda: this.monedaPuntoVenta,
+      nCuenta: cuenta,
+      operador: this.getOperador()
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.isRoomServiceSaving = false; this.cdr.markForCheck(); })
+    ).subscribe({
+      next: () => {
+        sessionStorage.removeItem('restaurantLastNotaPedido');
+        this.consultarDetallePedido(nota.tipNp, nota.serieNp, nota.numNp, nota.fecha, this.cuentaFiltroActual);
+        void Swal.fire({
+          title: 'Service agregado',
+          text: `El servicio fue registrado en la cuenta ${cuenta}.`,
+          icon: 'success',
+          timer: 1500,
+          showConfirmButton: false,
+          customClass: { popup: 'next-confirm-modal' }
+        });
+      },
+      error: (error) => {
+        console.error('No se pudo registrar Service.', error);
+        void Swal.fire({
+          title: 'No se pudo agregar Service',
+          text: 'Revise la conexión e intente nuevamente.',
+          icon: 'error',
+          customClass: { popup: 'next-confirm-modal' }
+        });
+      }
+    });
   }
 
   abrirModalPropina(): void {
