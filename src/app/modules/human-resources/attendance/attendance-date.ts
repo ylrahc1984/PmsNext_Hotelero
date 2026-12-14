@@ -38,6 +38,11 @@ export function durationLabel(seconds: number | null): string {
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}`;
 }
 
+export function durationLabelExact(seconds: number | null): string {
+  if (seconds === null) return '—';
+  return `${durationLabel(seconds)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 export function displayDate(date: string): string {
   const [year, month, day] = date.split('-');
   return `${day}/${month}/${year}`;

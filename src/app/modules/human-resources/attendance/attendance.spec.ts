@@ -6,7 +6,8 @@ import { AuthService } from 'src/app/core/services/auth.service';
 import { EmpresaContextService } from 'src/app/core/services/empresa-context.service';
 import { AttendanceAnalyzerService } from './attendance-analyzer';
 import { AttendanceControlPageComponent } from './attendance-control-page.component';
-import { durationLabel, parseDeviceTimestamp } from './attendance-date';
+import { buildAttendanceWorkbook } from './attendance-export';
+import { durationLabel, durationLabelExact, parseDeviceTimestamp } from './attendance-date';
 import { AttendanceFileParserService, AttendanceImportError, BIOSTAR_FACE_EVENT } from './attendance-parser';
 import { attendancePeriod, moveAttendancePeriod } from './attendance-period';
 
@@ -155,9 +156,10 @@ describe('Attendance Control V1', () => {
     expect(result.days[3].issues.map((entry) => entry.code)).toContain('POSSIBLE_OVERNIGHT_SHIFT');
     expect(result.days[4].relatedPunches.length).toBe(1);
     expect(durationLabel(176 * 3600 + 35 * 60)).toBe('176:35');
+    expect(durationLabelExact(176 * 3600 + 35 * 60 + 42)).toBe('176:35:42');
   });
 
-  it('mantiene cuatro y cinco marcaciones como jornadas por revisar sin emparejar descansos', () => {
+  it('propone dos tramos para cuatro marcaciones y deja cinco por revisar', () => {
     const parsed = parser.parseText(
       [
         headers,
@@ -176,7 +178,9 @@ describe('Attendance Control V1', () => {
     expect(result.days.map((day) => day.status)).toEqual(['REVIEW_REQUIRED', 'REVIEW_REQUIRED']);
     expect(result.days[0].issues.map((entry) => entry.code)).toContain('MULTIPLE_PUNCHES');
     expect(result.days[1].issues.map((entry) => entry.code)).toContain('ODD_PUNCH_COUNT');
-    expect(result.days[0].estimatedWorkedSeconds).toBeNull();
+    expect(result.days[0].estimatedWorkedSeconds).toBe(8 * 3600);
+    expect(result.days[0].confirmedWorkedSeconds).toBeNull();
+    expect(result.days[1].estimatedWorkedSeconds).toBeNull();
     expect(result.summary.oddPunchCountDays).toBe(1);
   });
 
@@ -201,6 +205,66 @@ describe('Attendance Control V1', () => {
     expect(attendancePeriod('2026-02-20', 'month').dates.length).toBe(28);
     expect(moveAttendancePeriod('2026-12-10', 'month', 1)).toBe('2027-01-01');
   });
+
+  it('exporta duraciones numéricas y el ancho correcto para semana, quincena y mes', async () => {
+    const XLSX = await import('xlsx-js-style');
+    const parsed = parser.parseText([
+      headers,
+      row('2026-11-02 08:00:00'),
+      row('2026-11-02 17:30:15')
+    ].join('\n'));
+    const result = analyzer.analyze(parsed, 'prueba.csv', 1000);
+    for (const mode of ['week', 'half-month', 'month'] as const) {
+      const period = attendancePeriod('2026-11-02', mode);
+      const days = period.dates.map((date) => result.days.find((day) => day.date === date) ?? null);
+      const workbook = buildAttendanceWorkbook(XLSX, {
+        result, period, mode,
+        rows: [{ employee: result.employees[0], days, totalSeconds: result.days[0].elapsedSeconds, excludedDays: 0 }],
+        originalPunches: result.punches,
+        punchEdits: new Map(), manualPunches: [],
+        filters: { department: '', employee: '', status: '' }
+      });
+      expect(workbook.SheetNames).toEqual(['Calendario', 'Jornadas', 'Marcaciones']);
+      const calendar = workbook.Sheets['Calendario'];
+      const totalCell = calendar[XLSX.utils.encode_cell({ r: 7, c: period.dates.length + 3 })];
+      expect(totalCell.v).toBeCloseTo((9 * 3600 + 30 * 60 + 15) / 86400, 10);
+      expect(totalCell.z).toBe('[h]:mm:ss');
+      const exportedRows = XLSX.utils.sheet_to_json(calendar, { header: 1, raw: true }) as unknown[][];
+      expect(exportedRows[6].length).toBe(period.dates.length + 5);
+      const saved = XLSX.read(XLSX.write(workbook, { bookType: 'xlsx', type: 'array' }), { type: 'array' });
+      expect(saved.SheetNames).toEqual(workbook.SheetNames);
+    }
+  });
+
+  it('muestra en el Excel la marca excluida y las horas realmente computadas', async () => {
+    const XLSX = await import('xlsx-js-style');
+    const parsed = parser.parseText([
+      headers,
+      row('2026-11-04 13:36:29'),
+      row('2026-11-04 13:36:33'),
+      row('2026-11-04 20:22:51')
+    ].join('\n'));
+    const excluded = parsed.punches.find((punch) => punch.time === '13:36:33')!;
+    const result = analyzer.analyze({ ...parsed, punches: parsed.punches.filter((punch) => punch.id !== excluded.id) }, 'ajustado.csv', 1000);
+    const period = attendancePeriod('2026-11-04', 'week');
+    const workbook = buildAttendanceWorkbook(XLSX, {
+      result, period, mode: 'week',
+      rows: [{
+        employee: result.employees[0],
+        days: period.dates.map((date) => result.days.find((day) => day.date === date) ?? null),
+        totalSeconds: result.days[0].elapsedSeconds, excludedDays: 0
+      }],
+      originalPunches: parsed.punches,
+      punchEdits: new Map([[excluded.id, { excluded: true }]]), manualPunches: [],
+      filters: { department: 'Limpieza', employee: '', status: '' }
+    });
+    const jornadas = XLSX.utils.sheet_to_json(workbook.Sheets['Jornadas'], { header: 1, raw: true }) as unknown[][];
+    expect(jornadas[7][5]).toBe(3);
+    expect(jornadas[7][6]).toBe(2);
+    expect(jornadas[7][13]).toBeCloseTo((6 * 3600 + 46 * 60 + 22) / 86400, 10);
+    const marcaciones = XLSX.utils.sheet_to_json(workbook.Sheets['Marcaciones'], { header: 1, raw: true, defval: '' }) as unknown[][];
+    expect(marcaciones.some((row) => row[7] === '' && row[8] === 'Excluida')).toBeTrue();
+  });
 });
 
 describe('Attendance Control page', () => {
@@ -217,6 +281,175 @@ describe('Attendance Control page', () => {
         { provide: EmpresaContextService, useValue: { empresa: company.asReadonly() } }
       ]
     }).compileComponents();
+  });
+
+  it('valida dos marcas de una jornada extensa y suma sus horas exactas', async () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-07 05:08:04', '1361(MARLEN VANESA)', 'Cocina'),
+      row('2026-11-07 21:54:53', '1361(MARLEN VANESA)', 'Cocina')
+    ].join('\n')], 'extensa.csv');
+    await page.importFile({ target: { files: [file], value: 'extensa.csv' } } as unknown as Event);
+    const day = page.result()!.days[0];
+    expect(day.status).toBe('REVIEW_REQUIRED');
+    expect(day.elapsedSeconds).toBe(16 * 3600 + 46 * 60 + 49);
+    expect(page.groups()[0].rows[0].totalSeconds).toBeNull();
+    page.confirmLongInterval(day);
+    expect(page.selectedDay()?.status).toBe('INTERPRETABLE');
+    expect(page.selectedDay()?.confirmedLongInterval).toBeTrue();
+    expect(page.groups()[0].rows[0].totalSeconds).toBe(day.elapsedSeconds);
+    expect(page.visibleIssues(page.selectedDay()!)).toEqual([]);
+    page.revokeLongInterval(page.selectedDay()!);
+    expect(page.selectedDay()?.status).toBe('REVIEW_REQUIRED');
+    expect(page.groups()[0].rows[0].totalSeconds).toBeNull();
+  });
+
+  it('excluye y restaura una marca repetida sin perder el registro original ni el recálculo', async () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-04 13:36:29', '1369(Giovanni Romero García)', 'Cocina'),
+      row('2026-11-04 13:36:33', '1369(Giovanni Romero García)', 'Cocina'),
+      row('2026-11-04 20:22:51', '1369(Giovanni Romero García)', 'Cocina')
+    ].join('\n')], 'repetida.csv');
+    await page.importFile({ target: { files: [file], value: 'repetida.csv' } } as unknown as Event);
+    const initial = page.result()!.days[0];
+    const repeated = initial.punches[1];
+    expect(initial.status).toBe('REVIEW_REQUIRED');
+    page.togglePunch(initial, repeated);
+    const corrected = page.selectedDay()!;
+    expect(corrected.punchCount).toBe(2);
+    expect(corrected.status).toBe('INTERPRETABLE');
+    expect(corrected.elapsedSeconds).toBe(6 * 3600 + 46 * 60 + 22);
+    expect(page.originalPunches(corrected).length).toBe(3);
+    expect(page.punchEdit(repeated)?.excluded).toBeTrue();
+    expect(page.hasDayAdjustment(corrected)).toBeTrue();
+    expect(page.groups()[0].rows[0].totalSeconds).toBe(corrected.elapsedSeconds);
+    page.togglePunch(corrected, corrected.punches[0]);
+    expect(page.selectedDay()?.punchCount).toBe(1);
+    page.togglePunch(page.selectedDay()!, corrected.punches[1]);
+    expect(page.selectedDay()?.punchCount).toBe(1);
+    expect(page.punchEditError()).toContain('al menos una');
+    page.togglePunch(page.selectedDay()!, corrected.punches[0]);
+    page.togglePunch(corrected, repeated);
+    expect(page.selectedDay()?.status).toBe('REVIEW_REQUIRED');
+    expect(page.selectedDay()?.punchCount).toBe(3);
+    expect(page.hasDayAdjustment(page.selectedDay()!)).toBeFalse();
+  });
+
+  it('corrige una hora local y permite restaurar el valor importado', async () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-04 13:36:29'),
+      row('2026-11-04 20:22:51')
+    ].join('\n')], 'hora.csv');
+    await page.importFile({ target: { files: [file], value: 'hora.csv' } } as unknown as Event);
+    const first = page.result()!.days[0].punches[0];
+    page.startPunchTimeEdit(first);
+    page.editedPunchTime.set('25:00:00');
+    page.savePunchTime(page.result()!.days[0], first);
+    expect(page.punchEditError()).toContain('hora válida');
+    expect(page.result()!.days[0].elapsedSeconds).toBe(6 * 3600 + 46 * 60 + 22);
+    page.editedPunchTime.set('13:30:00');
+    page.savePunchTime(page.result()!.days[0], first);
+    expect(page.selectedDay()?.elapsedSeconds).toBe(6 * 3600 + 52 * 60 + 51);
+    expect(page.originalPunches(page.selectedDay()!)[0].time).toBe('13:36:29');
+    const last = page.originalPunches(page.selectedDay()!)[1];
+    page.startPunchTimeEdit(last);
+    page.editedPunchTime.set('20:30:00');
+    page.savePunchTime(page.selectedDay()!, last);
+    expect(page.selectedDay()?.elapsedSeconds).toBe(7 * 3600);
+    page.restorePunchTime(page.selectedDay()!, first);
+    expect(page.selectedDay()?.elapsedSeconds).toBe(6 * 3600 + 53 * 60 + 31);
+    page.restorePunchTime(page.selectedDay()!, last);
+    expect(page.selectedDay()?.elapsedSeconds).toBe(6 * 3600 + 46 * 60 + 22);
+  });
+
+  it('asigna un ingreso o una salida faltante sin alterar la marca original', async () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-06 22:13:03', '1384(SEBASTIAN MORENO SALAZAR)', 'Cocina')
+    ].join('\n')], 'incompleta.csv');
+    await page.importFile({ target: { files: [file], value: 'incompleta.csv' } } as unknown as Event);
+    const original = page.result()!.days[0];
+    expect(original.status).toBe('INCOMPLETE');
+    page.manualRole.set('ENTRY');
+    page.manualTime.set('13:30:00');
+    page.addManualPunch(original);
+    expect(page.selectedDay()?.status).toBe('INTERPRETABLE');
+    expect(page.selectedDay()?.elapsedSeconds).toBe(8 * 3600 + 43 * 60 + 3);
+    expect(page.originalPunches(page.selectedDay()!).map((punch) => punch.time)).toEqual(['22:13:03']);
+    expect(page.manualPunchCount()).toBe(1);
+    const assigned = page.dayManualPunches(page.selectedDay()!)[0];
+    page.removeManualPunch(page.selectedDay()!, assigned);
+    expect(page.selectedDay()?.status).toBe('INCOMPLETE');
+    page.manualRole.set('EXIT');
+    page.manualTime.set('23:00:00');
+    page.addManualPunch(page.selectedDay()!);
+    expect(page.selectedDay()?.elapsedSeconds).toBe(46 * 60 + 57);
+  });
+
+  it('permite asignar ingreso y salida en un día sin marcas originales del período', async () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-02 08:00:00'),
+      row('2026-11-02 16:00:00'),
+      row('2026-11-04 08:00:00'),
+      row('2026-11-04 16:00:00')
+    ].join('\n')], 'faltante.csv');
+    await page.importFile({ target: { files: [file], value: 'faltante.csv' } } as unknown as Event);
+    const calendarRow = page.groups()[0].rows[0];
+    page.openDay(calendarRow.employee, calendarRow.cells.find((cell) => cell.date === '2026-11-03')!);
+    expect(page.selectedDay()?.status).toBe('NO_RECORD');
+    page.manualRole.set('ENTRY');
+    page.manualTime.set('08:30:00');
+    page.addManualPunch(page.selectedDay()!);
+    expect(page.selectedDay()?.status).toBe('INCOMPLETE');
+    page.manualRole.set('EXIT');
+    page.manualTime.set('16:30:00');
+    page.addManualPunch(page.selectedDay()!);
+    expect(page.selectedDay()?.status).toBe('INTERPRETABLE');
+    expect(page.selectedDay()?.elapsedSeconds).toBe(8 * 3600);
+    expect(page.originalPunches(page.selectedDay()!)).toEqual([]);
+  });
+
+  it('suma un horario partido solo después de confirmarlo y permite deshacerlo', () => {
+    const fixture = TestBed.createComponent(AttendanceControlPageComponent);
+    const page = fixture.componentInstance;
+    const parsed = new AttendanceFileParserService().parseText([
+      headers,
+      row('2026-11-07 05:06:10'),
+      row('2026-11-07 13:36:41'),
+      row('2026-11-07 16:51:08'),
+      row('2026-11-07 21:13:20'),
+      row('2026-11-08 05:13:59'),
+      row('2026-11-08 13:04:00')
+    ].join('\n'));
+    page.result.set(new AttendanceAnalyzerService().analyze(parsed, 'split.csv', 1000));
+    page.reference.set('2026-11-07');
+    const day = page.result()!.days[0];
+    expect(day.elapsedSeconds).toBe(16 * 3600 + 7 * 60 + 10);
+    expect(day.estimatedWorkedSeconds).toBe(12 * 3600 + 52 * 60 + 43);
+    expect(day.issues.map((entry) => entry.code)).not.toContain('POSSIBLE_OVERNIGHT_SHIFT');
+    expect(page.groups()[0].rows[0].totalSeconds).toBe(7 * 3600 + 50 * 60 + 1);
+    expect(page.groups()[0].rows[0].excludedDays).toBe(1);
+    page.confirmSplitShift(day);
+    expect(page.groups()[0].rows[0].totalSeconds).toBe(day.estimatedWorkedSeconds! + 7 * 3600 + 50 * 60 + 1);
+    expect(page.groups()[0].rows[0].excludedDays).toBe(0);
+    expect(page.selectedDay()?.status).toBe('INTERPRETABLE');
+    expect(page.selectedDay()?.confirmedWorkedSeconds).toBe(day.estimatedWorkedSeconds);
+    page.revokeSplitShift(page.selectedDay()!);
+    expect(page.groups()[0].rows[0].totalSeconds).toBe(7 * 3600 + 50 * 60 + 1);
+    expect(page.groups()[0].rows[0].excludedDays).toBe(1);
   });
 
   it('muestra estado vacío e importa solo en memoria con filtros y períodos', async () => {

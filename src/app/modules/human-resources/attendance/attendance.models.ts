@@ -48,6 +48,7 @@ export interface AttendancePunch {
   deviceId: string;
   deviceName: string;
   eventType: string;
+  manualRole?: 'ENTRY' | 'EXIT';
 }
 
 export interface AttendanceEmployee {
@@ -70,6 +71,8 @@ export interface AttendanceDay {
   lastPunch: string | null;
   elapsedSeconds: number | null;
   estimatedWorkedSeconds: number | null;
+  confirmedWorkedSeconds: number | null;
+  confirmedLongInterval: boolean;
   status: AttendanceStatus;
   issues: AttendanceIssue[];
   relatedPunches: AttendancePunch[];

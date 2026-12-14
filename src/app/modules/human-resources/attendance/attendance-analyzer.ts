@@ -19,6 +19,8 @@ export const ATTENDANCE_ANALYSIS_CONFIG = {
 } as const;
 
 const secondsOf = (punch: AttendancePunch): number => parseDeviceTimestamp(punch.timestamp)?.seconds ?? 0;
+export const countedAttendanceSeconds = (day: AttendanceDay | null): number | null =>
+  day ? day.confirmedWorkedSeconds ?? (day.confirmedLongInterval || day.status === 'INTERPRETABLE' ? day.elapsedSeconds : null) : null;
 const issue = (code: AttendanceIssue['code'], message: string, relatedPunchIds?: string[]): AttendanceIssue => ({
   code,
   severity: 'WARNING',
@@ -90,6 +92,12 @@ export class AttendanceAnalyzerService {
         const firstPunch = dayPunches[0]?.time ?? null;
         const lastPunch = punchCount > 1 ? dayPunches[punchCount - 1].time : null;
         const elapsedSeconds = punchCount > 1 ? secondsOf(dayPunches[punchCount - 1]) - secondsOf(dayPunches[0]) : null;
+        const splitShiftCandidate = punchCount === 4 && dayPunches.every((punch, index) =>
+          index === 0 || secondsOf(punch) - secondsOf(dayPunches[index - 1]) > ATTENDANCE_ANALYSIS_CONFIG.possibleDuplicateThresholdSeconds
+        );
+        const estimatedWorkedSeconds = splitShiftCandidate
+          ? secondsOf(dayPunches[1]) - secondsOf(dayPunches[0]) + secondsOf(dayPunches[3]) - secondsOf(dayPunches[2])
+          : null;
         if (punchCount === 1) dayIssues.push(issue('SINGLE_PUNCH', 'Solo existe una marcación; no se puede inferir la salida.'));
         if (punchCount > 2) dayIssues.push(issue('MULTIPLE_PUNCHES', `Se registraron ${punchCount} marcaciones; revise su significado.`));
         if (punchCount > 1 && punchCount % 2 === 1) dayIssues.push(issue('ODD_PUNCH_COUNT', 'La cantidad de marcaciones es impar.'));
@@ -125,7 +133,9 @@ export class AttendanceAnalyzerService {
           firstPunch,
           lastPunch,
           elapsedSeconds,
-          estimatedWorkedSeconds: null,
+          estimatedWorkedSeconds,
+          confirmedWorkedSeconds: null,
+          confirmedLongInterval: false,
           status: punchCount === 1 ? 'INCOMPLETE' : dayIssues.length ? 'REVIEW_REQUIRED' : 'INTERPRETABLE',
           issues: dayIssues,
           relatedPunches: []
@@ -156,6 +166,7 @@ export class AttendanceAnalyzerService {
     for (const day of days) {
       const next = daysByKey.get(`${day.employeeCode}\u001f${addCivilDays(day.date, 1)}`);
       if (!next) continue;
+      if (day.punchCount % 2 === 0 || next.punchCount % 2 === 0) continue;
       const last = day.punches[day.punches.length - 1];
       const first = next.punches[0];
       const gap = 86400 - secondsOf(last) + secondsOf(first);

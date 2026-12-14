@@ -58,8 +58,20 @@
           <strong>{{ importResult.summary.totalRecords }}</strong>
         </div>
         <div>
-          <span>Marcaciones válidas</span>
+          <span>Marcas usadas</span>
           <strong>{{ importResult.summary.validPunches }}</strong>
+        </div>
+        <div>
+          <span>Marcas asignadas</span>
+          <strong>{{ manualPunchCount() }}</strong>
+        </div>
+        <div>
+          <span>Excluidas en revisión</span>
+          <strong>{{ excludedPunchCount() }}</strong>
+        </div>
+        <div>
+          <span>Horas corregidas</span>
+          <strong>{{ correctedPunchCount() }}</strong>
         </div>
         <div>
           <span>Otros eventos</span>
@@ -121,7 +133,7 @@
       </article>
       <article>
         <i class="feather icon-check-circle" aria-hidden="true"></i>
-        <span>Marcaciones válidas</span>
+        <span>Marcas usadas</span>
         <strong>{{ importResult.summary.validPunches }}</strong>
       </article>
       <article>
@@ -208,6 +220,10 @@
             Siguiente
             <i class="feather icon-chevron-right" aria-hidden="true"></i>
           </button>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="exporting() || !groups().length" (click)="exportExcel()">
+            <i class="feather icon-download" aria-hidden="true"></i>
+            {{ exporting() ? 'Generando Excel...' : 'Exportar Excel' }}
+          </button>
         </div>
       </div>
       @if (groups().length) {
@@ -281,16 +297,19 @@
                                       → {{ day.lastPunch.slice(0, 5) }}
                                     }
                                   </strong>
-                                  <span>{{ formatDuration(day.elapsedSeconds) }}</span>
+                                  <span>{{ formatDurationExact(day.confirmedWorkedSeconds ?? day.elapsedSeconds) }}</span>
+                                  @if (day.confirmedWorkedSeconds !== null) { <small>trabajadas</small> }
+                                  @if (day.confirmedLongInterval) { <small>jornada validada</small> }
                                 } @else {
-                                  <strong>{{ formatDuration(day.elapsedSeconds) }}</strong>
+                                  <strong>{{ formatDurationExact(day.confirmedWorkedSeconds ?? day.elapsedSeconds) }}</strong>
                                 }
                                 <small>
                                   {{ day.punchCount }} marc.
-                                  @if (day.issues.length) {
+                                  @if (visibleIssues(day).length) {
                                     <span aria-hidden="true">⚠</span>
                                   }
                                 </small>
+                                @if (hasDayAdjustment(day)) { <small>ajustada</small> }
                               } @else {
                                 <span>—</span>
                               }
@@ -299,9 +318,9 @@
                         </td>
                       }
                       <td class="total-cell">
-                        <strong>{{ formatDuration(row.totalSeconds) }}</strong>
+                        <strong>{{ formatDurationExact(row.totalSeconds) }}</strong>
                         @if (row.excludedDays) {
-                          <small>{{ row.excludedDays }} jornadas pendientes</small>
+                          <small>{{ row.excludedDays }} jornadas sin sumar</small>
                         }
                       </td>
                     </tr>
@@ -333,7 +352,7 @@
         </span>
       </div>
       <p class="calendar-note">
-        El tiempo transcurrido no representa horas trabajadas validadas. Los totales solo incluyen jornadas interpretables.
+        El tiempo transcurrido no representa horas trabajadas validadas. Los totales suman los segundos exactos de jornadas interpretables, horarios partidos confirmados y jornadas extensas validadas.
       </p>
     </section>
   } @else if (!processing()) {
@@ -374,6 +393,7 @@
         >
           {{ statusLabel(day.status) }}
         </span>
+        @if (hasDayAdjustment(day)) { <span class="adjustment-pill">Marcaciones ajustadas</span> }
         <dl class="day-summary">
           <div>
             <dt>Primera marcación</dt>
@@ -389,23 +409,103 @@
           </div>
           <div>
             <dt>Tiempo transcurrido</dt>
-            <dd>{{ formatDuration(day.elapsedSeconds) }}</dd>
+            <dd>{{ formatDurationExact(day.elapsedSeconds) }}</dd>
           </div>
         </dl>
-        <h4>Marcaciones originales</h4>
-        @for (punch of day.punches; track punch.id) {
-          <article class="punch-entry">
+        @if (day.estimatedWorkedSeconds !== null) {
+          <section class="split-shift" aria-label="Propuesta de horario partido">
+            <h4>Posible horario partido</h4>
+            <p>Las cuatro marcaciones permiten proponer dos tramos. Confirme que corresponden a entrada y salida antes de sumar las horas.</p>
+            <dl>
+              <div><dt>Primer tramo · {{ day.punches[0].time }} → {{ day.punches[1].time }}</dt><dd>{{ formatDurationExact(segmentSeconds(day, 0, 1)) }}</dd></div>
+              <div><dt>Intervalo excluido · {{ day.punches[1].time }} → {{ day.punches[2].time }}</dt><dd>{{ formatDurationExact(segmentSeconds(day, 1, 2)) }}</dd></div>
+              <div><dt>Segundo tramo · {{ day.punches[2].time }} → {{ day.punches[3].time }}</dt><dd>{{ formatDurationExact(segmentSeconds(day, 2, 3)) }}</dd></div>
+              <div class="split-total"><dt>Total de los dos tramos</dt><dd>{{ formatDurationExact(day.estimatedWorkedSeconds) }}</dd></div>
+            </dl>
+            @if (day.confirmedWorkedSeconds === null) {
+              <button type="button" class="btn btn-primary btn-sm" (click)="confirmSplitShift(day)">Confirmar horario partido</button>
+            } @else {
+              <p class="split-confirmed">Horario partido confirmado para esta importación.</p>
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="revokeSplitShift(day)">Deshacer confirmación</button>
+            }
+          </section>
+        }
+        @if (hasLongIntervalIssue(day)) {
+          <section class="split-shift" aria-label="Validación de jornada extensa">
+            <h4>Jornada extensa</h4>
+            <p>Las dos marcas abarcan {{ formatDurationExact(day.elapsedSeconds) }}. Confirme que corresponden a un ingreso y una salida válidos antes de sumar este tiempo.</p>
+            @if (!day.confirmedLongInterval) {
+              <button type="button" class="btn btn-primary btn-sm" (click)="confirmLongInterval(day)">Validar jornada extensa</button>
+            } @else {
+              <p class="split-confirmed">Jornada extensa validada para esta importación.</p>
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="revokeLongInterval(day)">Deshacer validación</button>
+            }
+          </section>
+        }
+        <h4>Marcaciones y ajustes</h4>
+        @for (punch of originalPunches(day); track punch.id) {
+          <article class="punch-entry" [class.punch-excluded]="punchEdit(punch)?.excluded">
             <strong>{{ punch.time }}</strong>
             <span>Autenticación facial exitosa</span>
             <small>
               Fila {{ punch.sourceRowNumber }} · {{ punch.deviceName || punch.deviceId || 'Dispositivo sin nombre' }} · Grupo original:
               {{ punch.rawDepartment || 'Sin departamento' }}
             </small>
+            @if (punchEdit(punch)?.excluded) {
+              <span class="punch-adjustment">Excluida del cálculo</span>
+            } @else if (punchEdit(punch)?.time) {
+              <span class="punch-adjustment">Hora aplicada: {{ activePunchTime(punch) }}</span>
+            }
+            @if (editingPunchId() === punch.id) {
+              <div class="punch-edit-controls">
+                <label>Hora corregida
+                  <input type="time" step="1" class="form-control form-control-sm" [ngModel]="editedPunchTime()" (ngModelChange)="editedPunchTime.set($event)" />
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" (click)="savePunchTime(day, punch)">Guardar hora</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="editingPunchId.set(null)">Cancelar</button>
+              </div>
+            } @else {
+              <div class="punch-edit-controls">
+                @if (!punchEdit(punch)?.excluded) {
+                  <button type="button" class="btn btn-outline-primary btn-sm" (click)="startPunchTimeEdit(punch)">Corregir hora</button>
+                }
+                @if (punchEdit(punch)?.time) {
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="restorePunchTime(day, punch)">Restaurar hora</button>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="togglePunch(day, punch)">
+                  {{ punchEdit(punch)?.excluded ? 'Restaurar marca' : 'Excluir marca' }}
+                </button>
+              </div>
+            }
           </article>
         }
-        @if (!day.punches.length) {
-          <p>No hay marcaciones para esta fecha. No se infiere ausencia.</p>
+        @if (punchEditError()) {
+          <p class="punch-edit-error" role="alert">{{ punchEditError() }}</p>
         }
+        @if (!originalPunches(day).length) {
+          <p>No hay marcaciones originales para esta fecha. No se infiere ausencia.</p>
+        }
+        <h4>Marcas asignadas manualmente</h4>
+        @for (punch of dayManualPunches(day); track punch.id) {
+          <article class="manual-punch-entry">
+            <strong>{{ punch.manualRole === 'ENTRY' ? 'Ingreso' : 'Salida' }} · {{ punch.time }}</strong>
+            <span>Asignada por quien revisa esta importación</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="removeManualPunch(day, punch)">Quitar marca asignada</button>
+          </article>
+        }
+        <div class="manual-punch-form">
+          <label>Tipo
+            <select class="form-select form-select-sm" [ngModel]="manualRole()" (ngModelChange)="manualRole.set($event)">
+              <option value="ENTRY">Ingreso</option>
+              <option value="EXIT">Salida</option>
+            </select>
+          </label>
+          <label>Hora
+            <input type="time" step="1" class="form-control form-control-sm" [ngModel]="manualTime()" (ngModelChange)="manualTime.set($event)" />
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" (click)="addManualPunch(day)">Asignar marca</button>
+        </div>
+        @if (manualPunchError()) { <p class="punch-edit-error" role="alert">{{ manualPunchError() }}</p> }
         @if (day.relatedPunches.length) {
           <h4>Marcaciones relacionadas de otro día</h4>
           @for (punch of day.relatedPunches; track punch.id) {
@@ -413,8 +513,8 @@
           }
         }
         <h4>Incidencias</h4>
-        @if (day.issues.length) {
-          @for (issue of day.issues; track $index) {
+        @if (visibleIssues(day).length) {
+          @for (issue of visibleIssues(day); track $index) {
             <p class="issue-entry">⚠ {{ issue.message }}</p>
           }
         } @else {
@@ -422,7 +522,7 @@
         }
         <p class="detail-note">
           El reloj registra autenticaciones; no identifica entradas, salidas ni descansos. El tiempo mostrado requiere interpretación
-          humana.
+          humana. Los ajustes conservan las marcaciones originales y duran mientras permanezca esta importación en pantalla.
         </p>
       </div>
     </aside>

@@ -477,6 +477,47 @@ label.btn:focus-within {
   margin: 22px 0 9px;
   font-size: 0.95rem;
 }
+.split-shift {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #c8dbf8;
+  border-radius: 10px;
+  background: #f5f8ff;
+}
+.split-shift h4 {
+  margin: 0 0 8px;
+}
+.split-shift p {
+  margin: 0 0 10px;
+  color: #526277;
+  font-size: 0.8rem;
+}
+.split-shift dl {
+  margin: 0 0 12px;
+}
+.split-shift dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 0.78rem;
+}
+.split-shift dt {
+  font-weight: 400;
+}
+.split-shift dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.split-shift .split-total {
+  border-top: 1px solid #c8dbf8;
+  font-weight: 700;
+}
+.split-shift .split-confirmed {
+  color: #176548;
+  font-weight: 700;
+}
 .detail-content p {
   color: #607086;
 }
@@ -524,6 +565,69 @@ label.btn:focus-within {
 }
 .punch-entry small {
   color: #64748b;
+}
+.punch-entry.punch-excluded {
+  border-left-color: #a35a0c;
+  background: #fff7e8;
+}
+.adjustment-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #28558b;
+  background: #e8f1ff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.punch-entry .punch-adjustment {
+  color: #89510f;
+  font-weight: 700;
+}
+.punch-edit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+  margin-top: 7px;
+}
+.punch-edit-controls label {
+  min-width: 150px;
+  font-size: 0.72rem;
+}
+.punch-edit-controls input {
+  margin-top: 3px;
+}
+.punch-edit-error {
+  color: #a32938;
+  font-size: 0.78rem;
+}
+.manual-punch-entry {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 6px 0;
+  padding: 10px;
+  border-left: 3px solid #176548;
+  background: #e8f7ee;
+  font-size: 0.78rem;
+}
+.manual-punch-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d8e3ef;
+  border-radius: 8px;
+}
+.manual-punch-form label {
+  flex: 1 1 110px;
+  font-size: 0.72rem;
+}
+.manual-punch-form input,
+.manual-punch-form select {
+  margin-top: 3px;
 }
 .issue-entry,
 .related-punch {
