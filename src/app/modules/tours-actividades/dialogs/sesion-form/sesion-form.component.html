@@ -1,0 +1,35 @@
+@if (open) {
+  <div class="drawer-backdrop" (click)="!saving && cancelled.emit()"></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="sesion-form-title">
+    <header class="drawer-header"><div><small>Administración de sesión</small><h2 id="sesion-form-title">Modificar sesión</h2></div>
+      <button type="button" class="btn btn-light btn-sm" aria-label="Cerrar formulario" [disabled]="saving" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button>
+    </header>
+    <form [formGroup]="form" (ngSubmit)="guardar()">
+      <div class="drawer-content">
+        @if (loading) { <div class="form-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando sesión...</div> }
+        @else {
+          @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+          @if (selected) {
+            <section class="form-section"><h3>Sesión seleccionada</h3>
+              <div class="context-grid"><div><span>Servicio</span><strong>{{ selected.nombreServicio }}</strong></div><div><span>Fecha</span><strong>{{ selected.fecha }}</strong></div>
+                <div><span>Horario</span><strong>{{ selected.horaInicio }} – {{ selected.horaFin }}</strong></div><div><span>Estado</span><strong>{{ selected.estadoDescripcion || selected.estado }}</strong></div>
+                <div><span>Capacidad actual</span><strong>{{ selected.capacidad }} pax</strong></div><div><span>Participantes reservados</span><strong>{{ selected.participantesReservados }} pax</strong></div></div>
+            </section>
+            <section class="form-section"><h3>Cambios de esta sesión</h3>
+              <label><span>Capacidad (pax) <b>*</b></span><input class="form-control" type="number" min="1" max="32767" step="1" formControlName="capacidad">
+                @if (invalido('capacidad')) { <small class="field-error">Ingrese un entero entre 1 y 32767.</small> }
+                @if (capacidadInsuficiente) { <small class="field-error">La capacidad no puede ser menor a los {{ selected.participantesReservados }} participantes reservados.</small> }
+              </label>
+              <label><span>Observaciones</span><textarea class="form-control" rows="4" maxlength="500" formControlName="observaciones"></textarea>
+                @if (invalido('observaciones')) { <small class="field-error">Máximo 500 caracteres.</small> }
+              </label>
+            </section>
+            <div class="form-note"><i class="feather icon-info" aria-hidden="true"></i> Los cambios realizados aplican únicamente a esta sesión y no modifican la configuración del horario recurrente.</div>
+          }
+        }
+      </div>
+      <footer class="drawer-footer"><button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelled.emit()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!puedeGuardar">@if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }{{ saving ? 'Guardando...' : 'Guardar cambios' }}</button></footer>
+    </form>
+  </aside>
+}

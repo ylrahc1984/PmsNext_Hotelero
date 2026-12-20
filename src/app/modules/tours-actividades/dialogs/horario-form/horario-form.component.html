@@ -1,0 +1,68 @@
+@if (open) {
+  <div class="drawer-backdrop" (click)="!saving && cancelled.emit()"></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="horario-form-title">
+    <header class="drawer-header">
+      <div><small>{{ editing ? 'Edición' : 'Nuevo registro' }}</small><h2 id="horario-form-title">{{ editing ? 'Editar horario' : 'Nuevo horario' }}</h2></div>
+      <button type="button" class="btn btn-light btn-sm" aria-label="Cerrar formulario" [disabled]="saving" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button>
+    </header>
+    <form [formGroup]="form" (ngSubmit)="guardar()">
+      <div class="drawer-content">
+        @if (service) {
+          <div class="service-context"><span>Servicio asociado</span><strong>{{ service.nombre }}</strong><small>{{ service.codigo }} · {{ service.duracionMinutos }} min predeterminados · {{ service.capacidadDefault }} pax predeterminados</small></div>
+        }
+        @if (loading) {
+          <div class="form-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando horario...</div>
+        } @else {
+          @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+          <section class="form-section">
+            <h3>Horario y capacidad</h3>
+            <div class="field-row">
+              <label><span>Hora de inicio <b>*</b></span><input class="form-control" type="text" inputmode="numeric" formControlName="horaInicio" placeholder="08:00:00" autocomplete="off" (input)="sugerirFin()">
+                @if (invalido('horaInicio')) { <small class="field-error">Ingrese una hora válida, por ejemplo 08:00:00.</small> }
+              </label>
+              <label><span>Hora de finalización <b>*</b></span><input class="form-control" type="text" inputmode="numeric" formControlName="horaFin" placeholder="10:00:00" autocomplete="off">
+                @if (invalido('horaFin')) { <small class="field-error">Ingrese una hora válida, por ejemplo 10:00:00.</small> }
+              </label>
+            </div>
+            @if (form.hasError('intervalo') && (form.touched || form.dirty)) { <small class="field-error">La hora de finalización debe ser posterior al inicio, dentro del mismo día.</small> }
+            <div class="field-row">
+              <label><span>Capacidad (pax) <b>*</b></span><input class="form-control" type="number" min="1" max="32767" step="1" formControlName="capacidad">
+                @if (invalido('capacidad')) { <small class="field-error">Ingrese un entero entre 1 y 32767.</small> }
+              </label>
+              <div class="duration-info"><span>Duración calculada</span><strong>{{ duracionVisual }}</strong></div>
+            </div>
+            @if (!editing && service && service.duracionMinutos > 0 && form.controls.horaInicio.value && !form.controls.horaFin.value) {
+              <small class="field-hint">Configure una hora final válida. La duración sugerida podría cruzar la medianoche.</small>
+            }
+          </section>
+          <section class="form-section">
+            <h3>Días de operación</h3>
+            <div class="quick-actions" aria-label="Selección rápida de días">
+              <button type="button" class="btn btn-outline-primary btn-sm" (click)="seleccionarDias('todos')">Todos</button>
+              <button type="button" class="btn btn-outline-primary btn-sm" (click)="seleccionarDias('semana')">Entre semana</button>
+              <button type="button" class="btn btn-outline-primary btn-sm" (click)="seleccionarDias('fin')">Fin de semana</button>
+            </div>
+            <div class="days-grid">
+              @for (dia of dias; track dia.key) {
+                <label class="day-option"><input type="checkbox" class="form-check-input" [formControlName]="dia.key"><span>{{ dia.nombre }}</span></label>
+              }
+            </div>
+            @if (form.hasError('dias') && (form.touched || form.dirty)) { <small class="field-error">Seleccione al menos un día.</small> }
+          </section>
+          @if (editing) {
+            <div class="form-note"><i class="feather icon-info" aria-hidden="true"></i> Los cambios realizados en este horario se aplicarán a las nuevas sesiones. Las sesiones previamente generadas conservarán su configuración.</div>
+          } @else {
+            <label class="switch-row"><span><strong>Horario activo</strong><small>Disponible para generar nuevas sesiones cuando el servicio esté activo.</small></span><input type="checkbox" class="form-check-input" formControlName="activo"></label>
+          }
+        }
+      </div>
+      <footer class="drawer-footer">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelled.emit()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving || loading || !service || (editing && !selected) || form.invalid">
+          @if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }
+          {{ saving ? 'Guardando...' : (editing ? 'Guardar cambios' : 'Crear horario') }}
+        </button>
+      </footer>
+    </form>
+  </aside>
+}

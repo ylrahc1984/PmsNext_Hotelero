@@ -83,6 +83,12 @@ label.btn:focus-within {
   color: #64748b;
   font-size: 0.85rem;
 }
+.file-card .draft-status {
+  display: block;
+  margin-top: 3px;
+  color: #176548;
+  font-size: 0.72rem;
+}
 .import-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

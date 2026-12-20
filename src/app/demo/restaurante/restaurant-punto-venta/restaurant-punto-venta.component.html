@@ -1,10 +1,13 @@
 <section class="pos-page" aria-label="Seleccion de punto de venta">
   <header class="pos-hero">
-    <div>
-      <h1>Seleccionar Punto de Venta</h1>
-      <p>Seleccione el centro de consumo donde desea iniciar operaciones.</p>
+    <div class="pos-hero__intro">
+      <span class="pos-hero__icon" aria-hidden="true"><i class="feather icon-grid"></i></span>
+      <div>
+        <h1>Centros de Consumo</h1>
+        <p>Seleccione un punto de venta para iniciar operaciones.</p>
+      </div>
     </div>
-    <button type="button" class="refresh-btn" (click)="cargarPuntosVenta()" [disabled]="isLoading" title="Reintentar">
+    <button type="button" class="refresh-btn" (click)="cargarPuntosVenta()" [disabled]="isLoading" title="Actualizar puntos de venta">
       <i class="feather icon-refresh-cw" aria-hidden="true"></i>
       <span>Actualizar</span>
     </button>
@@ -35,33 +38,23 @@
   </section>
 
   <section class="pos-grid" *ngIf="!isLoading && !errorMessage && puntosVenta.length > 0">
-    <article
+    <button
+      type="button"
       class="pos-card"
-      *ngFor="let item of puntosVenta; trackBy: trackByPuntoVenta"
-      (click)="seleccionarPuntoVenta(item)"
-      (keydown.enter)="seleccionarPuntoVenta(item)"
-      (keydown.space)="seleccionarPuntoVenta(item)"
-      role="button"
-      tabindex="0"
-      [attr.aria-label]="'Seleccionar ' + item.MPV07_NomPntVenta"
+      *ngFor="let card of puntosVentaCards; trackBy: trackByPuntoVenta"
+      (click)="seleccionarPuntoVenta(card.puntoVenta)"
+      [style.--pos-accent]="card.visual.color"
+      [style.--pos-icon-bg]="card.visual.fondoIcono"
+      [attr.aria-label]="'Seleccionar ' + card.puntoVenta.MPV07_NomPntVenta"
     >
-      <div class="pos-card__media" aria-hidden="true">
-        <span class="pos-card__image"></span>
-        <span class="pos-card__icon">
-          <i class="feather" [ngClass]="getIconClass(item)"></i>
-        </span>
-      </div>
+      <span class="pos-card__icon" aria-hidden="true"><i class="feather" [ngClass]="card.visual.icono"></i></span>
 
-      <div class="pos-card__body">
-        <h2>{{ item.MPV07_NomPntVenta }}</h2>
-      </div>
+      <span class="pos-card__body">
+        <strong>{{ card.puntoVenta.MPV07_NomPntVenta }}</strong>
+        <small>{{ card.visual.descripcion }}</small>
+      </span>
 
-      <footer class="pos-card__footer">
-        <span class="pos-card__action">
-          Seleccionar
-          <i class="feather icon-arrow-right" aria-hidden="true"></i>
-        </span>
-      </footer>
-    </article>
+      <span class="pos-card__arrow" aria-hidden="true"><i class="feather icon-arrow-right"></i></span>
+    </button>
   </section>
 </section>

@@ -1,0 +1,14 @@
+@if (open && reserva && sesion) {
+  <div class="overlay" (click)="!saving && cancelled.emit()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="cancelar-reserva-title" (click)="$event.stopPropagation()">
+    <header><div><small>Reserva de actividad</small><h2 id="cancelar-reserva-title">Cancelar reserva</h2></div><button type="button" class="btn btn-light btn-sm" [disabled]="saving" aria-label="Cerrar" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    <div class="context"><strong>{{ reserva.numHabitacion ? 'Hab. ' + reserva.numHabitacion : 'Sin habitación' }} · {{ reserva.nombreReserva }}</strong><small>{{ sesion.nombreServicio }} · {{ sesion.fechaActividad }} · {{ sesion.horaInicio }} – {{ sesion.horaFin }} · {{ reserva.participantes }} pax</small></div>
+    <div class="warning"><i class="feather icon-alert-triangle" aria-hidden="true"></i> La cancelación es definitiva. La reserva permanecerá registrada.</div>
+    <form [formGroup]="form" (ngSubmit)="confirmar()"><label>Motivo de cancelación <b>*</b><textarea class="form-control" rows="3" maxlength="500" formControlName="motivo"></textarea></label>
+      @if (form.controls.motivo.invalid && (form.controls.motivo.touched || form.controls.motivo.dirty)) { <small class="field-error">Ingrese un motivo de hasta 500 caracteres.</small> }
+      @if (error) { <div class="error" role="alert">{{ error }}</div> }
+      <footer><button type="button" class="btn btn-light" [disabled]="saving" (click)="cancelled.emit()">Volver</button>
+        @if (blocked || error) { <button type="button" class="btn btn-outline-primary" [disabled]="saving || loading" (click)="refresh.emit()">Actualizar agenda</button> }
+        <button type="submit" class="btn btn-danger" [disabled]="!puedeConfirmar">@if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }{{ saving ? 'Cancelando...' : 'Confirmar cancelación' }}</button></footer>
+    </form>
+  </section></div>
+}

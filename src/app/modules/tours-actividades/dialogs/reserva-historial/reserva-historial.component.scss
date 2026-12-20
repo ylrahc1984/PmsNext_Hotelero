@@ -1,0 +1,12 @@
+:host { display: contents; }
+.overlay { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 20px; background: rgba(15, 32, 52, .55); }
+.history-dialog { display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(850px, 90vh); border-radius: 14px; background: white; box-shadow: 0 24px 70px rgba(0, 0, 0, .22); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #e5ebf1; }
+header small { color: #667b90; } h2 { margin: 3px 0 0; color: #193b58; font-size: 1.1rem; }
+.history-body { overflow: auto; padding: 22px 26px; }.state { padding: 28px; color: #62768a; text-align: center; }.state.error { color: #a13843; }
+.timeline { margin: 0; padding: 0 0 0 16px; list-style: none; border-left: 2px solid #dce6ee; }
+.timeline li { position: relative; padding: 0 0 20px 24px; }.timeline li:last-child { padding-bottom: 0; }
+.event-icon { position: absolute; left: -29px; top: 0; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: #52687b; background: #edf2f6; }
+.creacion .event-icon { color: #18724a; background: #e6f7ed; }.modificacion .event-icon { color: #2563a6; background: #e9f2fc; }.reprogramacion .event-icon { color: #946316; background: #fff3db; }.cancelacion .event-icon { color: #ae3f48; background: #fdebed; }
+.event-card { padding: 14px; border: 1px solid #e0e9f0; border-radius: 10px; }.event-head { display: flex; justify-content: space-between; gap: 12px; color: #26465f; }.event-head time { color: #718397; font-size: .78rem; }.event-card p { margin: 8px 0; }.event-card small { color: #667b8d; }.event-details { display: grid; gap: 8px; margin-top: 12px; }.event-details div { display: grid; gap: 3px; padding: 9px; border-radius: 7px; background: #f5f8fb; }.event-details b { color: #38536a; }.event-details span, .event-change { color: #50677b; font-size: .82rem; }.event-change { margin-top: 9px; }
+@media (max-width: 600px) { .overlay { padding: 8px; }.history-dialog { max-height: 96vh; }.event-head { flex-direction: column; } }

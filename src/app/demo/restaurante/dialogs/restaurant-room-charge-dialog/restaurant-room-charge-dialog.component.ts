@@ -276,13 +276,12 @@ export class RestaurantRoomChargeDialogComponent implements OnInit {
 
   private buildRoomRequest(room: RestaurantCreditRoom): RestaurantRoomChargePayload {
     const now = new Date();
-    const numeroCargo = this.clean(room.numFolio) || this.clean(room.numHabita);
     return {
       proceso: 0,
       tipCrgHab: 'CH',
       numCrgHab: 'GENERA',
       codRsv: this.clean(room.codReserva),
-      numHab: numeroCargo,
+      numHab: this.clean(room.numHabita),
       pntVenta: this.clean(this.data.puntoVenta || 'PF'),
       fecha: this.formatDate(now),
       hora: this.formatTime(now),

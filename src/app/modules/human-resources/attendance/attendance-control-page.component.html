@@ -29,6 +29,9 @@
   @if (error()) {
     <div class="alert alert-danger" role="alert">{{ error() }}</div>
   }
+  @if (draftStatus() === 'error') {
+    <div class="alert alert-warning" role="alert">No se pudo guardar o recuperar el borrador local. Los cambios podrían perderse al actualizar la página.</div>
+  }
   @if (processing()) {
     <div class="alert alert-info" role="status">Procesando archivo de marcaciones...</div>
   }
@@ -41,6 +44,9 @@
           Período detectado: {{ formatDate(importResult.summary.startDate!) }} – {{ formatDate(importResult.summary.endDate!) }} · Archivo
           procesado
         </span>
+        <small class="draft-status">
+          {{ draftStatus() === 'saving' ? 'Guardando borrador local...' : draftStatus() === 'saved' ? 'Borrador guardado en este navegador' : '' }}
+        </small>
       </div>
       <button
         type="button"

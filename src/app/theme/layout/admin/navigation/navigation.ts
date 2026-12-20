@@ -169,6 +169,44 @@ export const NavigationItems: NavigationItem[] = [
             url: '/tours-actividades/operacion',
             icon: 'feather icon-calendar',
             classes: 'nav-item'
+          },
+          {
+            id: 'configuracion-tours',
+            title: 'Configuración',
+            type: 'collapse',
+            icon: 'feather icon-settings',
+            children: [
+              {
+                id: 'configuracion-tours-servicios',
+                title: 'Servicios',
+                type: 'item',
+                url: '/tours-actividades/configuracion/servicios',
+                icon: 'feather icon-grid',
+                classes: 'nav-item'
+              },
+              {
+                id: 'configuracion-tours-horarios',
+                title: 'Horarios',
+                type: 'item',
+                url: '/tours-actividades/configuracion/horarios',
+                icon: 'feather icon-clock',
+                classes: 'nav-item'
+              }
+            ]
+          },
+          {
+            id: 'consultas-tours',
+            title: 'Consultas',
+            type: 'collapse',
+            icon: 'feather icon-search',
+            children: [{
+              id: 'consultas-tours-reservas',
+              title: 'Reservas de actividades',
+              type: 'item',
+              url: '/tours-actividades/consultas/reservas',
+              icon: 'feather icon-list',
+              classes: 'nav-item'
+            }]
           }
         ]
       },

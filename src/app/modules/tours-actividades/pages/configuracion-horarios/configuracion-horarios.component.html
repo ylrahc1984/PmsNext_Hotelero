@@ -1,0 +1,84 @@
+<section class="schedules-page">
+  <header class="page-heading">
+    <div><span class="eyebrow">Tours y Actividades · Configuración</span><h1>Horarios recurrentes</h1><p>Configura cuándo opera cada servicio y su capacidad por sesión.</p></div>
+  </header>
+
+  <div class="workspace">
+    <aside class="services-panel" aria-label="Servicios de actividades">
+      <div class="panel-heading"><div><h2>Servicios</h2><small>Selecciona un servicio para consultar sus horarios.</small></div>
+        <button type="button" class="btn btn-light btn-sm" [disabled]="cargandoServicios()" (click)="cargarServicios()" aria-label="Actualizar servicios"><i class="feather icon-refresh-cw" aria-hidden="true"></i></button>
+      </div>
+      <label class="search-field"><span>Buscar por código o nombre</span><div><i class="feather icon-search" aria-hidden="true"></i><input class="form-control" type="search" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" placeholder="Buscar servicio"></div></label>
+      @if (cargandoServicios()) {
+        <div class="panel-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando servicios...</div>
+      } @else if (errorServicios()) {
+        <div class="panel-state panel-state--error" role="alert"><strong>No se pudo cargar el catálogo.</strong><span>{{ errorServicios() }}</span><button type="button" class="btn btn-outline-primary btn-sm" (click)="cargarServicios()">Reintentar</button></div>
+      } @else if (!servicios().length) {
+        <div class="panel-state"><i class="feather icon-grid" aria-hidden="true"></i><strong>Aún no hay servicios.</strong><span>Registra un servicio para configurar sus horarios.</span><a class="btn btn-primary btn-sm" routerLink="/tours-actividades/configuracion/servicios">Ir a servicios</a></div>
+      } @else if (!serviciosFiltrados().length) {
+        <div class="panel-state"><i class="feather icon-search" aria-hidden="true"></i><strong>Sin resultados</strong><span>Prueba con otro nombre o código.</span></div>
+      } @else {
+        <div class="services-list">
+          <button type="button" class="service-item" *ngFor="let item of serviciosFiltrados(); trackBy: trackServicio"
+                  [class.service-item--selected]="servicioSeleccionado()?.idServicio === item.idServicio"
+                  [attr.aria-pressed]="servicioSeleccionado()?.idServicio === item.idServicio" (click)="seleccionarServicio(item)">
+            <span class="service-icon"><i class="feather" [ngClass]="iconoClase(item.icono)" aria-hidden="true"></i></span>
+            <span class="service-copy"><strong>{{ item.nombre }}</strong><small>{{ item.codigo }}</small></span>
+            <span class="state-dot" [class.state-dot--inactive]="!item.activo" [attr.title]="item.activo ? 'Activo' : 'Inactivo'" [attr.aria-label]="item.activo ? 'Activo' : 'Inactivo'"></span>
+          </button>
+        </div>
+      }
+    </aside>
+
+    <section class="schedules-panel" aria-label="Horarios del servicio seleccionado">
+      @if (!servicioSeleccionado()) {
+        <div class="main-state"><i class="feather icon-clock" aria-hidden="true"></i><strong>Selecciona un servicio</strong><span>Sus horarios aparecerán aquí.</span></div>
+      } @else {
+        <div class="schedule-heading">
+          <div><span class="eyebrow">Horarios del servicio</span><h2>{{ servicioSeleccionado()?.nombre }}</h2>
+            <p>{{ servicioSeleccionado()?.duracionMinutos }} min predeterminados · {{ servicioSeleccionado()?.capacidadDefault }} pax predeterminados</p>
+          </div>
+          <button type="button" class="btn btn-primary" [disabled]="!servicioSeleccionado()?.activo || guardando()" (click)="nuevo()"><i class="feather icon-plus" aria-hidden="true"></i> Nuevo horario</button>
+        </div>
+        @if (!servicioSeleccionado()?.activo) { <div class="inactive-notice"><i class="feather icon-info" aria-hidden="true"></i> Este servicio está inactivo. Puedes consultar y editar sus horarios, pero no crear ni activar horarios.</div> }
+        <div class="summary-grid" aria-label="Resumen de horarios">
+          <article><span>Total de horarios</span><strong>{{ totalHorarios() }}</strong></article>
+          <article><span>Horarios activos</span><strong>{{ totalActivos() }}</strong></article>
+          <article><span>Horarios inactivos</span><strong>{{ totalInactivos() }}</strong></article>
+        </div>
+        <div class="table-toolbar"><div><h3>Horarios configurados</h3><small>Revisa el patrón recurrente de este servicio.</small></div>
+          <div class="toolbar-actions"><label><span>Estado</span><select class="form-select" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)"><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
+            <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="cargandoHorarios()" (click)="cargarHorarios()" aria-label="Actualizar horarios"><i class="feather icon-refresh-cw" aria-hidden="true"></i> Actualizar</button>
+          </div>
+        </div>
+        @if (cargandoHorarios()) {
+          <div class="main-state" role="status"><span class="spinner-border" aria-hidden="true"></span><strong>Cargando horarios...</strong></div>
+        } @else if (errorHorarios()) {
+          <div class="main-state main-state--error" role="alert"><i class="feather icon-alert-triangle" aria-hidden="true"></i><strong>No se pudieron cargar los horarios.</strong><span>{{ errorHorarios() }}</span><button type="button" class="btn btn-outline-primary btn-sm" (click)="cargarHorarios()">Reintentar</button></div>
+        } @else if (!totalHorarios()) {
+          <div class="main-state"><i class="feather icon-clock" aria-hidden="true"></i><strong>Este servicio aún no tiene horarios.</strong><span>Configura cuándo estará disponible.</span>
+            @if (servicioSeleccionado()?.activo) { <button type="button" class="btn btn-primary btn-sm" (click)="nuevo()">Crear primer horario</button> }
+          </div>
+        } @else if (!horariosFiltrados().length) {
+          <div class="main-state"><i class="feather icon-filter" aria-hidden="true"></i><strong>Sin resultados para este estado.</strong><span>Selecciona otro filtro para ver los horarios.</span></div>
+        } @else {
+          <div class="table-responsive"><table class="table schedules-table mb-0"><thead><tr><th>Inicio</th><th>Fin</th><th>Duración</th><th>Capacidad</th><th>Días de operación</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody><tr *ngFor="let item of horariosFiltrados(); trackBy: trackHorario">
+              <td data-label="Inicio" class="time-cell">{{ item.horaInicio }}</td><td data-label="Fin" class="time-cell">{{ item.horaFin }}</td>
+              <td data-label="Duración">{{ duracion(item) }}</td><td data-label="Capacidad">{{ item.capacidad }} pax</td>
+              <td data-label="Días"><div class="days-row"><span *ngFor="let dia of dias" class="day-pill" [class.day-pill--on]="diaActivo(item, dia.key)" [attr.title]="dia.nombre" [attr.aria-label]="dia.nombre + (diaActivo(item, dia.key) ? ': opera' : ': no opera')">{{ dia.corto }}</span></div></td>
+              <td data-label="Estado"><span class="state-badge" [class.state-badge--inactive]="!item.activo">{{ item.activo ? 'Activo' : 'Inactivo' }}</span>
+                @if (item.activo && !item.disponibleParaGenerarSesiones) { <small class="availability-note">No disponible para generar sesiones</small> }
+              </td>
+              <td data-label="Acciones"><div class="row-actions"><button type="button" class="btn btn-outline-primary btn-sm" [disabled]="cambiandoEstadoId() !== null || guardando()" (click)="editar(item)" [attr.aria-label]="'Editar horario ' + item.horaInicio"><i class="feather icon-edit-2" aria-hidden="true"></i> Editar</button>
+                <button type="button" class="btn btn-sm" [ngClass]="item.activo ? 'btn-outline-danger' : 'btn-outline-success'" [disabled]="cambiandoEstadoId() !== null || guardando() || (!item.activo && !servicioSeleccionado()?.activo)" (click)="cambiarEstado(item)" [attr.aria-label]="(item.activo ? 'Desactivar' : 'Activar') + ' horario ' + item.horaInicio">
+                  @if (cambiandoEstadoId() === item.idHorario) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Procesando... } @else { <i class="feather" [ngClass]="item.activo ? 'icon-slash' : 'icon-check-circle'" aria-hidden="true"></i> {{ item.activo ? 'Desactivar' : 'Activar' }} }
+                </button></div></td>
+            </tr></tbody></table></div>
+        }
+      }
+    </section>
+  </div>
+</section>
+
+<app-actividad-horario-form [open]="formularioAbierto()" [editing]="editando()" [service]="formularioServicio()" [selected]="horarioSeleccionado()" [loading]="cargandoHorario()" [saving]="guardando()" [error]="errorFormulario()" (cancelled)="cerrarFormulario()" (save)="guardar($event)"></app-actividad-horario-form>

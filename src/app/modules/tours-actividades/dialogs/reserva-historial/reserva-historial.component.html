@@ -1,0 +1,30 @@
+@if (open) {
+  <div class="overlay" (click)="closed.emit()"><section class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="history-title" (click)="$event.stopPropagation()">
+    <header><div><small>Reserva de actividad #{{ idReserva }}</small><h2 id="history-title">Historial de movimientos</h2></div><button type="button" class="btn btn-light btn-sm" aria-label="Cerrar historial" (click)="closed.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    <div class="history-body">
+      @if (loading()) { <div class="state" role="status">Consultando historial...</div> }
+      @else if (error()) { <div class="state error" role="alert">{{ error() }} <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargar()">Reintentar</button></div> }
+      @else if (!eventos().length) { <div class="state">Esta reserva no tiene movimientos registrados.</div> }
+      @else {
+        <ol class="timeline">
+          @for (item of eventos(); track item.idEvento) {
+            <li [class.creacion]="item.tipoEvento === 'CREACION'" [class.modificacion]="item.tipoEvento === 'MODIFICACION'" [class.reprogramacion]="item.tipoEvento === 'REPROGRAMACION'" [class.cancelacion]="item.tipoEvento === 'CANCELACION'">
+              <span class="event-icon"><i class="feather" [ngClass]="icono(item.tipoEvento)" aria-hidden="true"></i></span>
+              <div class="event-card"><div class="event-head"><strong>{{ etiqueta(item.tipoEvento) }}</strong><time>{{ texto(item.fechaEvento) }}</time></div>
+                <p>{{ item.descripcion || item.eventoDescripcion || 'Sin descripción' }}</p><small>Operador: {{ texto(item.operador) }}</small>
+                @if (item.tipoEvento === 'CANCELACION' && motivoCancelacion && !(item.descripcion || '').includes(motivoCancelacion)) { <div class="event-change">Motivo: {{ motivoCancelacion }}</div> }
+                @if (item.tipoEvento === 'CREACION') {
+                  <div class="event-details"><div><b>Reserva creada</b><span>{{ texto(item.servicioNuevo) }} · {{ texto(item.fechaActividadNueva) }} · {{ texto(item.horaInicioNuevo) }} – {{ texto(item.horaFinNuevo) }}</span><span>Participantes: {{ texto(item.participantesNuevo) }} · Estado: {{ texto(item.estadoNuevoDescripcion || item.estadoNuevo) }}</span></div></div>
+                } @else if (item.tipoEvento === 'REPROGRAMACION') {
+                  <div class="event-details"><div><b>Origen</b><span>{{ texto(item.servicioAnterior) }} · {{ texto(item.fechaActividadAnterior) }} · {{ texto(item.horaInicioAnterior) }} – {{ texto(item.horaFinAnterior) }}</span></div><div><b>Destino</b><span>{{ texto(item.servicioNuevo) }} · {{ texto(item.fechaActividadNueva) }} · {{ texto(item.horaInicioNuevo) }} – {{ texto(item.horaFinNuevo) }}</span></div></div>
+                }
+                @if (cambioParticipantes(item)) { <div class="event-change">Participantes: {{ item.participantesAnterior }} → {{ item.participantesNuevo }}</div> }
+                @if (item.estadoAnterior !== null && item.estadoNuevo !== null && (item.tipoEvento === 'CANCELACION' || item.estadoAnterior !== item.estadoNuevo)) { <div class="event-change">Estado: {{ texto(item.estadoAnteriorDescripcion || item.estadoAnterior) }} → {{ texto(item.estadoNuevoDescripcion || item.estadoNuevo) }}</div> }
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </div>
+  </section></div>
+}

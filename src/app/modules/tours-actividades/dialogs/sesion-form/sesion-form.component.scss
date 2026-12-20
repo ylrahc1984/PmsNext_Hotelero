@@ -1,0 +1,25 @@
+.drawer-backdrop { position: fixed; inset: 0; z-index: 1040; background: rgba(15, 23, 42, .38); }
+.drawer-panel { position: fixed; inset: 0 0 0 auto; z-index: 1041; display: flex; flex-direction: column; width: min(560px, 100vw); height: 100dvh; background: #fff; box-shadow: -18px 0 48px rgba(15, 23, 42, .16); }
+.drawer-header, .drawer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; }
+.drawer-header { border-bottom: 1px solid #e5eaf1; }
+.drawer-header small { color: #64748b; font-size: .72rem; font-weight: 700; text-transform: uppercase; }
+.drawer-header h2 { margin: 3px 0 0; color: #1d344d; font-size: 1.2rem; font-weight: 700; }
+form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.drawer-content { display: grid; align-content: start; gap: 16px; flex: 1; overflow: auto; padding: 20px 22px; }
+.drawer-footer { border-top: 1px solid #e5eaf1; }
+.form-section { display: grid; gap: 14px; padding: 16px; border: 1px solid #e6edf4; border-radius: 14px; }
+.form-section h3 { margin: 0; color: #1d344d; font-size: .95rem; font-weight: 700; }
+.context-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.context-grid div { padding: 8px 10px; border-radius: 8px; background: #f7fafc; }
+.context-grid span, .context-grid strong { display: block; }
+.context-grid span { color: #77869b; font-size: .7rem; }
+.context-grid strong { color: #24445e; font-size: .78rem; }
+label { display: block; min-width: 0; }
+label > span:first-child { display: block; margin-bottom: 6px; color: #52647a; font-size: .75rem; font-weight: 650; }
+label b { color: #cc4754; }
+.form-control { min-width: 0; border-color: #dce5ef; border-radius: 9px; font-size: .86rem; }
+.field-error { display: block; margin-top: 5px; color: #b4233d; font-size: .72rem; }
+.form-note { display: flex; gap: 9px; padding: 12px; border-radius: 10px; color: #49647d; background: #edf6fd; font-size: .78rem; }
+.form-error { padding: 10px 12px; border: 1px solid #f4c7cd; border-radius: 9px; color: #a32d3c; background: #fff4f5; font-size: .8rem; }
+.form-state { display: flex; align-items: center; gap: 8px; color: #64748b; font-size: .84rem; }
+@media (max-width: 600px) { .drawer-header, .drawer-footer { padding: 14px; } .drawer-content { padding: 14px; } .context-grid { grid-template-columns: 1fr; } }

@@ -68,6 +68,8 @@ export interface RecetaDetallePayload {
   dR_CtoProducto: number;
   dR_CtoTotal: number;
   dR_Orden: number;
+  dR_Inventario: number;
+  dR_Costo: number;
 }
 
 export interface ManejoRecetaPayload {
@@ -119,6 +121,8 @@ interface RecetaDetalleDto {
   MPV02_CtoProducto: number;
   MPV02_CtoTotal: number;
   MPV02_Orden: number;
+  MPV02_Inventario?: number;
+  MPV02_Costo?: number;
 }
 
 interface EstructuraRecetaResponse {
@@ -575,7 +579,9 @@ export class ServiciosService {
       dR_UMDestino: (item.MPV02_UnMDestino || '').trim(),
       dR_CtoProducto: Number(item.MPV02_CtoProducto) || 0,
       dR_CtoTotal: Number(item.MPV02_CtoTotal) || 0,
-      dR_Orden: Number(item.MPV02_Orden) || 0
+      dR_Orden: Number(item.MPV02_Orden) || 0,
+      dR_Inventario: Number(item.MPV02_Inventario) === 1 ? 1 : 0,
+      dR_Costo: Number(item.MPV02_Costo) === 1 ? 1 : 0
     };
   }
 

@@ -1,0 +1,12 @@
+@if (open && reserva && origen && destino) {
+  <div class="overlay" (click)="!saving && cancelled.emit()"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="reprogramar-title" (click)="$event.stopPropagation()">
+    <header><div><small>Reserva de actividad</small><h2 id="reprogramar-title">Reprogramar reserva</h2></div><button type="button" class="btn btn-light btn-sm" [disabled]="saving" aria-label="Cerrar" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    <div class="context"><strong>{{ reserva.numHabitacion ? 'Hab. ' + reserva.numHabitacion : 'Sin habitación' }} · {{ reserva.nombreReserva }}</strong><small>Reserva {{ reserva.codReserva }} · {{ reserva.participantes }} participantes</small></div>
+    <div class="route"><div><span>Sesión actual</span><strong>{{ origen.nombreServicio }}</strong><small>{{ origen.fechaActividad }} · {{ origen.horaInicio }} – {{ origen.horaFin }}</small></div><i class="feather icon-arrow-right" aria-hidden="true"></i><div><span>Sesión destino</span><strong>{{ destino.nombreServicio }}</strong><small>{{ destino.fechaActividad }} · {{ destino.horaInicio }} – {{ destino.horaFin }} · {{ destino.cuposDisponibles }} cupos</small></div></div>
+    <p class="note">Los participantes y las observaciones de la reserva se conservarán.</p>
+    @if (error) { <div class="error" role="alert">{{ error }}</div> }
+    <footer><button type="button" class="btn btn-light" [disabled]="saving" (click)="cancelled.emit()">Volver</button>
+      @if (blocked || error) { <button type="button" class="btn btn-outline-primary" [disabled]="saving || loading" (click)="refresh.emit()">Actualizar agenda</button> }
+      <button type="button" class="btn btn-primary" [disabled]="saving || loading || blocked" (click)="confirm.emit()">@if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }{{ saving ? 'Reprogramando...' : 'Confirmar reprogramación' }}</button></footer>
+  </section></div>
+}

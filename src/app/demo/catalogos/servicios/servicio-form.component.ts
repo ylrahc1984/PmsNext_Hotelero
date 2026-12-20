@@ -78,6 +78,14 @@ export class ServicioFormComponent implements OnInit {
   unidadOptions                : UnidadMedidaOption[] = [];
   requiereReceta               = false;
   recetaDetalle                : RecetaDetalleForm[] = [];
+  showRecetaModal              = false;
+  recetaQuery                  = '';
+  recetasDisponibles           : ServicioUI[] = [];
+  recetasLoading               = false;
+  recetaPageNumber             = 1;
+  recetaPageSize               = 10;
+  recetaTotalPages             = 1;
+  recetaTotalRegistros         = 0;
   showProductoModal            = false;
   productoQuery                = '';
   productos                    : Producto[] = [];
@@ -240,12 +248,14 @@ export class ServicioFormComponent implements OnInit {
         this.applyServicio(estructura.encabezado);
         this.recetaDetalle = estructura.detalle.map((item) => ({
           ...item,
-          costoUnidadOrigen: null
+          costoUnidadOrigen: item.dR_Tipo === 'R' && Number(item.dR_CanProducto) > 0
+            ? this.roundCost(Number(item.dR_CtoProducto) / Number(item.dR_CanProducto))
+            : null
         }));
         this.requiereReceta = this.recetaDetalle.length > 0 || estructura.encabezado.compuesto === 'S';
         this.formData.compuesto = this.requiereReceta ? 'S' : 'N';
         this.recalculateCostSummary();
-        this.recetaDetalle.forEach((item) => this.loadEquivalencias(item, true));
+        this.recetaDetalle.filter((item) => item.dR_Tipo === 'P').forEach((item) => this.loadEquivalencias(item, true));
         this.isLoading = false;
       },
       error: (error) => {
@@ -351,6 +361,86 @@ export class ServicioFormComponent implements OnInit {
     this.buscarProductos(true);
   }
 
+  openRecetaModal(): void {
+    this.showRecetaModal = true;
+    this.recetaQuery = '';
+    this.buscarRecetas(true);
+  }
+
+  closeRecetaModal(): void {
+    this.showRecetaModal = false;
+  }
+
+  buscarRecetas(resetPage = true): void {
+    if (resetPage) {
+      this.recetaPageNumber = 1;
+    }
+    this.recetasLoading = true;
+    const query = this.recetaQuery.trim();
+    const request = query
+      ? this.serviciosService.consultarServiciosPorNombre(query, 1, this.recetaPageNumber, this.recetaPageSize)
+      : this.serviciosService.consultarServiciosPorGrupo(1, this.recetaPageNumber, this.recetaPageSize);
+    request.pipe(finalize(() => this.recetasLoading = false)).subscribe({
+      next: (result) => {
+        this.recetasDisponibles = result.data.filter((receta) =>
+          receta.codReceta !== this.formData.codReceta.trim()
+        );
+        this.recetaTotalRegistros = result.totalRegistros;
+        this.recetaTotalPages = Math.max(1, result.totalPages);
+      },
+      error: (error) => {
+        console.error('Error al buscar subrecetas:', error);
+        this.recetasDisponibles = [];
+        Swal.fire({ title: 'Error', text: 'No se pudieron consultar las recetas.', icon: 'error' });
+      }
+    });
+  }
+
+  goToRecetaPage(delta: number): void {
+    const nextPage = this.recetaPageNumber + delta;
+    if (nextPage < 1 || nextPage > this.recetaTotalPages || this.recetasLoading) {
+      return;
+    }
+    this.recetaPageNumber = nextPage;
+    this.buscarRecetas(false);
+  }
+
+  seleccionarReceta(receta: ServicioUI): void {
+    const codigo = receta.codReceta.trim();
+    if (codigo === this.formData.codReceta.trim()) {
+      return;
+    }
+    const existente = this.recetaDetalle.find((item) => item.dR_Tipo === 'R' && item.dR_CodProducto === codigo);
+    if (existente) {
+      existente.dR_CanProducto += 1;
+      this.recalculateRecipeCosts();
+      this.closeRecetaModal();
+      return;
+    }
+
+    const porciones = Math.max(1, Number(receta.numPorciones) || 1);
+    const costo = this.roundCost((Number(receta.ctoReceta) || 0) / porciones);
+    const unidad = receta.uMedida.trim();
+    this.recetaDetalle.push({
+      dR_Tipo: 'R',
+      dR_CodProducto: codigo,
+      dR_NomProducto: receta.nomReceta.trim(),
+      dR_UnMProducto: unidad,
+      dR_CodEquival: '',
+      dR_PorMerma: 0,
+      dR_CanProducto: 1,
+      dR_UMDestino: unidad,
+      dR_CtoProducto: costo,
+      dR_CtoTotal: costo,
+      dR_Orden: this.recetaDetalle.length + 1,
+      dR_Inventario: 0,
+      dR_Costo: 1,
+      costoUnidadOrigen: costo
+    });
+    this.recalculateRecipeCosts();
+    this.closeRecetaModal();
+  }
+
   closeProductoModal(): void {
     if (!this.productosLoading) {
       this.showProductoModal = false;
@@ -402,7 +492,7 @@ export class ServicioFormComponent implements OnInit {
 
   seleccionarProducto(producto: Producto): void {
     const codigo = (producto.MAC02_CodProducto || '').trim();
-    const existente = this.recetaDetalle.find((item) => item.dR_CodProducto === codigo);
+    const existente = this.recetaDetalle.find((item) => item.dR_Tipo === 'P' && item.dR_CodProducto === codigo);
     if (existente) {
       existente.dR_CanProducto += 1;
       this.recalculateRecipeCosts();
@@ -424,6 +514,8 @@ export class ServicioFormComponent implements OnInit {
       dR_CtoProducto        : costo,
       dR_CtoTotal           : costo,
       dR_Orden              : this.recetaDetalle.length + 1,
+      dR_Inventario         : 1,
+      dR_Costo              : 1,
       costoUnidadOrigen     : costo
     };
     this.recetaDetalle.push(detalle);
@@ -433,9 +525,10 @@ export class ServicioFormComponent implements OnInit {
   }
 
   removeIngrediente(index: number): void {
-    const codigo = this.recetaDetalle[index]?.dR_CodProducto;
+    const itemEliminado = this.recetaDetalle[index];
+    const codigo = itemEliminado?.dR_CodProducto;
     this.recetaDetalle.splice(index, 1);
-    if (codigo) {
+    if (codigo && itemEliminado.dR_Tipo === 'P') {
       delete this.equivalenciasPorProducto[codigo];
       delete this.equivalenciasLoading[codigo];
     }
@@ -454,7 +547,7 @@ export class ServicioFormComponent implements OnInit {
         item.costoUnidadOrigen = this.roundCost(costoUnidadOrigen);
       }
       item.dR_PorMerma = merma;
-      const equivalencia = this.getEquivalenciaSeleccionada(item);
+      const equivalencia = item.dR_Tipo === 'P' ? this.getEquivalenciaSeleccionada(item) : undefined;
       const factorConversion = equivalencia && Number(equivalencia.MPV03_Equivalencia) > 0
         ? Number(equivalencia.MPV03_Equivalencia)
         : 1;
@@ -655,7 +748,9 @@ export class ServicioFormComponent implements OnInit {
         dR_UMDestino      : item.dR_UMDestino,
         dR_CtoProducto    : item.dR_CtoProducto,
         dR_CtoTotal       : item.dR_CtoTotal,
-        dR_Orden          : index + 1
+        dR_Orden          : index + 1,
+        dR_Inventario     : Number(item.dR_Inventario) === 1 ? 1 : 0,
+        dR_Costo          : Number(item.dR_Costo) === 1 ? 1 : 0
       })) : [],
       codcateg            : cleaned.codCateg,
       codgrupo            : cleaned.codGrupo,

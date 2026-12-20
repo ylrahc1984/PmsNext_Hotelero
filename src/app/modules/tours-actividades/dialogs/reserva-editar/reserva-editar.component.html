@@ -1,0 +1,30 @@
+@if (open) {
+  <div class="backdrop" (click)="!saving && cancelled.emit()"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="editar-reserva-title">
+    <header><div><small>Reserva de actividad</small><h2 id="editar-reserva-title">Modificar reserva</h2></div><button type="button" class="btn btn-light btn-sm" [disabled]="saving" aria-label="Cerrar" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    <form [formGroup]="form" (ngSubmit)="guardar()">
+      <div class="content">
+        @if (loading) { <div class="info" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando reserva...</div> }
+        @if (reserva && sesion) {
+          <section class="context"><h3>Contexto actual</h3><div class="context-grid"><div><span>Servicio</span><strong>{{ sesion.nombreServicio }}</strong></div><div><span>Fecha y horario</span><strong>{{ sesion.fechaActividad }} · {{ sesion.horaInicio }} – {{ sesion.horaFin }}</strong></div>
+            <div><span>Hospedaje</span><strong>{{ reserva.numHabitacion ? 'Hab. ' + reserva.numHabitacion : 'Sin habitación' }} · {{ reserva.nombreReserva }}</strong></div><div><span>Reserva hotelera</span><strong>{{ reserva.codReserva }}</strong></div>
+            <div><span>Sesión</span><strong>{{ sesion.estadoSesionDescripcion || sesion.estadoSesion }} · {{ sesion.participantesReservados }} / {{ sesion.capacidad }} pax</strong></div><div><span>Participantes actuales</span><strong>{{ detalle?.participantes ?? reserva.participantes }} pax</strong></div>
+            <div><span>Total de huéspedes</span><strong>{{ detalle?.totalHuespedes ?? 'No disponible' }}</strong></div></div></section>
+        }
+        @if (detalle) {
+          <section class="fields"><h3>Cambios de la reserva</h3><label>Participantes <b>*</b><input class="form-control" type="number" min="1" [max]="maximo" step="1" formControlName="participantes"></label>
+            <small>Máximo visual: {{ maximo }} pax. La propia reserva se incluye al calcular capacidad.</small>
+            @if (!totalHuespedesValido) { <div class="warning">El total de huéspedes no está disponible o es inconsistente. Actualice la información antes de modificar.</div> }
+            @if (sesion?.estadoSesion === 'CER') { <div class="warning">La sesión está cerrada. Puede reducir participantes, pero no incrementarlos.</div> }
+            @if (participantesInvalidos && (form.controls.participantes.touched || form.controls.participantes.dirty)) { <div class="error">Ingrese un entero entre 1 y {{ maximo }}.</div> }
+            <label>Observaciones<textarea class="form-control" rows="4" maxlength="500" formControlName="observaciones"></textarea></label>
+            @if (form.controls.observaciones.invalid && (form.controls.observaciones.touched || form.controls.observaciones.dirty)) { <div class="error">Máximo 500 caracteres.</div> }
+          </section>
+        }
+        @if (error) { <div class="error" role="alert">{{ error }}</div> }
+        @if (blocked || error) { <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="saving || loading" (click)="refresh.emit()">Actualizar información</button> }
+      </div>
+      <footer><button type="button" class="btn btn-outline-secondary" [disabled]="saving" (click)="cancelled.emit()">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="!puedeGuardar">@if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }{{ saving ? 'Guardando...' : 'Guardar cambios' }}</button></footer>
+    </form>
+  </aside>
+}

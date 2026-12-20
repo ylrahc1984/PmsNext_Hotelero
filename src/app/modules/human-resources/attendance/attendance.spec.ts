@@ -7,6 +7,7 @@ import { EmpresaContextService } from 'src/app/core/services/empresa-context.ser
 import { AttendanceAnalyzerService } from './attendance-analyzer';
 import { AttendanceControlPageComponent } from './attendance-control-page.component';
 import { buildAttendanceWorkbook } from './attendance-export';
+import { AttendanceDraftStore } from './attendance-draft-store';
 import { durationLabel, durationLabelExact, parseDeviceTimestamp } from './attendance-date';
 import { AttendanceFileParserService, AttendanceImportError, BIOSTAR_FACE_EVENT } from './attendance-parser';
 import { attendancePeriod, moveAttendancePeriod } from './attendance-period';
@@ -18,6 +19,29 @@ const row = (date: string, user = '0025(ANA MARÍA (MORA))', department = 'Limpi
 describe('Attendance Control V1', () => {
   const parser = new AttendanceFileParserService();
   const analyzer = new AttendanceAnalyzerService();
+
+  it('guarda, actualiza y elimina un borrador en IndexedDB', async () => {
+    const store = new AttendanceDraftStore();
+    const scope = `test-${Date.now()}-${Math.random()}`;
+    const parsed = parser.parseText([headers, row('2026-11-02 08:00:00')].join('\n'));
+    const source = { parsed, fileName: 'borrador.csv', fileSize: 123 };
+    const state = {
+      version: 1 as const, punchEdits: [] as [string, { excluded: boolean; time?: string }][], manualPunches: [],
+      nextManualPunchId: 1, confirmations: [], mode: 'week' as const, reference: '2026-11-02',
+      departmentFilter: '', employeeFilter: '', statusFilter: '' as const, collapsedDepartments: [],
+      summaryOpen: false, selectedDayKey: null
+    };
+    try {
+      await store.replace(scope, source, state);
+      expect((await store.load(scope))?.source.parsed.punches.length).toBe(1);
+      expect(await store.load(`${scope}-otra-unidad`)).toBeNull();
+      await store.saveState(scope, { ...state, mode: 'month' });
+      expect((await store.load(scope))?.state.mode).toBe('month');
+    } finally {
+      await store.clear(scope);
+    }
+    expect(await store.load(scope)).toBeNull();
+  });
 
   it('lee BOM, CRLF, columnas reordenadas, comillas y códigos con ceros iniciales', () => {
     const csv =
@@ -278,9 +302,52 @@ describe('Attendance Control page', () => {
       imports: [AttendanceControlPageComponent],
       providers: [
         { provide: AuthService, useValue: { currentUser$: user$.asObservable(), getCurrentUser: () => user$.value } },
-        { provide: EmpresaContextService, useValue: { empresa: company.asReadonly() } }
+        { provide: EmpresaContextService, useValue: { empresa: company.asReadonly() } },
+        { provide: AttendanceDraftStore, useValue: {
+          load: async () => null,
+          replace: async () => undefined,
+          saveState: async () => undefined,
+          clear: async () => undefined
+        } }
       ]
     }).compileComponents();
+  });
+
+  it('restaura tras recrear la página la importación, ajustes, confirmaciones y período', async () => {
+    const store = TestBed.inject(AttendanceDraftStore);
+    let saved: Awaited<ReturnType<AttendanceDraftStore['load']>> = null;
+    store.load = async () => saved;
+    store.replace = async (_scope, source, state) => { saved = { source, state }; };
+    store.saveState = async (_scope, state) => { if (saved) saved = { ...saved, state }; };
+    store.clear = async () => { saved = null; };
+    const firstFixture = TestBed.createComponent(AttendanceControlPageComponent);
+    firstFixture.detectChanges();
+    const first = firstFixture.componentInstance;
+    const file = new File([[
+      headers,
+      row('2026-11-07 05:06:10'), row('2026-11-07 13:36:41'),
+      row('2026-11-07 16:51:08'), row('2026-11-07 21:13:20'),
+      row('2026-11-08 13:36:29'), row('2026-11-08 13:36:33'), row('2026-11-08 20:22:51')
+    ].join('\n')], 'persistente.csv');
+    await first.importFile({ target: { files: [file], value: 'persistente.csv' } } as unknown as Event);
+    const duplicate = first.result()!.days[1].punches[1];
+    first.togglePunch(first.result()!.days[1], duplicate);
+    first.confirmSplitShift(first.result()!.days[0]);
+    first.mode.set('month');
+    first.departmentFilter.set('Limpieza');
+    firstFixture.detectChanges();
+    await firstFixture.whenStable();
+    expect(saved?.state.confirmations.length).toBe(1);
+    firstFixture.destroy();
+    const nextFixture = TestBed.createComponent(AttendanceControlPageComponent);
+    nextFixture.detectChanges();
+    await nextFixture.whenStable();
+    const restored = nextFixture.componentInstance;
+    expect(restored.result()?.summary.fileName).toBe('persistente.csv');
+    expect(restored.punchEdit(duplicate)?.excluded).toBeTrue();
+    expect(restored.result()?.days[0].confirmedWorkedSeconds).toBe(12 * 3600 + 52 * 60 + 43);
+    expect(restored.mode()).toBe('month');
+    expect(restored.departmentFilter()).toBe('Limpieza');
   });
 
   it('valida dos marcas de una jornada extensa y suma sus horas exactas', async () => {

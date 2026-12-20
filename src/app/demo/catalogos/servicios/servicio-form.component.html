@@ -297,14 +297,19 @@
                 <div class="recipe-toolbar">
                   <div>
                     <strong>Ingredientes</strong>
-                    <small class="d-block text-muted">El costo incluye la cantidad y el porcentaje de merma.</small>
+                    <small class="d-block text-muted">Indica si cada ingrediente afecta el inventario, el costo o ambos. El costo de receta suma todos los ingredientes.</small>
                   </div>
-                  <button type="button" class="btn btn-primary" (click)="openProductoModal()" [disabled]="isLoading">
-                    <i class="feather icon-plus"></i> Agregar ingrediente
-                  </button>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary" (click)="openProductoModal()" [disabled]="isLoading">
+                      <i class="feather icon-plus"></i> Agregar ingrediente
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" (click)="openRecetaModal()" [disabled]="isLoading">
+                      <i class="feather icon-plus"></i> Agregar subreceta
+                    </button>
+                  </div>
                 </div>
 
-                <div class="table-responsive recipe-table-scroll" *ngIf="recetaDetalle.length; else recetaVacia">
+                <div class="recipe-table-container" *ngIf="recetaDetalle.length; else recetaVacia">
                   <table class="table recipe-table mb-0">
                     <thead>
                       <tr>
@@ -314,51 +319,64 @@
                         <th class="text-end">Merma %</th>
                         <th class="text-end">Costo unitario</th>
                         <th class="text-end">Costo total</th>
+                        <th class="text-center">Inventario</th>
+                        <th class="text-center">Afecta costo</th>
                         <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr *ngFor="let item of recetaDetalle; let i = index">
-                        <td>
-                          <strong>{{ item.dR_NomProducto }}</strong>
-                          <small class="d-block text-muted">{{ item.dR_CodProducto }}</small>
+                        <td data-label="Componente">
+                          <div class="recipe-component-name" [title]="item.dR_NomProducto">
+                            <strong>{{ item.dR_NomProducto }}</strong>
+                            <small *ngIf="item.dR_Tipo === 'R'">Subreceta</small>
+                          </div>
                         </td>
-                        <td>
-                          <div class="equivalence-field">
+                        <td data-label="Medir en">
+                          <span *ngIf="item.dR_Tipo === 'R'">{{ item.dR_UMDestino || item.dR_UnMProducto }}</span>
+                          <div class="equivalence-field" *ngIf="item.dR_Tipo !== 'R'">
                             <select class="form-control form-control-sm" [(ngModel)]="item.dR_CodEquival"
                                     [name]="'equivalencia' + i" (ngModelChange)="onEquivalenciaChange(item)"
-                                    [disabled]="equivalenciasLoading[item.dR_CodProducto]">
+                                    [disabled]="equivalenciasLoading[item.dR_CodProducto]"
+                                    [title]="getConversionLabel(item)"
+                                    [attr.aria-label]="'Unidad de medida para ' + item.dR_NomProducto">
                               <option value="" *ngIf="!getEquivalencias(item).length">{{ item.dR_UnMProducto }}</option>
                               <option *ngFor="let equivalencia of getEquivalencias(item)" [value]="equivalencia.MPV03_CodEqui">
                                 {{ equivalencia.MPV03_UMDestino }} — {{ equivalencia.MPV03_Descripcion }}
                               </option>
                             </select>
-                            <small class="conversion-hint" *ngIf="equivalenciasLoading[item.dR_CodProducto]">
-                              Consultando equivalencias...
-                            </small>
-                            <small class="conversion-hint" *ngIf="!equivalenciasLoading[item.dR_CodProducto]">
-                              {{ getConversionLabel(item) }}
-                            </small>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Cantidad">
                           <input type="number" class="form-control form-control-sm recipe-number numeric-control" min="0" step="0.001"
                                  [(ngModel)]="item.dR_CanProducto" [name]="'cantidadIngrediente' + i"
                                  (ngModelChange)="recalculateRecipeCosts()" required>
                         </td>
-                        <td>
+                        <td data-label="Merma %">
                           <input type="number" class="form-control form-control-sm recipe-number numeric-control" min="0" max="100" step="0.01"
                                  [(ngModel)]="item.dR_PorMerma" [name]="'mermaIngrediente' + i"
                                  (ngModelChange)="recalculateRecipeCosts()">
                         </td>
-                        <td>
+                        <td data-label="Costo unitario">
                           <input type="number" class="form-control form-control-sm recipe-number numeric-control" min="0" step="0.01"
                                  [(ngModel)]="item.costoUnidadOrigen" [name]="'costoIngrediente' + i"
                                  placeholder="No disponible"
                                  (ngModelChange)="recalculateRecipeCosts()" (blur)="normalizeIngredientCost(item)">
                         </td>
-                        <td class="recipe-total">{{ item.dR_CtoTotal | number:'1.2-2' }}</td>
-                        <td>
+                        <td class="recipe-total" data-label="Costo total">{{ item.dR_CtoTotal | number:'1.2-2' }}</td>
+                        <td class="text-center" data-label="Inventario">
+                          <input type="checkbox" [ngModel]="item.dR_Inventario === 1"
+                                 [name]="'inventarioIngrediente' + i"
+                                 (ngModelChange)="item.dR_Inventario = $event ? 1 : 0"
+                                 [attr.aria-label]="'Afecta inventario: ' + item.dR_NomProducto">
+                        </td>
+                        <td class="text-center" data-label="Afecta costo">
+                          <input type="checkbox" [ngModel]="item.dR_Costo === 1"
+                                 [name]="'afectaCostoIngrediente' + i"
+                                 (ngModelChange)="item.dR_Costo = $event ? 1 : 0"
+                                 [attr.aria-label]="'Afecta costo: ' + item.dR_NomProducto">
+                        </td>
+                        <td data-label="Acción">
                           <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeIngrediente(i)"
                                   title="Quitar ingrediente" aria-label="Quitar ingrediente">
                             <i class="feather icon-trash-2"></i>
@@ -461,6 +479,67 @@
           <span>Pagina {{ productoPageNumber }} de {{ productoTotalPages }}</span>
           <button type="button" class="btn btn-sm btn-outline-secondary"
                   [disabled]="productoPageNumber === productoTotalPages || productosLoading" (click)="goToProductoPage(1)">
+            <i class="feather icon-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cabys-modal-overlay" *ngIf="showRecetaModal" (click)="closeRecetaModal()">
+  <div class="cabys-modal product-modal" (click)="$event.stopPropagation()">
+    <div class="cabys-modal-header">
+      <div>
+        <h6 class="m-0">Agregar subreceta</h6>
+        <small class="text-muted">Selecciona una receta existente</small>
+      </div>
+      <button type="button" class="btn btn-sm btn-light" (click)="closeRecetaModal()" aria-label="Cerrar">
+        <i class="feather icon-x"></i>
+      </button>
+    </div>
+    <div class="cabys-modal-body">
+      <form class="product-search" (ngSubmit)="buscarRecetas()">
+        <input type="search" class="form-control" [(ngModel)]="recetaQuery" name="recetaQuery"
+               placeholder="Buscar receta por nombre">
+        <button type="submit" class="btn btn-primary" [disabled]="recetasLoading">Buscar</button>
+      </form>
+      <div class="product-results" *ngIf="!recetasLoading">
+        <div class="table-responsive">
+          <table class="table table-hover product-table mb-0">
+            <thead>
+              <tr><th>Código</th><th>Receta</th><th>Unidad</th><th class="text-end">Costo por porción</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let receta of recetasDisponibles">
+                <td>{{ receta.codReceta }}</td>
+                <td>{{ receta.nomReceta }}</td>
+                <td>{{ receta.uMedida }}</td>
+                <td class="text-end">{{ (receta.ctoReceta / (receta.numPorciones || 1)) | number:'1.2-2' }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="seleccionarReceta(receta)">Agregar</button>
+                </td>
+              </tr>
+              <tr *ngIf="!recetasDisponibles.length">
+                <td colspan="5" class="text-center text-muted py-4">No hay recetas disponibles en esta página.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="product-loading" *ngIf="recetasLoading">
+        <span class="spinner-border text-primary" aria-hidden="true"></span>
+        <span>Consultando recetas...</span>
+      </div>
+      <div class="product-pagination">
+        <div class="product-pagination-summary">Página {{ recetaPageNumber }} de {{ recetaTotalPages }} ({{ recetaTotalRegistros }} registros)</div>
+        <div class="product-page-controls">
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  [disabled]="recetaPageNumber === 1 || recetasLoading" (click)="goToRecetaPage(-1)" aria-label="Página anterior">
+            <i class="feather icon-chevron-left"></i>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  [disabled]="recetaPageNumber === recetaTotalPages || recetasLoading" (click)="goToRecetaPage(1)" aria-label="Página siguiente">
             <i class="feather icon-chevron-right"></i>
           </button>
         </div>

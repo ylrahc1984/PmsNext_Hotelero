@@ -1,0 +1,122 @@
+<section class="services-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Tours y Actividades · Configuración</span>
+      <h1>Servicios y actividades</h1>
+      <p>Configura las experiencias que ofrece tu hotel.</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="nuevo()" [disabled]="guardando()">
+      <i class="feather icon-plus" aria-hidden="true"></i> Nuevo servicio
+    </button>
+  </header>
+
+  <div class="summary-grid" aria-label="Resumen del catálogo">
+    <article><span>Total de servicios</span><strong>{{ totalServicios() }}</strong></article>
+    <article><span>Servicios activos</span><strong>{{ totalActivos() }}</strong></article>
+    <article><span>Servicios inactivos</span><strong>{{ totalInactivos() }}</strong></article>
+  </div>
+
+  <section class="catalog-panel">
+    <div class="catalog-toolbar">
+      <div>
+        <h2>Catálogo de servicios</h2>
+        <small>Ordenado según la configuración de cada servicio.</small>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cargar()" [disabled]="cargando()"
+              aria-label="Actualizar catálogo"><i class="feather icon-refresh-cw" aria-hidden="true"></i> Actualizar</button>
+    </div>
+
+    <div class="filters">
+      <label class="search-field">
+        <span>Buscar por código o nombre</span>
+        <div><i class="feather icon-search" aria-hidden="true"></i>
+          <input class="form-control" type="search" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)"
+                 placeholder="Buscar servicio">
+        </div>
+      </label>
+      <label class="state-field">
+        <span>Estado</span>
+        <select class="form-select" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+          <option value="todos">Todos</option>
+          <option value="activos">Activos</option>
+          <option value="inactivos">Inactivos</option>
+        </select>
+      </label>
+    </div>
+
+    @if (cargando()) {
+      <div class="catalog-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando servicios...</div>
+    } @else if (errorConsulta()) {
+      <div class="catalog-state catalog-state--error" role="alert">
+        <i class="feather icon-alert-triangle" aria-hidden="true"></i>
+        <strong>No se pudo cargar el catálogo.</strong><span>{{ errorConsulta() }}</span>
+        <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (!totalServicios()) {
+      <div class="catalog-state">
+        <i class="feather icon-grid" aria-hidden="true"></i>
+        <strong>Aún no hay servicios registrados.</strong>
+        <span>Agrega el primer servicio para comenzar la configuración.</span>
+        <button type="button" class="btn btn-primary btn-sm" (click)="nuevo()">Registrar servicio</button>
+      </div>
+    } @else if (!serviciosFiltrados().length) {
+      <div class="catalog-state">
+        <i class="feather icon-search" aria-hidden="true"></i>
+        <strong>Sin resultados</strong>
+        <span>Prueba con otro nombre, código o estado.</span>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table services-table mb-0">
+          <thead><tr><th>Código</th><th>Servicio</th><th>Duración</th><th>Capacidad</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let item of serviciosFiltrados(); trackBy: trackById">
+              <td class="code-cell" data-label="Código">{{ item.codigo }}</td>
+              <td data-label="Servicio">
+                <div class="service-identity">
+                  <span class="service-icon"><i class="feather" [ngClass]="iconoClase(item.icono)" aria-hidden="true"></i></span>
+                  <div><strong>{{ item.nombre }}</strong>
+                    @if (item.descripcion) { <small [title]="item.descripcion">{{ item.descripcion }}</small> }
+                  </div>
+                </div>
+              </td>
+              <td data-label="Duración">{{ item.duracionMinutos }} min</td>
+              <td data-label="Capacidad">{{ item.capacidadDefault }} pax</td>
+              <td data-label="Estado"><span class="state-badge" [class.state-badge--inactive]="!item.activo">{{ item.activo ? 'Activo' : 'Inactivo' }}</span></td>
+              <td data-label="Acciones">
+                <div class="row-actions">
+                  <button type="button" class="btn btn-outline-primary btn-sm" (click)="editar(item)"
+                          [disabled]="cambiandoEstadoId() !== null" [attr.aria-label]="'Editar ' + item.nombre">
+                    <i class="feather icon-edit-2" aria-hidden="true"></i> Editar
+                  </button>
+                  <button type="button" class="btn btn-sm" [ngClass]="item.activo ? 'btn-outline-danger' : 'btn-outline-success'"
+                          [disabled]="cambiandoEstadoId() !== null || guardando()" (click)="cambiarEstado(item)"
+                          [attr.aria-label]="(item.activo ? 'Desactivar ' : 'Activar ') + item.nombre">
+                    @if (cambiandoEstadoId() === item.idServicio) {
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      Procesando...
+                    } @else {
+                      <i class="feather" [ngClass]="item.activo ? 'icon-slash' : 'icon-check-circle'" aria-hidden="true"></i>
+                      {{ item.activo ? 'Desactivar' : 'Activar' }}
+                    }
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+<app-actividad-servicio-form
+  [open]="formularioAbierto()"
+  [editing]="editando()"
+  [selected]="seleccionado()"
+  [loading]="cargandoSeleccionado()"
+  [saving]="guardando()"
+  [error]="errorFormulario()"
+  (cancelled)="cerrarFormulario()"
+  (save)="guardar($event)"
+></app-actividad-servicio-form>

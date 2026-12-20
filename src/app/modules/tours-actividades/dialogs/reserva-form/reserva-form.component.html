@@ -1,0 +1,28 @@
+@if (open) {
+  <div class="overlay" (click)="!saving && cancelled.emit()"><section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="nueva-reserva-title" (click)="$event.stopPropagation()">
+    <header class="dialog-header"><div><span class="eyebrow">Tours y Actividades</span><h2 id="nueva-reserva-title">Nueva reserva</h2></div>
+      <button type="button" class="icon-btn" aria-label="Cerrar formulario" [disabled]="saving" (click)="cancelled.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    @if (hospedaje && sesion) {
+      <div class="context-grid"><section><span>Hospedaje</span><strong>{{ hospedaje.numHabitacion ? 'Hab. ' + hospedaje.numHabitacion : 'Sin habitación' }} · {{ hospedaje.nombreReserva }}</strong>
+        <small>Reserva {{ hospedaje.codReserva }} · {{ hospedaje.adultos }} adultos · {{ hospedaje.ninos }} niños · {{ hospedaje.totalHuespedes }} huéspedes</small></section>
+        <section><span>Sesión</span><strong>{{ sesion.nombreServicio }} · {{ sesion.fechaActividad }}</strong>
+          <small>{{ sesion.horaInicio }} – {{ sesion.horaFin }} · {{ sesion.participantesReservados }} / {{ sesion.capacidad }} pax · {{ sesion.cuposDisponibles }} cupos</small></section></div>
+      <form [formGroup]="form" (ngSubmit)="guardar()">
+        <label class="field-label">Participantes <b>*</b></label>
+        <div class="quantity-control"><button type="button" aria-label="Disminuir participantes" [disabled]="saving || loading || blocked || cantidadActual <= 1" (click)="ajustar(-1)"><i class="feather icon-minus" aria-hidden="true"></i></button>
+          <input type="number" min="1" [max]="maximo" step="1" formControlName="participantes" aria-label="Cantidad de participantes">
+          <button type="button" aria-label="Aumentar participantes" [disabled]="saving || loading || blocked || cantidadActual >= maximo" (click)="ajustar(1)"><i class="feather icon-plus" aria-hidden="true"></i></button></div>
+        <small class="field-help">Máximo disponible: {{ maximo }} pax. Confirme cuántos huéspedes participarán.</small>
+        @if (participantesInvalidos && (form.controls.participantes.touched || form.controls.participantes.dirty)) { <small class="field-error">Ingrese un entero entre 1 y {{ maximo }}.</small> }
+        <label class="field-label" for="observaciones-reserva">Observaciones</label><textarea id="observaciones-reserva" rows="3" maxlength="500" formControlName="observaciones" placeholder="Opcional"></textarea>
+        @if (form.controls.observaciones.invalid && (form.controls.observaciones.touched || form.controls.observaciones.dirty)) { <small class="field-error">Máximo 500 caracteres.</small> }
+        @if (!sesion.permiteReservas) { <div class="form-warning">Esta sesión ya no admite reservas.</div> }
+        @if (blocked) { <div class="form-warning">Actualice la disponibilidad antes de intentar el registro nuevamente.</div> }
+        @if (error) { <div class="form-error" role="alert">{{ error }}</div> }
+        <footer class="dialog-actions"><button type="button" class="btn btn-light" [disabled]="saving" (click)="cancelled.emit()">Cancelar</button>
+          @if (blocked || error) { <button type="button" class="btn btn-outline-primary" [disabled]="saving || loading" (click)="refresh.emit()">@if (loading) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> } Actualizar disponibilidad</button> }
+          <button type="submit" class="btn btn-primary" [disabled]="!puedeGuardar">@if (saving) { <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> }{{ saving ? 'Registrando...' : 'Registrar reserva' }}</button></footer>
+      </form>
+    }
+  </section></div>
+}

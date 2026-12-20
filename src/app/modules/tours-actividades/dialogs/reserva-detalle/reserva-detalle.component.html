@@ -1,0 +1,22 @@
+@if (open) {
+  <div class="backdrop" (click)="closed.emit()"></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="reserva-detalle-title">
+    <header><div><small>Consulta administrativa</small><h2 id="reserva-detalle-title">Detalle de reserva #{{ idReserva }}</h2></div><button class="btn btn-light btn-sm" type="button" aria-label="Cerrar detalle" (click)="closed.emit()"><i class="feather icon-x" aria-hidden="true"></i></button></header>
+    <div class="body">
+      @if (loading()) { <div class="state" role="status">Consultando detalle...</div> }
+      @else if (error()) { <div class="state error" role="alert">{{ error() }} <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargar()">Reintentar</button></div> }
+      @else { @if (detalle(); as item) {
+        <div class="alerts">
+          @if (!item.reservaHoteleraExiste) { <span>Reserva hotelera no localizada</span> }
+          @if (!item.desgloseValido) { <span>Desglose no válido</span> }
+          @if (item.habitacionModificada) { <span>Habitación modificada</span> }
+          @if (item.requiereRevision) { <span>Requiere revisión</span> }
+        </div>
+        <section><h3>Actividad</h3><dl><div><dt>Id de reserva</dt><dd>{{ texto(item.idReserva) }}</dd></div><div><dt>Servicio</dt><dd>{{ texto(item.nombreServicio) }}</dd></div><div><dt>Fecha</dt><dd>{{ texto(item.fechaActividad) }}</dd></div><div><dt>Inicio / fin</dt><dd>{{ texto(item.horaInicio) }} – {{ texto(item.horaFin) }}</dd></div><div><dt>Duración</dt><dd>{{ texto(item.duracionMinutos) }} min</dd></div><div><dt>Capacidad</dt><dd>{{ texto(item.capacidadSesion) }}</dd></div><div><dt>Estado de sesión</dt><dd>{{ texto(item.estadoSesionDescripcion || item.estadoSesion) }}</dd></div><div><dt>Participantes</dt><dd>{{ texto(item.participantes) }}</dd></div><div><dt>Estado de reserva</dt><dd>{{ texto(item.estadoReservaDescripcion || item.estadoReserva) }}</dd></div></dl></section>
+        <section><h3>Hospedaje</h3><dl><div><dt>Código hotelero</dt><dd>{{ texto(item.codReserva) }}</dd></div><div><dt>Id de desglose</dt><dd>{{ texto(item.idDesglose) }}</dd></div><div><dt>Nombre</dt><dd>{{ texto(item.nombreReserva) }}</dd></div><div><dt>Habitación registrada</dt><dd>{{ texto(item.numHabitacionRegistrada) }}</dd></div><div><dt>Habitación actual</dt><dd>{{ texto(item.numHabitacionActual) }}</dd></div><div><dt>Estado hotelero</dt><dd>{{ texto(item.estadoReservaHotelera) }}</dd></div><div><dt>Ingreso / salida</dt><dd>{{ texto(item.fechaIngreso) }} / {{ texto(item.fechaSalida) }}</dd></div><div><dt>Adultos / niños</dt><dd>{{ texto(item.adultos) }} / {{ texto(item.ninos) }}</dd></div><div><dt>Total de huéspedes</dt><dd>{{ texto(item.totalHuespedes) }}</dd></div></dl></section>
+        <section><h3>Observaciones</h3><p>{{ texto(item.observaciones) }}</p></section>
+        <section><h3>Auditoría</h3><dl><div><dt>Registro</dt><dd>{{ texto(item.operadorRegistro) }} · {{ texto(item.fechaRegistro) }}</dd></div><div><dt>Modificación</dt><dd>{{ texto(item.operadorModifica) }} · {{ texto(item.fechaModificacion) }}</dd></div><div><dt>Cancelación</dt><dd>{{ texto(item.operadorCancela) }} · {{ texto(item.fechaCancelacion) }}</dd></div><div><dt>Motivo</dt><dd>{{ texto(item.motivoCancelacion) }}</dd></div></dl></section>
+      } }
+    </div>
+    <footer><button type="button" class="btn btn-outline-primary" [disabled]="idReserva === null" (click)="verHistorial()"><i class="feather icon-clock" aria-hidden="true"></i> Ver historial</button><button type="button" class="btn btn-light" (click)="closed.emit()">Cerrar</button></footer>
+  </aside>
+}

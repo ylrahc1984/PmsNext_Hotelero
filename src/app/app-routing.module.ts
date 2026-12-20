@@ -567,6 +567,33 @@ const routes: Routes = [
         },
         loadComponent: () =>
           import('./modules/tours-actividades/tours-actividades.component').then((c) => c.ToursActividadesComponent)
+      },
+      {
+        path: 'configuracion/servicios',
+        data: {
+          breadcrumbTrail: [{ title: 'Tours y Actividades', url: '/tours-actividades/operacion' }, { title: 'Configuración' }, { title: 'Servicios' }]
+        },
+        loadComponent: () =>
+          import('./modules/tours-actividades/pages/configuracion-servicios/configuracion-servicios.component')
+            .then((c) => c.ConfiguracionServiciosComponent)
+      },
+      {
+        path: 'configuracion/horarios',
+        data: {
+          breadcrumbTrail: [{ title: 'Tours y Actividades', url: '/tours-actividades/operacion' }, { title: 'Configuración' }, { title: 'Horarios' }]
+        },
+        loadComponent: () =>
+          import('./modules/tours-actividades/pages/configuracion-horarios/configuracion-horarios.component')
+            .then((c) => c.ConfiguracionHorariosComponent)
+      },
+      {
+        path: 'consultas/reservas',
+        data: {
+          breadcrumbTrail: [{ title: 'Tours y Actividades', url: '/tours-actividades/operacion' }, { title: 'Consultas' }, { title: 'Reservas de actividades' }]
+        },
+        loadComponent: () =>
+          import('./modules/tours-actividades/pages/consulta-reservas/consulta-reservas.component')
+            .then((c) => c.ConsultaReservasComponent)
       }
     ]
   },

@@ -1,0 +1,56 @@
+<div class="consulta-page">
+  <header class="page-header"><div><span class="eyebrow">Tours y Actividades</span><h1>Reservas de actividades</h1><p>Consulta administrativa de reservas y movimientos.</p></div><a class="btn btn-outline-primary btn-sm" routerLink="/tours-actividades/operacion"><i class="feather icon-arrow-left" aria-hidden="true"></i> Volver a operación</a></header>
+
+  <section class="filter-card" aria-label="Filtros de reservas">
+    <div class="filter-grid">
+      <label>Fecha inicial <input type="date" [ngModel]="filtros().fechaInicio" (ngModelChange)="actualizarFiltro('fechaInicio', $event)"></label>
+      <label>Fecha final <input type="date" [ngModel]="filtros().fechaFin" (ngModelChange)="actualizarFiltro('fechaFin', $event)"></label>
+      <label>Servicio <select [ngModel]="filtros().idServicio" (ngModelChange)="cambiarServicio($event)"><option value="">Todos los servicios</option>@for (item of servicios(); track item.idServicio) { <option [value]="item.idServicio">{{ item.nombre }}{{ item.activo ? '' : ' (inactivo)' }}</option> }</select></label>
+      <label>Estado <select [ngModel]="filtros().estado" (ngModelChange)="actualizarFiltro('estado', $event)"><option value="">Todos</option><option value="CON">Confirmadas</option><option value="CAN">Canceladas</option></select></label>
+      <label class="search-field">Búsqueda general <input type="search" maxlength="150" placeholder="Servicio, huésped o reserva" [ngModel]="filtros().busqueda" (ngModelChange)="actualizarFiltro('busqueda', $event)"></label>
+    </div>
+    @if (cargandoServicios()) { <small class="catalog-state">Cargando servicios...</small> }
+    @if (errorServicios()) { <div class="catalog-error" role="alert">{{ errorServicios() }} <button type="button" class="btn btn-outline-primary btn-sm" (click)="cargarServicios()">Reintentar</button></div> }
+    <button type="button" class="advanced-toggle" [attr.aria-expanded]="avanzados()" (click)="toggleAvanzados()"><i class="feather icon-sliders" aria-hidden="true"></i> Filtros avanzados <i class="feather" [ngClass]="avanzados() ? 'icon-chevron-up' : 'icon-chevron-down'" aria-hidden="true"></i></button>
+    @if (avanzados()) {
+      <div class="filter-grid advanced-grid">
+        <label>Horario <select [ngModel]="filtros().idHorario" (ngModelChange)="actualizarFiltro('idHorario', $event)" [disabled]="!filtros().idServicio || cargandoHorarios()"><option value="">Todos los horarios</option>@for (item of horarios(); track item.idHorario) { <option [value]="item.idHorario">{{ item.horaInicio }} – {{ item.horaFin }}{{ item.activo ? '' : ' (inactivo)' }}</option> }</select></label>
+        <label>Id de sesión <input inputmode="numeric" [ngModel]="filtros().idSesion" (ngModelChange)="actualizarFiltro('idSesion', $event)"></label>
+        <label>Id de reserva de actividad <input inputmode="numeric" [ngModel]="filtros().idReserva" (ngModelChange)="actualizarFiltro('idReserva', $event)"></label>
+        <label>Código de reserva hotelera <input maxlength="20" [ngModel]="filtros().codReserva" (ngModelChange)="actualizarFiltro('codReserva', $event)"></label>
+        <label>Id de desglose <input maxlength="10" [ngModel]="filtros().idDesglose" (ngModelChange)="actualizarFiltro('idDesglose', $event)"></label>
+        <label>Número de habitación <input maxlength="20" [ngModel]="filtros().numHabitacion" (ngModelChange)="actualizarFiltro('numHabitacion', $event)"></label>
+      </div>
+      @if (cargandoHorarios()) { <small class="catalog-state">Cargando horarios...</small> }
+      @if (errorHorarios()) { <div class="catalog-error" role="alert">{{ errorHorarios() }} <button type="button" class="btn btn-outline-primary btn-sm" (click)="cambiarServicio(filtros().idServicio)">Reintentar</button></div> }
+    }
+    @if (errorValidacion()) { <div class="catalog-error" role="alert">{{ errorValidacion() }}</div> }
+    <div class="filter-actions"><button type="button" class="btn btn-primary" [disabled]="cargando()" (click)="consultar()"><i class="feather icon-search" aria-hidden="true"></i> Consultar</button><button type="button" class="btn btn-light" (click)="limpiar()">Limpiar filtros</button></div>
+  </section>
+
+  @if (filtrosAplicados(); as aplicados) {
+    <div class="applied-note">Resultados consultados del <strong>{{ aplicados.fechaInicio }}</strong> al <strong>{{ aplicados.fechaFin }}</strong>. @if (filtrosPendientes()) { <span>Hay filtros editados sin aplicar.</span> }</div>
+  }
+  @if (consultado()) {
+    <section class="indicators" aria-label="Indicadores de resultados"><article><span>Total de reservas</span><strong>{{ indicadores().total }}</strong></article><article><span>Confirmadas</span><strong>{{ indicadores().confirmadas }}</strong></article><article><span>Canceladas</span><strong>{{ indicadores().canceladas }}</strong></article><article><span>Participantes confirmados</span><strong>{{ indicadores().participantes }}</strong></article><article><span>Requieren revisión</span><strong>{{ indicadores().revision }}</strong></article></section>
+  }
+  <section class="results-card" aria-label="Resultados de reservas">
+    <div class="results-head"><h2>Resultados</h2><div><label>Ordenar por <select [ngModel]="orden()" (ngModelChange)="$event ? ordenar($event) : orden.set('')"><option value="">Orden del servidor</option><option value="fecha">Fecha</option><option value="hora">Hora</option><option value="servicio">Servicio</option><option value="habitacion">Habitación</option><option value="participantes">Participantes</option><option value="estado">Estado</option></select></label><button type="button" class="btn btn-light btn-sm" [disabled]="!orden()" (click)="toggleDireccion()" [attr.aria-label]="direccion() === 'asc' ? 'Orden descendente' : 'Orden ascendente'"><i class="feather" [ngClass]="direccion() === 'asc' ? 'icon-arrow-up' : 'icon-arrow-down'" aria-hidden="true"></i></button></div></div>
+    @if (cargando()) { <div class="result-state" role="status">Consultando reservas...</div> }
+    @if (error()) { <div class="result-state result-error" role="alert">{{ error() }} <button type="button" class="btn btn-outline-primary btn-sm" (click)="consultar()">Reintentar</button></div> }
+    @if (consultado() && !cargando()) {
+      @if (!resultados().length) { <div class="result-state">No hay reservas para los filtros aplicados.</div> }
+      @else {
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Horario</th><th>Servicio</th><th>Habitación</th><th>Nombre de reserva</th><th>Participantes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          @for (item of filasPagina(); track trackReserva($index, item)) {
+            <tr><td>{{ item.fechaActividad }}</td><td>{{ item.horaInicio }} – {{ item.horaFin }}</td><td>{{ item.nombreServicio }}</td><td>{{ item.numHabitacion || '—' }}</td><td><strong>{{ item.nombreReserva }}</strong><small>Reserva {{ item.codReserva }}</small>@if (item.habitacionModificada) { <span class="flag">Habitación modificada</span> } @if (item.requiereRevision) { <span class="flag warning">Requiere revisión</span> }</td><td>{{ item.participantes }}</td><td><span class="status" [class.cancelled]="item.estadoReserva === 'CAN'">{{ item.estadoReservaDescripcion || item.estadoReserva }}</span></td><td class="actions"><button type="button" class="btn btn-outline-primary btn-sm" (click)="abrirDetalle(item.idReserva)">Detalle</button><button type="button" class="btn btn-light btn-sm" (click)="abrirHistorial(item.idReserva)">Historial</button></td></tr>
+          }
+        </tbody></table></div>
+        <div class="pagination"><span>{{ resultados().length }} registros · Página {{ pagina() }} de {{ totalPaginas() }}</span><div><label>Por página <select [ngModel]="tamanoPagina()" (ngModelChange)="cambiarTamano($event)"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label><button type="button" class="btn btn-light btn-sm" [disabled]="pagina() <= 1" (click)="irPagina(pagina() - 1)">Anterior</button><button type="button" class="btn btn-light btn-sm" [disabled]="pagina() >= totalPaginas()" (click)="irPagina(pagina() + 1)">Siguiente</button></div></div>
+      }
+    }
+  </section>
+</div>
+<app-actividad-reserva-detalle [open]="detalleId() !== null" [idReserva]="detalleId()" (closed)="detalleId.set(null)" (history)="abrirHistorialDesdeDetalle($event)"></app-actividad-reserva-detalle>
+<app-actividad-reserva-historial [open]="historialId() !== null" [idReserva]="historialId()" [motivoCancelacion]="motivoHistorial()" (closed)="historialId.set(null)"></app-actividad-reserva-historial>
+

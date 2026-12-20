@@ -11,6 +11,7 @@ import { AttendanceDay, AttendanceEmployee, AttendanceImportResult, AttendancePa
 import { AttendanceFileParserService } from './attendance-parser';
 import { AttendancePeriodMode, attendancePeriod, moveAttendancePeriod, periodIntersects } from './attendance-period';
 import { AttendanceExportInput, attendanceExportFileName, buildAttendanceWorkbook } from './attendance-export';
+import { AttendanceDraftConfirmation, AttendanceDraftState, AttendanceDraftStore } from './attendance-draft-store';
 
 interface CalendarCell {
   date: string;
@@ -47,11 +48,13 @@ export class AttendanceControlPageComponent {
   private readonly auth = inject(AuthService);
   private readonly empresaContext = inject(EmpresaContextService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly draftStore = inject(AttendanceDraftStore);
 
   readonly result = signal<AttendanceImportResult | null>(null);
   readonly processing = signal(false);
   readonly exporting = signal(false);
   readonly error = signal('');
+  readonly draftStatus = signal<'saving' | 'saved' | 'error' | ''>('');
   readonly mode = signal<AttendancePeriodMode>('week');
   readonly reference = signal('');
   readonly departmentFilter = signal('');
@@ -74,6 +77,12 @@ export class AttendanceControlPageComponent {
   private nextManualPunchId = 1;
   private importedUser = '';
   private importedCompany = '';
+  private readonly activeUser = signal('');
+  private attemptedScope = '';
+  private restoreGeneration = 0;
+  private persistEnabled = false;
+  private persistQueue: Promise<void> = Promise.resolve();
+  private sourceSavedScope = '';
 
   readonly period = computed(() => (this.reference() ? attendancePeriod(this.reference(), this.mode()) : null));
   readonly departments = computed(() =>
@@ -144,10 +153,40 @@ export class AttendanceControlPageComponent {
   constructor() {
     effect(() => {
       const company = this.empresaContext.empresa()?.MA04_Unidad ?? '';
-      if (this.result() && company !== this.importedCompany) this.clearWithoutPrompt();
+      const user = this.activeUser();
+      if (this.result() && (company !== this.importedCompany || user !== this.importedUser)) {
+        this.persistEnabled = false;
+        this.restoreGeneration++;
+        this.clearWithoutPrompt();
+      }
+      const scope = this.draftScope(user, company);
+      if (scope !== this.attemptedScope) {
+        this.attemptedScope = scope;
+        if (scope && !this.result()) void this.restoreDraft(scope, user, company);
+      }
     });
     this.auth.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
-      if (this.result() && (user?.usuario?.toString() ?? '') !== this.importedUser) this.clearWithoutPrompt();
+      const nextUser = user?.usuario?.toString() ?? '';
+      if (this.result() && nextUser !== this.importedUser) {
+        this.persistEnabled = false;
+        this.restoreGeneration++;
+        this.clearWithoutPrompt();
+      }
+      this.activeUser.set(nextUser);
+    });
+    effect(() => {
+      this.result();
+      this.mode();
+      this.reference();
+      this.departmentFilter();
+      this.employeeFilter();
+      this.statusFilter();
+      this.collapsedDepartments();
+      this.punchEdits();
+      this.manualPunches();
+      this.summaryOpen();
+      this.selectedDay();
+      if (this.persistEnabled) void this.queueDraftSave(false);
     });
   }
 
@@ -156,6 +195,7 @@ export class AttendanceControlPageComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file || this.processing()) return;
+    this.restoreGeneration++;
     const importUser = this.auth.getCurrentUser()?.usuario?.toString() ?? '';
     const importCompany = this.empresaContext.empresa()?.MA04_Unidad ?? '';
     this.error.set('');
@@ -178,6 +218,7 @@ export class AttendanceControlPageComponent {
       if (!this.sameIdentity(importUser, importCompany)) return;
       this.importedUser = importUser;
       this.importedCompany = importCompany;
+      this.persistEnabled = false;
       this.sourceParsed = parsed;
       this.sourceFileName = file.name;
       this.sourceFileSize = file.size;
@@ -193,10 +234,18 @@ export class AttendanceControlPageComponent {
       this.selectedDay.set(null);
       this.summaryOpen.set(false);
       this.collapsedDepartments.set(new Set());
+      await this.queueDraftSave(true);
+      this.persistEnabled = true;
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'No fue posible procesar el CSV.');
     } finally {
       this.processing.set(false);
+      if (!this.result()) {
+        const user = this.activeUser();
+        const company = this.empresaContext.empresa()?.MA04_Unidad ?? '';
+        const scope = this.draftScope(user, company);
+        if (scope) void this.restoreDraft(scope, user, company);
+      }
     }
   }
 
@@ -210,7 +259,12 @@ export class AttendanceControlPageComponent {
       confirmButtonText: 'Limpiar',
       cancelButtonText: 'Cancelar'
     });
-    if (confirmation.isConfirmed) this.clearWithoutPrompt();
+    if (confirmation.isConfirmed) {
+      const scope = this.draftScope(this.importedUser, this.importedCompany);
+      this.persistEnabled = false;
+      if (!scope || await this.queueDraftClear(scope)) this.clearWithoutPrompt();
+      else this.persistEnabled = true;
+    }
   }
 
   async exportExcel(): Promise<void> {
@@ -509,15 +563,7 @@ export class AttendanceControlPageComponent {
   }
   private refreshAdjustedResult(changedDay: AttendanceDay): void {
     if (!this.sourceParsed) return;
-    const edits = this.punchEdits();
-    const punches = this.sourceParsed.punches
-      .filter((punch) => !edits.get(punch.id)?.excluded)
-      .map((punch) => {
-        const time = edits.get(punch.id)?.time;
-        return time ? { ...punch, time, timestamp: `${punch.date} ${time}` } : punch;
-      });
-    punches.push(...this.manualPunches().values());
-    const next = this.analyzer.analyze({ ...this.sourceParsed, punches }, this.sourceFileName, this.sourceFileSize);
+    const next = this.analyzeAdjusted();
     const previousDays = new Map(this.result()?.days.map((day) => [`${day.employeeCode}\u001f${day.date}`, day]) ?? []);
     const changedKey = `${changedDay.employeeCode}\u001f${changedDay.date}`;
     const days = next.days.map((day) => {
@@ -555,6 +601,133 @@ export class AttendanceControlPageComponent {
     return day.issues.every((entry) => entry.code === 'MULTIPLE_PUNCHES' || entry.code === 'LONG_INTERVAL')
       ? 'INTERPRETABLE' : 'REVIEW_REQUIRED';
   }
+  private draftScope(user: string, company: string): string {
+    return user && company ? JSON.stringify([user, company]) : '';
+  }
+  private confirmationBasis(day: AttendanceDay): string {
+    return day.punches.map((punch) => `${punch.id}@${punch.timestamp}`).join('|');
+  }
+  private draftState(): AttendanceDraftState {
+    const confirmations: AttendanceDraftConfirmation[] = [];
+    for (const day of this.result()?.days ?? []) {
+      if (day.confirmedWorkedSeconds !== null) confirmations.push({
+        employeeCode: day.employeeCode, date: day.date, kind: 'SPLIT_SHIFT',
+        basis: this.confirmationBasis(day), seconds: day.confirmedWorkedSeconds
+      });
+      if (day.confirmedLongInterval && day.elapsedSeconds !== null) confirmations.push({
+        employeeCode: day.employeeCode, date: day.date, kind: 'LONG_INTERVAL',
+        basis: this.confirmationBasis(day), seconds: day.elapsedSeconds
+      });
+    }
+    const selected = this.selectedDay();
+    return {
+      version: 1,
+      punchEdits: [...this.punchEdits()],
+      manualPunches: [...this.manualPunches().values()],
+      nextManualPunchId: this.nextManualPunchId,
+      confirmations,
+      mode: this.mode(),
+      reference: this.reference(),
+      departmentFilter: this.departmentFilter(),
+      employeeFilter: this.employeeFilter(),
+      statusFilter: this.statusFilter(),
+      collapsedDepartments: [...this.collapsedDepartments()],
+      summaryOpen: this.summaryOpen(),
+      selectedDayKey: selected ? `${selected.employeeCode}\u001f${selected.date}` : null
+    };
+  }
+  private queueDraftSave(replaceSource: boolean): Promise<void> {
+    const scope = this.draftScope(this.importedUser, this.importedCompany);
+    const parsed = this.sourceParsed;
+    if (!scope || !parsed || !this.result()) return Promise.resolve();
+    const source = { parsed, fileName: this.sourceFileName, fileSize: this.sourceFileSize };
+    const state = this.draftState();
+    const saveSource = replaceSource || this.sourceSavedScope !== scope;
+    this.draftStatus.set('saving');
+    const write = this.persistQueue.catch(() => undefined).then(() =>
+      saveSource ? this.draftStore.replace(scope, source, state) : this.draftStore.saveState(scope, state)
+    );
+    this.persistQueue = write;
+    return write.then(() => {
+      if (saveSource) this.sourceSavedScope = scope;
+      if (this.draftScope(this.importedUser, this.importedCompany) === scope) this.draftStatus.set('saved');
+    }).catch(() => {
+      if (this.draftScope(this.importedUser, this.importedCompany) === scope) this.draftStatus.set('error');
+    });
+  }
+  private queueDraftClear(scope: string): Promise<boolean> {
+    const write = this.persistQueue.catch(() => undefined).then(() => this.draftStore.clear(scope));
+    this.persistQueue = write;
+    return write.then(() => {
+      if (this.sourceSavedScope === scope) this.sourceSavedScope = '';
+      return true;
+    }).catch(() => {
+      this.draftStatus.set('error');
+      return false;
+    });
+  }
+  private async restoreDraft(scope: string, user: string, company: string): Promise<void> {
+    const generation = ++this.restoreGeneration;
+    try {
+      const draft = await this.draftStore.load(scope);
+      if (!draft || generation !== this.restoreGeneration || !this.sameIdentity(user, company) || this.result() || this.processing()) return;
+      this.persistEnabled = false;
+      this.importedUser = user;
+      this.importedCompany = company;
+      this.sourceParsed = draft.source.parsed;
+      this.sourceSavedScope = scope;
+      this.sourceFileName = draft.source.fileName;
+      this.sourceFileSize = draft.source.fileSize;
+      this.punchEdits.set(new Map(draft.state.punchEdits));
+      this.manualPunches.set(new Map(draft.state.manualPunches.map((punch) => [punch.id, punch])));
+      this.nextManualPunchId = draft.state.nextManualPunchId;
+      const analyzed = this.analyzeAdjusted();
+      const confirmations = new Map(draft.state.confirmations.map((entry) => [`${entry.employeeCode}\u001f${entry.date}\u001f${entry.kind}`, entry]));
+      const days = analyzed.days.map((day) => {
+        const key = `${day.employeeCode}\u001f${day.date}`;
+        const basis = this.confirmationBasis(day);
+        const split = confirmations.get(`${key}\u001fSPLIT_SHIFT`);
+        if (split?.basis === basis && split.seconds === day.estimatedWorkedSeconds) return {
+          ...day, confirmedWorkedSeconds: split.seconds, status: this.splitShiftStatus(day)
+        };
+        const long = confirmations.get(`${key}\u001fLONG_INTERVAL`);
+        if (long?.basis === basis && long.seconds === day.elapsedSeconds && this.hasLongIntervalIssue(day)) return {
+          ...day, confirmedLongInterval: true,
+          status: day.issues.every((entry) => entry.code === 'LONG_INTERVAL') ? 'INTERPRETABLE' as const : 'REVIEW_REQUIRED' as const
+        };
+        return day;
+      });
+      this.result.set({ ...analyzed, days, summary: {
+        ...analyzed.summary,
+        interpretableDays: days.filter((day) => day.status === 'INTERPRETABLE').length,
+        reviewRequiredDays: days.filter((day) => day.status === 'REVIEW_REQUIRED').length
+      } });
+      this.mode.set(draft.state.mode);
+      this.reference.set(draft.state.reference);
+      this.departmentFilter.set(draft.state.departmentFilter);
+      this.employeeFilter.set(draft.state.employeeFilter);
+      this.statusFilter.set(draft.state.statusFilter);
+      this.collapsedDepartments.set(new Set(draft.state.collapsedDepartments));
+      this.summaryOpen.set(draft.state.summaryOpen);
+      this.selectedDay.set(days.find((day) => `${day.employeeCode}\u001f${day.date}` === draft.state.selectedDayKey) ?? null);
+      this.persistEnabled = true;
+      this.draftStatus.set('saved');
+    } catch {
+      if (generation === this.restoreGeneration) this.draftStatus.set('error');
+    }
+  }
+  private analyzeAdjusted(): AttendanceImportResult {
+    const parsed = this.sourceParsed!;
+    const edits = this.punchEdits();
+    const punches = parsed.punches
+      .filter((punch) => !edits.get(punch.id)?.excluded)
+      .map((punch) => {
+        const time = edits.get(punch.id)?.time;
+        return time ? { ...punch, time, timestamp: `${punch.date} ${time}` } : punch;
+      });
+    punches.push(...this.manualPunches().values());
+    return this.analyzer.analyze({ ...parsed, punches }, this.sourceFileName, this.sourceFileSize);
+  }
   private foldText(value: string): string {
     return value
       .trim()
@@ -569,6 +742,7 @@ export class AttendanceControlPageComponent {
     );
   }
   private clearWithoutPrompt(): void {
+    this.persistEnabled = false;
     this.importedUser = '';
     this.importedCompany = '';
     this.sourceParsed = null;
@@ -584,6 +758,7 @@ export class AttendanceControlPageComponent {
     this.result.set(null);
     this.reference.set('');
     this.error.set('');
+    this.draftStatus.set('');
     this.selectedDay.set(null);
     this.summaryOpen.set(false);
     this.resetFilters();
