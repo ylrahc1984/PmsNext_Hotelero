@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormControl, FormGroup } from '@angular/forms';
 import { distinctUntilChanged, finalize } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +32,7 @@ export class ProductoListComponent implements OnInit {
   private readonly productoService = inject(ProductoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly filtrosForm: FormGroup<ProductoFiltrosForm> = this.fb.group({
     linea: this.fb.control('', { nonNullable: true }),
@@ -69,10 +70,13 @@ export class ProductoListComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.restoreFiltersFromUrl();
     this.disableCategoriaControl();
     this.loadLineas();
     this.setupLineaWatcher();
-    this.onBuscar();
+    const linea = this.normalizeValue(this.filtrosForm.controls.linea.value);
+    if (linea) this.loadCategorias(linea);
+    this.loadProductos(this.pageNumber, this.pageSize);
   }
 
   onBuscar(): void {
@@ -123,12 +127,60 @@ export class ProductoListComponent implements OnInit {
     return this.isProductoActivo(producto) ? 'bg-success' : 'bg-secondary';
   }
 
+  esProductoCompuesto(producto: Producto): boolean {
+    return (producto.MAC02_Localizacion || '').trim().toUpperCase() === 'S';
+  }
+
+  editarReceta(producto: Producto): void {
+    const codigo = producto.MAC02_CodProducto?.trim();
+    if (!this.esProductoCompuesto(producto) || !codigo) return;
+    this.router.navigate(['/catalogos/servicios/editar', codigo], {
+      queryParams: { returnTo: this.buildReturnUrl() }
+    });
+  }
+
+  nuevoProducto(): void {
+    this.router.navigate(['/compras/producto-form'], {
+      queryParams: { returnTo: this.buildReturnUrl() }
+    });
+  }
+
+  private buildReturnUrl(): string {
+    const filtros = this.filtrosForm.getRawValue();
+    return this.router.createUrlTree([this.router.url.split('?')[0]], {
+      queryParams: {
+        linea: filtros.linea,
+        categoria: filtros.categoria,
+        nomProducto: filtros.nomProducto,
+        codigoBarra: filtros.codigoBarra,
+        pageNumber: this.pageNumber,
+        pageSize: this.pageSize
+      }
+    }).toString();
+  }
+
+  private restoreFiltersFromUrl(): void {
+    const params = this.route.snapshot.queryParamMap;
+    this.filtrosForm.patchValue({
+      linea: params.get('linea') ?? '',
+      categoria: params.get('categoria') ?? '',
+      nomProducto: params.get('nomProducto') ?? '',
+      codigoBarra: params.get('codigoBarra') ?? ''
+    }, { emitEvent: false });
+    const pageSize = Number(params.get('pageSize'));
+    if (this.pageSizeOptions.includes(pageSize)) this.pageSize = pageSize;
+    const pageNumber = Number(params.get('pageNumber'));
+    if (Number.isInteger(pageNumber) && pageNumber > 0) this.pageNumber = pageNumber;
+  }
+
   editarProducto(producto: Producto): void {
     const codProducto = (producto.MAC02_CodProducto || '').trim();
     if (!codProducto) {
       return;
     }
-    this.router.navigate(['/compras/producto-form', codProducto]);
+    this.router.navigate(['/compras/producto-form', codProducto], {
+      queryParams: { returnTo: this.buildReturnUrl() }
+    });
   }
 
   eliminarProducto(producto: Producto): void {

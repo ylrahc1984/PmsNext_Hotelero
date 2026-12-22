@@ -1,0 +1,66 @@
+<section class="movimientos-page">
+  <header class="page-heading">
+    <div class="heading-copy">
+      <div class="heading-icon"><i class="feather icon-repeat" aria-hidden="true"></i></div>
+      <div>
+        <h1>Movimientos de almacén</h1>
+        <p>Consulte, registre y administre salidas y traslados de almacén.</p>
+      </div>
+    </div>
+    <button class="btn btn-primary" type="button" (click)="openNew()"><i class="feather icon-plus" aria-hidden="true"></i> Nuevo movimiento</button>
+  </header>
+
+  <section class="surface filters" aria-labelledby="filter-title">
+    <div class="section-heading"><h2 id="filter-title">Filtros de consulta</h2><span>Refine los movimientos por fecha y documento</span></div>
+    <form [formGroup]="filtros" (ngSubmit)="consultar()">
+      <div class="filter-grid">
+        <div class="date-range">
+          <app-pms-date-input label="Desde" formControlName="fechaInicio"></app-pms-date-input>
+          <app-pms-date-input label="Hasta" formControlName="fechaFin"></app-pms-date-input>
+        </div>
+        <div class="field"><label for="tipo-documento">Tipo de documento</label><select id="tipo-documento" class="form-select" formControlName="tipoDocumento"><option value="">Todos</option><option *ngFor="let item of tiposDocumento" [value]="item.codigo">{{ item.codigo }} · {{ item.nombre }}</option><option *ngIf="tipoDocumentoFiltroHistorico" [value]="tipoDocumentoFiltroHistorico">{{ tipoDocumentoFiltroHistorico }}</option></select></div>
+        <div class="field"><label for="numero-documento">Número de documento</label><input id="numero-documento" class="form-control" formControlName="numeroDocumento" maxlength="10" placeholder="Número (opcional)"></div>
+        <div class="field"><label for="almacen-origen">Almacén origen</label><select id="almacen-origen" class="form-select" formControlName="almacenOrigen"><option value="">Todos los almacenes</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} ({{ item.CAC05_CodAlmacen }})</option></select></div>
+        <div class="field"><label for="almacen-destino">Almacén destino</label><select id="almacen-destino" class="form-select" formControlName="almacenDestino"><option value="">Todos los almacenes</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} ({{ item.CAC05_CodAlmacen }})</option></select></div>
+        <div class="filter-actions"><button class="btn btn-primary" type="submit" [disabled]="cargandoFecha || consultando"><span *ngIf="consultando" class="spinner-border spinner-border-sm" aria-hidden="true"></span><i *ngIf="!consultando" class="feather icon-search" aria-hidden="true"></i> Consultar</button><button class="btn btn-outline-secondary" type="button" (click)="limpiar()" [disabled]="cargandoFecha">Limpiar</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="surface results" aria-labelledby="results-title">
+    <div class="section-heading results-heading"><div><h2 id="results-title">Movimientos encontrados</h2><span>{{ movimientos.length }} registros</span></div><span *ngIf="consultando" class="loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando</span></div>
+    <div *ngIf="error" class="alert alert-danger mx-3 mt-3" role="alert">{{ error }}</div>
+    <div *ngIf="cargandoFecha" class="state"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando consulta con la fecha operativa…</div>
+    <div *ngIf="!cargandoFecha && !consultando && consultado && !error && !movimientos.length" class="state"><i class="feather icon-inbox" aria-hidden="true"></i><strong>Sin movimientos en este rango</strong><span>Ajuste los filtros y vuelva a consultar.</span></div>
+    <div *ngIf="!cargandoFecha && !consultando && !consultado && !error" class="state">Seleccione los filtros para consultar movimientos.</div>
+    <div *ngIf="!cargandoFecha && movimientos.length" class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr>
+          <th><button type="button" (click)="sort('numeroDocumento')">Documento <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('fecha')">Fecha <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('tipoDocumento')">Tipo de documento <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('documentoGuia')">Documento de referencia <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('descripcion')">Descripción <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('personaRecibe')">Persona que recibe <i class="feather icon-chevrons-down"></i></button></th>
+          <th class="amount"><button type="button" (click)="sort('total')">Total <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('numeroAsiento')">Asiento contable <i class="feather icon-chevrons-down"></i></button></th>
+          <th><button type="button" (click)="sort('operador')">Operador <i class="feather icon-chevrons-down"></i></button></th>
+          <th class="actions-col">Acciones</th>
+        </tr></thead>
+        <tbody><tr *ngFor="let item of visibles">
+          <td><strong class="doc-number">{{ item.numeroDocumento }}</strong></td>
+          <td>{{ item.fecha ? (item.fecha | date:'dd/MM/yyyy') : '—' }}</td>
+          <td>{{ item.tipoDocumento || '—' }}</td>
+          <td>{{ item.documentoGuia || '—' }}</td>
+          <td class="description" [title]="item.descripcion || ''">{{ item.descripcion || '—' }}</td>
+          <td>{{ item.personaRecibe || '—' }}</td>
+          <td class="amount">{{ item.total == null ? '—' : (item.total | number:'1.2-2') }}</td>
+          <td>{{ item.numeroAsiento || '—' }}</td>
+          <td>{{ item.operador || '—' }}</td>
+          <td><div class="row-actions"><button type="button" title="Visualizar" aria-label="Visualizar movimiento" (click)="open(item, 'ver')"><i class="feather icon-eye"></i></button><button type="button" title="Editar" aria-label="Editar movimiento" (click)="open(item, 'editar')"><i class="feather icon-edit-2"></i></button><button type="button" title="Imprimir hoja" [attr.aria-label]="'Imprimir movimiento ' + item.tipoDocumento + ' ' + item.numeroDocumento" [disabled]="!!imprimiendoId" (click)="imprimir(item)"><span *ngIf="imprimiendoId === item.tipoDocumento + '/' + item.numeroDocumento" class="spinner-border spinner-border-sm" aria-hidden="true"></span><i *ngIf="imprimiendoId !== item.tipoDocumento + '/' + item.numeroDocumento" class="feather icon-printer"></i></button><button type="button" title="Anular" [attr.aria-label]="'Anular movimiento ' + item.tipoDocumento + ' ' + item.numeroDocumento" [disabled]="!!anulandoId" (click)="anular(item)"><span *ngIf="anulandoId === item.tipoDocumento + '/' + item.numeroDocumento" class="spinner-border spinner-border-sm" aria-hidden="true"></span><i *ngIf="anulandoId !== item.tipoDocumento + '/' + item.numeroDocumento" class="feather icon-trash-2"></i></button></div></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <footer *ngIf="movimientos.length" class="pager"><span>Mostrando {{ start }}–{{ end }} de {{ movimientos.length }} movimientos</span><div class="pager-controls"><label for="page-size">Registros por página</label><select id="page-size" class="form-select form-select-sm" [value]="pageSize" #size (change)="changePageSize(size.value)"><option *ngFor="let option of pageSizes" [value]="option">{{ option }}</option></select><span>Página {{ page }} de {{ totalPages }}</span><button type="button" aria-label="Página anterior" [disabled]="page === 1" (click)="changePage(-1)"><i class="feather icon-chevron-left"></i></button><button type="button" aria-label="Página siguiente" [disabled]="page === totalPages" (click)="changePage(1)"><i class="feather icon-chevron-right"></i></button></div></footer>
+  </section>
+</section>

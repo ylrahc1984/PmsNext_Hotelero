@@ -507,7 +507,11 @@ export class ProductoFormComponent implements OnInit {
   }
 
   private goBack(): void {
-    this.router.navigate(['/compras/producto-list']);
+    const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+    const listRoute = (returnTo === '/compras/producto-list' || returnTo?.startsWith('/compras/producto-list?')) && !returnTo.includes('\\')
+      ? returnTo
+      : '/compras/producto-list';
+    this.router.navigateByUrl(listRoute);
   }
 
   private inventarioValidator(control: AbstractControl): ValidationErrors | null {

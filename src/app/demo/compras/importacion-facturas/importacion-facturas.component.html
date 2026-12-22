@@ -1,0 +1,206 @@
+<main class="import-station">
+  <header class="page-heading"><span class="eyebrow">Compras / Facturas electrónicas</span>
+    <h1>Importar factura XML</h1>
+  </header>
+  <section *ngIf="!invoice" class="upload-card" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)" [class.dragging]="dragging">
+    <h2>Cargar factura electrónica</h2>
+    <p>Seleccione o arrastre un archivo XML de factura electrónica.</p>
+    <label class="btn btn-primary" for="xml-file">Seleccionar XML</label><input id="xml-file" type="file"
+      accept=".xml,text/xml,application/xml" (change)="onFileInput($event)" [disabled]="busy">
+    <p *ngIf="busy" role="status">Leyendo factura…</p>
+    <p *ngIf="error" class="alert-inline" role="alert">{{ error }}</p>
+  </section>
+  <ng-container *ngIf="invoice as doc">
+    <section class="document-card" aria-label="Documento y resumen económico">
+      <div class="document-info">
+        <div class="section-heading">
+          <div><span class="eyebrow">Documento cargado</span>
+            <h2 [title]="doc.fileName">{{ doc.issuer.name }}</h2>
+          </div><label class="change-file" for="replace-xml">Cambiar archivo</label><input id="replace-xml" type="file"
+            accept=".xml,text/xml,application/xml" (change)="onFileInput($event)" [disabled]="busy">
+        </div>
+        <dl class="document-details">
+          <div>
+            <dt>Identificación fiscal</dt>
+            <dd>{{ doc.issuer.identification }}</dd>
+          </div>
+          <div>
+            <dt>Versión XML</dt>
+            <dd>{{ doc.version }}</dd>
+          </div>
+          <div class="wide">
+            <dt>Consecutivo</dt>
+            <dd class="mono" [title]="doc.consecutive">{{ doc.consecutive }}</dd>
+          </div>
+          <div>
+            <dt>Emisión</dt>
+            <dd>{{ doc.issuedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+          <div>
+            <dt>Condición</dt>
+            <dd>{{ saleConditionLabel }}</dd>
+          </div>
+          <div>
+            <dt>Moneda</dt>
+            <dd>{{ doc.currency }}</dd>
+          </div>
+        </dl>
+        <div class="supplier-row"><label for="supplier-select">Proveedor local</label>
+          <select id="supplier-select" class="form-control" [ngModel]="supplier?.codProveedor || ''"
+            (ngModelChange)="chooseSupplierByCode($event)" [disabled]="supplierBusy || relationBusy">
+            <option value="">Seleccionar proveedor</option>
+            <option *ngFor="let item of suppliers" [value]="item.codProveedor">{{ item.codProveedor }} · {{
+              item.nombreProveedor }}</option>
+          </select><button type="button" class="link-button" (click)="supplierSearchOpen = !supplierSearchOpen">{{
+            supplierSearchOpen ? 'Cerrar búsqueda' : 'Buscar otro' }}</button>
+        </div>
+        <form *ngIf="supplierSearchOpen" class="supplier-search" (ngSubmit)="searchSupplier()"><input
+            class="form-control" name="supplierQuery" [(ngModel)]="supplierQuery" placeholder="Nombre o identificación"
+            aria-label="Buscar proveedor"><button class="btn btn-outline-primary" type="submit"
+            [disabled]="supplierSearchBusy">Buscar</button>
+          <div class="supplier-results" *ngIf="supplierResults.length"><button type="button"
+              *ngFor="let item of supplierResults" (click)="chooseManualSupplier(item)">{{ item.codigo }} · {{
+              item.descripcion }}</button></div>
+        </form>
+        <p *ngIf="supplierError" class="alert-inline" role="alert">{{ supplierError }}</p>
+        <p *ngIf="relationError" class="alert-inline" role="alert">{{ relationError }} <button class="link-button"
+            type="button" (click)="retryRelations()">Reintentar</button></p>
+      </div>
+      <div class="economic-info">
+        <div class="section-heading">
+          <div><span class="eyebrow">Resumen económico</span>
+            <h2>Importes del XML</h2>
+          </div><span class="xml-status" [class.xml-status--error]="!xmlConciliated">{{ xmlConciliated ? 'XML
+            conciliado' : 'XML con diferencias' }}</span>
+        </div>
+        <dl class="amount-list">
+          <div>
+            <dt>Bruto</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.gross, 2, 2) }}</dd>
+          </div>
+          <div>
+            <dt>Descuentos</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.discounts, 2, 2) }}</dd>
+          </div>
+          <div>
+            <dt>Venta neta</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.net, 2, 2) }}</dd>
+          </div>
+          <div>
+            <dt>Impuestos</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.tax, 2, 2) }}</dd>
+          </div>
+          <div *ngIf="exonerationTotal !== '0.0000'">
+            <dt>Exoneraciones</dt>
+            <dd>{{ currencySymbol }} {{ format(exonerationTotal, 2, 2) }}</dd>
+          </div>
+          <div *ngIf="hasOtherCharges">
+            <dt>Otros cargos</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.other, 2, 2) }}</dd>
+          </div>
+          <div class="amount-total">
+            <dt>Total factura</dt>
+            <dd>{{ currencySymbol }} {{ format(doc.summary.total, 2, 2) }}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+    <section class="work-area" aria-label="Productos de la factura">
+      <div class="toolbar">
+        <label class="warehouse-control" for="warehouse-select"><span>Almacén</span><select id="warehouse-select"
+            class="form-control" [ngModel]="warehouse" (ngModelChange)="warehouse = $event; prepared = null">
+            <option value="">Seleccione almacén</option>
+            <option *ngFor="let item of warehouses" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_CodAlmacen }} · {{
+              item.CAC05_NomAlmacen }}</option>
+          </select></label>
+        <label class="filter-control" for="line-search"><span>Buscar</span><input id="line-search" class="form-control"
+            [(ngModel)]="search" placeholder="Código o producto"></label>
+        <div class="counts" aria-live="polite"><span>{{ lines.length }} productos</span><span class="ready-count">{{
+            readyCount }} listos</span><span class="pending-count">{{ pendingCount }} pendientes</span></div>
+        <label class="pending-filter"><input type="checkbox" [(ngModel)]="onlyPending"> Solo pendientes</label>
+      </div>
+      <div class="table-scroll">
+        <table class="product-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Código proveedor</th>
+              <th>Producto proveedor</th>
+              <th>Producto PMSNext</th>
+              <th class="num">Cantidad XML</th>
+              <th class="num">Cantidad local</th>
+              <th>Unidad local</th>
+              <th class="num">Costo unitario</th>
+              <th class="num">Total línea</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody><ng-container *ngFor="let line of filteredLines">
+              <tr>
+                <td>{{ line.source.number }}</td>
+                <td class="mono" [title]="line.source.commercialCodes.join(', ')">{{ line.source.commercialCodes.join(',
+                  ') || '—' }}</td>
+                <td class="product-name" [title]="line.source.description">{{ line.source.description }}</td>
+                <td class="local-product">
+                  <div *ngIf="line.localCode; else missingProduct" class="product-selection"><span
+                      [title]="line.localName">{{ line.localName
+                      }}</span><button type="button" class="mini-action" (click)="openProductSearch(line)"
+                      aria-label="Cambiar producto" title="Cambiar producto">✎</button><button type="button"
+                      class="mini-action" (click)="clearProduct(line)" aria-label="Limpiar producto"
+                      title="Limpiar producto">×</button></div><ng-template #missingProduct><button type="button"
+                      class="search-product" (click)="openProductSearch(line)">Buscar producto…</button></ng-template>
+                </td>
+                <td class="num">{{ format(line.source.quantity, 4) }} <span class="unit-muted">{{ line.source.unit
+                    }}</span></td>
+                <td class="num"><input class="quantity-input"
+                    [class.quantity-input--pending]="line.status === 'PENDIENTE' && !!line.localCode" type="text"
+                    inputmode="decimal" [ngModel]="line.quantityInput" (ngModelChange)="editQuantity(line, $event)"
+                    [ngModelOptions]="{standalone:true}" [disabled]="!line.localCode" [title]="quantityError(line)"
+                    [attr.aria-label]="'Cantidad local, línea ' + line.source.number"
+                    [attr.aria-invalid]="line.status === 'PENDIENTE' && !!line.localCode" placeholder="Cantidad"></td>
+                <td>{{ line.localUnit || '—' }}</td>
+                <td class="num">{{ format(line.localUnitPrice, 6) }}</td>
+                <td class="num">{{ currencySymbol }} {{ format(line.source.total, 2, 2) }}</td>
+                <td><span class="line-status" [class.line-status--ready]="line.status === 'LISTO'">{{ line.status ===
+                    'LISTO' ? 'Listo' : 'Pendiente' }}</span></td>
+              </tr>
+              <tr *ngIf="productSearchLine === line" class="search-row">
+                <td colspan="10">
+                  <form class="inline-product-search" (ngSubmit)="searchProduct()"><input class="form-control"
+                      name="productQuery" [(ngModel)]="productQuery" placeholder="Buscar por código o nombre"
+                      aria-label="Buscar producto local"><button class="btn btn-outline-primary" type="submit"
+                      [disabled]="productSearchBusy">Buscar</button><button class="link-button" type="button"
+                      (click)="closeProductSearch()">Cerrar</button></form>
+                  <p *ngIf="productError" class="alert-inline" role="alert">{{ productError }}</p>
+                  <div *ngIf="productResults.length" class="product-results"><button type="button"
+                      *ngFor="let product of productResults" (click)="chooseProduct(line, product)">{{
+                      product.MAC02_CodProducto }} · {{ product.MAC02_NomProducto }} <small>{{ product.MAC02_UnmProdu
+                        }}</small></button></div>
+                </td>
+              </tr>
+            </ng-container></tbody>
+        </table>
+        <p *ngIf="!filteredLines.length" class="empty-lines">No hay productos para este filtro.</p>
+      </div>
+    </section>
+    <footer class="station-footer">
+      <div class="footer-messages">
+        <p *ngFor="let message of blockers" class="alert-inline">{{ message }}</p><button *ngIf="economicBlockers"
+          type="button" class="link-button" (click)="detailsOpen = !detailsOpen">{{ detailsOpen ? 'Ocultar detalle
+          técnico' : 'Ver detalle técnico' }}</button>
+        <div *ngIf="detailsOpen && economicBlockers" class="technical-detail">
+          <p *ngFor="let issue of economicAudit.xmlIssues" [hidden]="issue.severity !== 'BLOQUEANTE'">{{ issue.message
+            }}</p>
+          <p *ngFor="let issue of economicAudit.compatibilityIssues" [hidden]="issue.severity !== 'BLOQUEANTE'">{{
+            issue.message }}</p>
+        </div>
+        <p *ngIf="prepared" class="prepared" role="status">Borrador preparado en memoria. Aún no se ha registrado la
+          compra.</p>
+      </div>
+      <div class="footer-actions"><button type="button" class="btn btn-outline-secondary"
+          (click)="cancel()">Cancelar</button><button type="button" class="btn btn-primary" (click)="prepare()"
+          [disabled]="blockers.length > 0 || busy || relationBusy">Cargar a compras</button></div>
+    </footer>
+  </ng-container>
+</main>

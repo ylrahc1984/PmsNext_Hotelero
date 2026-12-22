@@ -1,24 +1,27 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, inject } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { catchError, finalize } from 'rxjs/operators';
 import { firstValueFrom, of } from 'rxjs';
 import Swal from 'sweetalert2';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 
 import { AuthService } from 'src/app/core/services/auth.service';
 import { SharedModule } from 'src/app/theme/shared/shared.module';
-import { RecepcionFacturasService } from './recepcion-facturas.service';
+import { CompraFacturaFilters, RecepcionFacturasService } from './recepcion-facturas.service';
 import { CompraFactura } from './interfaces/CompraFactura.interface';
 import { CompraFacturaResponse } from './interfaces/CompraFacturaResponse.interface';
 import { ComprasServiciosService } from './nueva-compra-servicios/compras-servicios.service';
 import { ComprasService } from './compras.service';
+import { ProveedorService, ProveedorUI } from '../proveedores/proveedor.service';
 
 interface RecepcionFacturasFiltroForm {
   fechaInicio: FormControl<string>;
   fechaFinal: FormControl<string>;
   proveedor: FormControl<string>;
+  codProve: FormControl<string>;
   numeroFactura: FormControl<string>;
   tipoDocumento: FormControl<string>;
 }
@@ -32,21 +35,40 @@ type TipoDocumento = 'CMP' | 'SRV';
   styleUrls: ['./recepcion-facturas.component.scss']
 })
 export class RecepcionFacturasComponent implements OnInit {
+  @ViewChild('proveedorModal') private proveedorModal!: TemplateRef<unknown>;
+  private static readonly FILTERS_STORAGE_KEY = 'recepcionFacturas.filtros.v1';
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly facturasService = inject(RecepcionFacturasService);
   private readonly comprasServiciosService = inject(ComprasServiciosService);
   private readonly comprasService = inject(ComprasService);
   private readonly router = inject(Router);
+  private readonly modalService = inject(NgbModal);
+  private readonly proveedorService = inject(ProveedorService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly initialDateRange = this.currentMonthRange();
+  private proveedorModalRef?: NgbModalRef;
 
   readonly filtrosForm: FormGroup<RecepcionFacturasFiltroForm> = this.fb.group({
-    fechaInicio: this.fb.control(''),
-    fechaFinal: this.fb.control(''),
+    fechaInicio: this.fb.control(this.initialDateRange.fechaInicio),
+    fechaFinal: this.fb.control(this.initialDateRange.fechaFinal),
     proveedor: this.fb.control(''),
+    codProve: this.fb.control(''),
     numeroFactura: this.fb.control(''),
     tipoDocumento: this.fb.control('')
   });
+
+  readonly proveedorSearchForm = this.fb.group({
+    codigo: this.fb.control(''),
+    descripcion: this.fb.control('')
+  });
+  proveedores: ProveedorUI[] = [];
+  proveedoresLoading = false;
+  proveedorError = '';
+  proveedorPage = 1;
+  proveedorPageSize = 10;
+  proveedorTotalPages = 1;
+  proveedorTotalRegistros = 0;
 
   readonly tiposDocumento = [
     { value: '', label: 'Todos' },
@@ -68,7 +90,47 @@ export class RecepcionFacturasComponent implements OnInit {
   readonly pageSizeOptions = [10, 20, 50];
 
   ngOnInit(): void {
+    this.restoreFilters();
     this.loadFacturas();
+  }
+
+  openProveedorModal(): void {
+    this.proveedorSearchForm.reset({ codigo: '', descripcion: '' });
+    this.proveedorPage = 1;
+    this.proveedorModalRef = this.modalService.open(this.proveedorModal, { size: 'lg', centered: true, scrollable: true });
+    this.buscarProveedores();
+  }
+
+  buscarProveedores(page = 1): void {
+    this.proveedoresLoading = true;
+    this.proveedorError = '';
+    const search = this.proveedorSearchForm.getRawValue();
+    this.proveedorService.getProveedores(page, this.proveedorPageSize,
+      this.normalizeValue(search.codigo), this.normalizeValue(search.descripcion))
+      .pipe(finalize(() => { this.proveedoresLoading = false; }), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.proveedores = response.data;
+          this.proveedorPage = response.paginaActual;
+          this.proveedorTotalPages = response.totalPages;
+          this.proveedorTotalRegistros = response.totalRegistros;
+        },
+        error: () => {
+          this.proveedores = [];
+          this.proveedorError = 'No se pudieron cargar los proveedores.';
+        }
+      });
+  }
+
+  seleccionarProveedor(proveedor: ProveedorUI): void {
+    this.filtrosForm.patchValue({ proveedor: proveedor.descripcion, codProve: proveedor.codigo });
+    this.proveedorModalRef?.close();
+    this.applyFilters();
+  }
+
+  limpiarProveedor(): void {
+    this.filtrosForm.patchValue({ proveedor: '', codProve: '' });
+    this.applyFilters();
   }
 
   applyFilters(): void {
@@ -78,9 +140,9 @@ export class RecepcionFacturasComponent implements OnInit {
 
   resetFilters(): void {
     this.filtrosForm.reset({
-      fechaInicio: '',
-      fechaFinal: '',
+      ...this.currentMonthRange(),
       proveedor: '',
+      codProve: '',
       numeroFactura: '',
       tipoDocumento: ''
     });
@@ -109,6 +171,10 @@ export class RecepcionFacturasComponent implements OnInit {
       return;
     }
     this.router.navigate(['/compras/recepcion-facturas/nueva-compra-servicios']);
+  }
+
+  importarXml(): void {
+    this.router.navigate(['/compras/importacion-facturas']);
   }
 
   verDetalle(factura: CompraFactura): void {
@@ -269,6 +335,7 @@ export class RecepcionFacturasComponent implements OnInit {
   }
 
   private loadFacturas(): void {
+    this.persistFilters();
     this.isLoading = true;
     this.errorMessage = '';
 
@@ -302,27 +369,43 @@ export class RecepcionFacturasComponent implements OnInit {
       });
   }
 
-  private buildFilters(): {
-    Modo: number;
-    fechaInicio?: string;
-    fechaFinal?: string;
-    proveedor?: string;
-    numeroFactura?: string;
-    tipoDocumento?: string;
-    pageNumber: number;
-    pageSize: number;
-  } {
+  private buildFilters(): CompraFacturaFilters {
     const raw = this.filtrosForm.getRawValue();
     return {
       Modo: 1,
       fechaInicio: this.normalizeValue(raw.fechaInicio),
       fechaFinal: this.normalizeValue(raw.fechaFinal),
-      proveedor: this.normalizeValue(raw.proveedor),
+      codProve: this.normalizeValue(raw.codProve),
       numeroFactura: this.normalizeValue(raw.numeroFactura),
       tipoDocumento: this.normalizeValue(raw.tipoDocumento),
       pageNumber: this.pageNumber,
       pageSize: this.pageSize
     };
+  }
+
+  private persistFilters(): void {
+    try {
+      sessionStorage.setItem(this.filtersStorageKey(), JSON.stringify({
+        ...this.filtrosForm.getRawValue(), pageNumber: this.pageNumber, pageSize: this.pageSize
+      }));
+    } catch { /* La búsqueda sigue funcionando si el navegador bloquea el almacenamiento. */ }
+  }
+
+  private restoreFilters(): void {
+    try {
+      const saved = sessionStorage.getItem(this.filtersStorageKey());
+      if (!saved) return;
+      const state = JSON.parse(saved) as Record<string, unknown>;
+      const value = (key: string): string => typeof state[key] === 'string' ? state[key] as string : '';
+      this.filtrosForm.patchValue({
+        fechaInicio: value('fechaInicio'), fechaFinal: value('fechaFinal'),
+        proveedor: value('proveedor'), codProve: value('codProve'),
+        numeroFactura: value('numeroFactura'), tipoDocumento: value('tipoDocumento')
+      }, { emitEvent: false });
+      if (this.pageSizeOptions.includes(Number(state['pageSize']))) this.pageSize = Number(state['pageSize']);
+      const pageNumber = Number(state['pageNumber']);
+      if (Number.isInteger(pageNumber) && pageNumber > 0) this.pageNumber = pageNumber;
+    } catch { /* Se usan los filtros iniciales si el estado guardado no es válido. */ }
   }
 
   private updateRange(): void {
@@ -341,6 +424,18 @@ export class RecepcionFacturasComponent implements OnInit {
     }
     const trimmed = value.trim();
     return trimmed ? trimmed : undefined;
+  }
+
+  private currentMonthRange(): { fechaInicio: string; fechaFinal: string } {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return { fechaInicio: `${year}-${month}-01`, fechaFinal: `${year}-${month}-${day}` };
+  }
+
+  private filtersStorageKey(): string {
+    return `${RecepcionFacturasComponent.FILTERS_STORAGE_KEY}.${this.getOperador()}`;
   }
 
   private normalizeTipo(value?: string): string {

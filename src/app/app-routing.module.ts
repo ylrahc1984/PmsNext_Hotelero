@@ -499,8 +499,8 @@ const routes: Routes = [
       {
         path: 'puntos-venta',
         data: { breadcrumbTrail: [
-          { title: 'Restaurante' },
-          { title: 'Facturación Restaurante' }
+          { title: 'Punto de Venta' },
+          { title: 'POS · Centros de Consumo' }
         ] },
         loadComponent: () =>
           import('./demo/restaurante/restaurant-punto-venta/restaurant-punto-venta.component').then(
@@ -510,8 +510,8 @@ const routes: Routes = [
       {
         path: 'dashboard/:codPuntoVenta',
         data: { breadcrumbTrail: [
-          { title: 'Restaurante', url: '/restaurant/puntos-venta' },
-          { title: 'Facturación Restaurante', url: '/restaurant/puntos-venta' },
+          { title: 'Punto de Venta', url: '/restaurant/puntos-venta' },
+          { title: 'POS · Centros de Consumo', url: '/restaurant/puntos-venta' },
           { title: 'Mesas' }
         ] },
         loadComponent: () =>
@@ -522,8 +522,8 @@ const routes: Routes = [
       {
         path: 'mesa/:id',
         data: { breadcrumbTrail: [
-          { title: 'Restaurante', url: '/restaurant/puntos-venta' },
-          { title: 'Facturación Restaurante', url: '/restaurant/puntos-venta' },
+          { title: 'Punto de Venta', url: '/restaurant/puntos-venta' },
+          { title: 'POS · Centros de Consumo', url: '/restaurant/puntos-venta' },
           { title: 'Detalle de Mesa' }
         ] },
         loadComponent: () =>
@@ -534,8 +534,8 @@ const routes: Routes = [
       {
         path: 'pos-productos/:id',
         data: { breadcrumbTrail: [
-          { title: 'Restaurante', url: '/restaurant/puntos-venta' },
-          { title: 'Facturación Restaurante', url: '/restaurant/puntos-venta' },
+          { title: 'Punto de Venta', url: '/restaurant/puntos-venta' },
+          { title: 'POS · Centros de Consumo', url: '/restaurant/puntos-venta' },
           { title: 'Detalle de Mesa' },
           { title: 'Productos' }
         ] },
@@ -1147,6 +1147,20 @@ const routes: Routes = [
           loadComponent: () => import('./demo/compras/almacen/almacen.component').then((c) => c.AlmacenComponent)
         },
         {
+          path: 'movimientos-almacen',
+          loadComponent: () => import('./demo/compras/movimientos-almacen/movimientos-almacen.component').then((c) => c.MovimientosAlmacenComponent)
+        },
+        {
+          path: 'movimientos-almacen/nuevo',
+          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent),
+          canDeactivate: [(component: import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').MovimientoAlmacenFormComponent) => component.canLeave()]
+        },
+        {
+          path: 'movimientos-almacen/:tipoDocumento/:numeroDocumento/:modo',
+          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent),
+          canDeactivate: [(component: import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').MovimientoAlmacenFormComponent) => component.canLeave()]
+        },
+        {
           path: 'ordenes-compra',
           loadComponent: () =>
             import('./demo/compras/ordenes-compra/ordenes-compra.component').then((c) => c.OrdenesCompraComponent)
@@ -1155,6 +1169,10 @@ const routes: Routes = [
         path: 'recepcion-facturas',
         loadComponent: () =>
           import('./demo/compras/recepcion-facturas/recepcion-facturas.component').then((c) => c.RecepcionFacturasComponent)
+      },
+      {
+        path: 'importacion-facturas',
+        loadComponent: () => import('./demo/compras/importacion-facturas/importacion-facturas.component').then((c) => c.ImportacionFacturasComponent)
       },
       {
         path: 'compras-correo',

@@ -13,6 +13,7 @@ export interface CompraFacturaFilters {
   fechaInicio?: string;
   fechaFinal?: string;
   proveedor?: string;
+  codProve?: string;
   numeroFactura?: string;
   tipoDocumento?: string;
   pageNumber: number;
@@ -32,11 +33,12 @@ export class RecepcionFacturasService {
       .set('PageNumber', filters.pageNumber.toString())
       .set('PageSize', filters.pageSize.toString());
     params = this.appendIfValue(params, 'Modo', filters.Modo.toString());
-    params = this.appendIfValue(params, 'fechaInicio', filters.fechaInicio);
-    params = this.appendIfValue(params, 'fechaFinal', filters.fechaFinal);
-    params = this.appendIfValue(params, 'proveedor', filters.proveedor);
-    params = this.appendIfValue(params, 'numeroFactura', filters.numeroFactura);
-    params = this.appendIfValue(params, 'tipoDocumento', filters.tipoDocumento);
+    params = this.appendIfValue(params, 'FechaIni', filters.fechaInicio);
+    params = this.appendIfValue(params, 'FechaFin', filters.fechaFinal);
+    params = this.appendIfValue(params, 'Nombre', filters.proveedor);
+    params = this.appendIfValue(params, 'CodProve', filters.codProve);
+    params = this.appendIfValue(params, 'NumFactura', filters.numeroFactura);
+    params = this.appendIfValue(params, 'TipDocu', filters.tipoDocumento);
 
     return this.http.get<CompraFacturaResponse>(this.apiUrl, { params });
   }

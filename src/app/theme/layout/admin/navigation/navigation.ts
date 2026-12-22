@@ -212,14 +212,14 @@ export const NavigationItems: NavigationItem[] = [
       },
       {
         id: 'restaurante',
-        title: 'Restaurante',
+        title: 'Punto de Venta',
         type: 'collapse',
         icon: 'feather icon-shopping-cart',
         requiredModules: ['PNTVT', 'PVTCH'],
         moduleAccessMode: 'any',
         activeUrls: ['/restaurante', '/restaurant'],
         children: [
-          { id: 'restaurante-facturacion', title: 'Facturación Restaurante', type: 'item', url: '/restaurant/puntos-venta', activeUrls: ['/restaurant'], icon: 'feather icon-credit-card', classes: 'nav-item' },
+          { id: 'restaurante-facturacion', title: 'POS · Centros de Consumo', type: 'item', url: '/restaurant/puntos-venta', activeUrls: ['/restaurant'], icon: 'feather icon-credit-card', classes: 'nav-item' },
           { id: 'restaurante-cierre-caja', title: 'Cierre de Caja', type: 'item', url: '/restaurante/cierre-caja', icon: 'feather icon-lock', classes: 'nav-item' },
           { id: 'restaurante-consulta-documentos', title: 'Consulta de Documentos', type: 'item', url: '/restaurante/consulta-documentos', activeUrls: ['/restaurante/consulta-documentos', '/restaurante/documento'], icon: 'feather icon-search', classes: 'nav-item' },
           {
@@ -342,6 +342,7 @@ export const NavigationItems: NavigationItem[] = [
           { id: 'servicios-compras', title: 'Servicios', type: 'item', url: '/compras/servicios', icon: 'feather icon-briefcase', classes: 'nav-item' },
           { id: 'ordenes-compra', title: 'Órdenes de Compra', type: 'item', url: '/compras/ordenes-compra', icon: 'feather icon-clipboard', classes: 'nav-item' },
           { id: 'recepcion-facturas', title: 'Consulta de Compras', type: 'item', url: '/compras/recepcion-facturas', icon: 'feather icon-inbox', classes: 'nav-item' },
+          { id: 'movimientos-almacen', title: 'Movimientos de almacén', type: 'item', url: '/compras/movimientos-almacen', icon: 'feather icon-repeat', classes: 'nav-item' },
           { id: 'compras-correo', title: 'Compras por Correo', type: 'item', url: '/compras/compras-correo', icon: 'feather icon-mail', classes: 'nav-item' },
           { id: 'historia-pagos', title: 'Historia de Pagos', type: 'item', url: '/compras/historia-pagos', icon: 'feather icon-credit-card', classes: 'nav-item' },
           { id: 'configuracion-inventario', title: 'Configuración de Inventario', type: 'item', url: '/compras/configuracion', icon: 'feather icon-settings', classes: 'nav-item' }

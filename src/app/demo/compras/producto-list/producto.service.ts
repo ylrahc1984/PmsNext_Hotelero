@@ -14,6 +14,7 @@ import { Impuesto } from '../producto-form/interfaces/Impuesto.interface';
 
 export interface ProductoFiltros {
   nomProducto?: string;
+  codProducto?: string;
   linea?: string;
   categoria?: string;
   codigoBarra?: string;
@@ -39,6 +40,7 @@ export class ProductoService {
       .set('pageSize', String(filtros.pageSize));
 
     params = this.setParamIfPresent(params, 'nomProducto', filtros.nomProducto);
+    params = this.setParamIfPresent(params, 'codProducto', filtros.codProducto);
     params = this.setParamIfPresent(params, 'linea', filtros.linea);
     params = this.setParamIfPresent(params, 'categoria', filtros.categoria);
     params = this.setParamIfPresent(params, 'codigoBarra', filtros.codigoBarra);

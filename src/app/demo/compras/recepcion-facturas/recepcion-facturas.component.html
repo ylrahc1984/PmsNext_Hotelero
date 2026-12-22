@@ -4,14 +4,33 @@
       <h4 class="title">Recepción de Facturas</h4>
       <p class="subtitle">Controla facturas recibidas y su estado de revisión.</p>
     </div>
-    <div class="btn-group" ngbDropdown>
-      <button class="btn btn-primary" ngbDropdownToggle type="button">
-        <i class="feather icon-plus"></i>
-        Nuevo
+    <div class="nuevo-menu-wrapper" ngbDropdown container="body" placement="bottom-end">
+      <button class="nuevo-toggle" ngbDropdownToggle type="button" aria-label="Abrir opciones para registrar compras">
+        <span class="nuevo-toggle-icon"><i class="feather icon-plus" aria-hidden="true"></i></span>
+        <span>Nueva compra</span>
+        <i class="feather icon-chevron-down nuevo-toggle-chevron" aria-hidden="true"></i>
       </button>
-      <div class="dropdown-menu dropdown-menu-end" ngbDropdownMenu>
-        <button class="dropdown-item" type="button" (click)="nuevaCompra('CMP')">Nueva Compra de Artículos</button>
-        <button class="dropdown-item" type="button" (click)="nuevaCompra('SRV')">Nueva Compra de Servicios</button>
+      <div class="dropdown-menu nuevo-dropdown" ngbDropdownMenu>
+        <div class="nuevo-dropdown-header">
+          <span class="nuevo-dropdown-eyebrow">REGISTRO DE COMPRAS</span>
+          <strong>¿Qué desea registrar?</strong>
+        </div>
+        <button class="dropdown-item nuevo-option" ngbDropdownItem type="button" (click)="nuevaCompra('CMP')">
+          <span class="nuevo-option-icon nuevo-option-icon--articles"><i class="feather icon-box" aria-hidden="true"></i></span>
+          <span class="nuevo-option-copy"><strong>Compra de artículos</strong><small>Productos, cantidades e inventario</small></span>
+          <i class="feather icon-chevron-right nuevo-option-arrow" aria-hidden="true"></i>
+        </button>
+        <button class="dropdown-item nuevo-option" ngbDropdownItem type="button" (click)="nuevaCompra('SRV')">
+          <span class="nuevo-option-icon nuevo-option-icon--services"><i class="feather icon-briefcase" aria-hidden="true"></i></span>
+          <span class="nuevo-option-copy"><strong>Compra de servicios</strong><small>Servicios recibidos del proveedor</small></span>
+          <i class="feather icon-chevron-right nuevo-option-arrow" aria-hidden="true"></i>
+        </button>
+        <div class="nuevo-dropdown-divider" role="separator"></div>
+        <button class="dropdown-item nuevo-option" ngbDropdownItem type="button" (click)="importarXml()">
+          <span class="nuevo-option-icon nuevo-option-icon--xml"><i class="feather icon-upload-cloud" aria-hidden="true"></i></span>
+          <span class="nuevo-option-copy"><strong>Importar factura XML</strong><small>Cargar una factura electrónica</small></span>
+          <i class="feather icon-chevron-right nuevo-option-arrow" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
   </div>
@@ -21,7 +40,15 @@
       <div class="row">
         <div class="col-lg-3 col-md-6 mb-3">
           <label class="small-label">Proveedor</label>
-          <input class="form-control" formControlName="proveedor" placeholder="Buscar por proveedor">
+          <div class="proveedor-filter">
+            <input class="form-control" formControlName="proveedor" placeholder="Seleccione un proveedor" readonly (click)="openProveedorModal()" aria-label="Proveedor seleccionado">
+            <button class="proveedor-filter-button" type="button" (click)="openProveedorModal()" aria-label="Buscar proveedores" title="Buscar proveedores">
+              <i class="feather icon-search" aria-hidden="true"></i>
+            </button>
+            <button *ngIf="filtrosForm.controls.codProve.value" class="proveedor-filter-button proveedor-filter-clear" type="button" (click)="limpiarProveedor()" aria-label="Quitar proveedor" title="Quitar proveedor">
+              <i class="feather icon-x" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
         <div class="col-lg-3 col-md-6 mb-3">
           <label class="small-label">Número Factura</label>
@@ -189,3 +216,56 @@
     </div>
   </div>
 </div>
+
+<ng-template #proveedorModal let-modal>
+  <div class="modal-header proveedor-modal-header">
+    <div>
+      <h5 class="modal-title">Seleccionar proveedor</h5>
+      <p class="mb-0 text-muted small">Busque por código o nombre y seleccione un proveedor para filtrar las facturas.</p>
+    </div>
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <form [formGroup]="proveedorSearchForm" (ngSubmit)="buscarProveedores()" class="proveedor-modal-search">
+      <div>
+        <label for="proveedor-codigo" class="small-label">Código</label>
+        <input id="proveedor-codigo" class="form-control" formControlName="codigo" placeholder="Código del proveedor">
+      </div>
+      <div>
+        <label for="proveedor-nombre" class="small-label">Nombre</label>
+        <input id="proveedor-nombre" class="form-control" formControlName="descripcion" placeholder="Nombre del proveedor">
+      </div>
+      <button class="btn btn-primary" type="submit" [disabled]="proveedoresLoading">
+        <i class="feather icon-search" aria-hidden="true"></i> Buscar
+      </button>
+    </form>
+
+    <div *ngIf="proveedoresLoading" class="text-center text-muted py-4" role="status">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando proveedores...
+    </div>
+    <div *ngIf="!proveedoresLoading && proveedorError" class="alert alert-danger mb-0" role="alert">{{ proveedorError }}</div>
+    <div *ngIf="!proveedoresLoading && !proveedorError && !proveedores.length" class="text-center text-muted py-4">
+      No se encontraron proveedores con estos criterios.
+    </div>
+    <div *ngIf="!proveedoresLoading && !proveedorError && proveedores.length" class="table-responsive proveedor-modal-results">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Código</th><th>Proveedor</th><th>Identificación</th><th class="text-end">Acción</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let proveedor of proveedores">
+            <td class="font-monospace">{{ proveedor.codigo }}</td>
+            <td>{{ proveedor.descripcion }}</td>
+            <td>{{ proveedor.ruc || '—' }}</td>
+            <td class="text-end"><button type="button" class="btn btn-outline-primary btn-sm" (click)="seleccionarProveedor(proveedor)">Seleccionar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div *ngIf="!proveedoresLoading && !proveedorError && proveedorTotalPages > 1" class="proveedor-modal-pagination">
+      <span>{{ proveedorTotalRegistros }} proveedores · Página {{ proveedorPage }} de {{ proveedorTotalPages }}</span>
+      <div class="btn-group" role="group" aria-label="Páginas de proveedores">
+        <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="proveedorPage === 1" (click)="buscarProveedores(proveedorPage - 1)">Anterior</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="proveedorPage === proveedorTotalPages" (click)="buscarProveedores(proveedorPage + 1)">Siguiente</button>
+      </div>
+    </div>
+  </div>
+</ng-template>

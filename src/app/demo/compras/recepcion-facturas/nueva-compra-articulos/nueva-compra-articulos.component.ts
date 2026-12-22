@@ -24,6 +24,11 @@ import { CompraArticuloDetalle } from './interfaces/CompraArticuloDetalle.interf
 import { CompraArticuloDetalleFormModel } from './interfaces/CompraArticuloFormModel.interface';
 import { environment } from 'src/environments/environment';
 import { CompraArticuloDetalleData } from '../interfaces/compra-articulo-detalle.interface';
+import { CompraImportadaDraft } from '../../importacion-facturas/importacion.models';
+import { CompraImportadaTransferService } from '../../importacion-facturas/compra-importada-transfer.service';
+import { Decimal, sum } from '../../importacion-facturas/decimal';
+
+type OrigenCompra = 'MANUAL' | 'XML';
 
 interface CompraArticuloDetalleForm {
   codProdu: FormControl<string>;
@@ -123,6 +128,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
   private readonly productoService = inject(ProductoService);
   private readonly almacenService = inject(AlmacenService);
   private readonly comprasService = inject(ComprasService);
+  private readonly importTransfer = inject(CompraImportadaTransferService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -188,6 +194,10 @@ export class NuevaCompraArticulosComponent implements OnInit {
   documentosCompraLoading = false;
   loadingDocument = false;
   isEditMode = false;
+  origenCompra: OrigenCompra = 'MANUAL';
+  xmlEconomicChanged = false;
+  private importedDraft: CompraImportadaDraft | null = null;
+  private readonly importedLines = new WeakMap<FormGroup<CompraArticuloDetalleForm>, CompraImportadaDraft['lines'][number]>();
   editingTipDocu = '';
   editingNumDocu = '';
 
@@ -216,6 +226,10 @@ export class NuevaCompraArticulosComponent implements OnInit {
     this.registerHeaderSubscriptions();
     if (this.isEditMode) {
       void this.loadCompraArticuloForEdit(this.editingTipDocu, this.editingNumDocu);
+    } else {
+      const token = history.state?.compraImportadaToken;
+      const draft = typeof token === 'string' ? this.importTransfer.consume(token) : null;
+      if (draft) this.applyImportedDraft(draft);
     }
   }
 
@@ -384,6 +398,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
       },
       { emitEvent: false }
     );
+    if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
     this.recalculateRow(this.selectedDetalleIndex);
     this.closeProductoModal();
   }
@@ -439,6 +454,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   addDetalleRow(): void {
+    if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
     const group = this.createDetalleGroup();
 
     this.detalleArray.push(group);
@@ -487,6 +503,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   removeDetalleRow(index: number): void {
+    if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
     this.detalleArray.removeAt(index);
     this.updateOrdenes();
     this.recalculateTotals();
@@ -527,6 +544,17 @@ export class NuevaCompraArticulosComponent implements OnInit {
 
   recalculateTotals(): void {
     const values = this.detalleArray.getRawValue();
+    if (this.origenCompra === 'XML') {
+      const total = (field: 'subTotal' | 'mtoNeto' | 'mtoImpto' | 'mtoExonera' | 'total') =>
+        sum(values.map((item) => item[field])).round(4).toNumber();
+      const totImpu = sum(values.map((item) => Decimal.from(item.mtoImpto).sub(Decimal.from(item.mtoExonera)).toNumber())).round(4).toNumber();
+      const totalDocu = sum([total('total'), this.form.controls.montoFlete.value, this.form.controls.montoPercep.value]).round(4).toNumber();
+      this.form.patchValue({
+        totDeta: total('subTotal'), totNeto: total('mtoNeto'), exonera: total('mtoExonera'),
+        subTotal: total('mtoNeto'), totImpu, totalDocu
+      }, { emitEvent: false });
+      return;
+    }
     const totDeta = values.reduce((sum, item) => sum + this.toNumber(item.subTotal), 0);
     const totNeto = values.reduce((sum, item) => sum + this.toNumber(item.mtoNeto), 0);
     const totImpu = values.reduce(
@@ -596,6 +624,14 @@ export class NuevaCompraArticulosComponent implements OnInit {
       this.detalleArray.controls.forEach((group) => group.markAllAsTouched());
       return;
     }
+    if (this.origenCompra === 'XML' && this.xmlEconomicChanged) {
+      const confirmation = await Swal.fire({
+        title: 'Importes modificados',
+        text: 'Se modificaron valores económicos de la compra importada. Revise los totales antes de registrar el documento.',
+        icon: 'warning', showCancelButton: true, confirmButtonText: 'Registrar con cambios', cancelButtonText: 'Seguir revisando'
+      });
+      if (!confirmation.isConfirmed) return;
+    }
 
     const payload = this.buildDto();
     console.log('Compra articulo payload', payload);
@@ -607,11 +643,16 @@ export class NuevaCompraArticulosComponent implements OnInit {
       const request = this.isEditMode
         ? this.comprasService.actualizarCompraArticulo(this.editingTipDocu, this.editingNumDocu, payload)
         : this.comprasService.crearCompraArticulo(payload);
-      await firstValueFrom(request);
+      const response = await firstValueFrom(request);
+      const numDocu = response.data?.numDocu?.trim() || (this.isEditMode ? this.editingNumDocu : '') || 'No informado';
+      const numAsiento = response.data?.numAsiento?.trim();
       await Swal.fire({
-        title: 'Éxito',
-        text: this.isEditMode ? 'Compra actualizada correctamente.' : 'Compra registrada correctamente.',
-        icon: 'success'
+        title: numAsiento
+          ? (this.isEditMode ? 'Compra actualizada' : 'Compra registrada')
+          : 'Compra guardada; asiento no informado',
+        text: `Documento de compra: ${numDocu}\nAsiento contable: ${numAsiento || 'No informado por el servidor; verifique la contabilización.'}`,
+        icon: numAsiento ? 'success' : 'warning',
+        didOpen: () => Swal.getHtmlContainer()?.style.setProperty('white-space', 'pre-line')
       });
       if (this.isEditMode || !resetAfter) {
         this.cancel();
@@ -626,6 +667,9 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   private resetForm(): void {
+    this.origenCompra = 'MANUAL';
+    this.importedDraft = null;
+    this.xmlEconomicChanged = false;
     const tipDocu = this.resolveTipoDocumentoCode(NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA);
     this.form.reset(
       {
@@ -661,10 +705,105 @@ export class NuevaCompraArticulosComponent implements OnInit {
     this.detalleArray.clear();
   }
 
+  private applyImportedDraft(draft: CompraImportadaDraft): void {
+    this.importedDraft = draft;
+    this.origenCompra = 'XML';
+    const fechaFactura = draft.header.issuedAt.slice(0, 10);
+    const diasCredito = Number(draft.header.creditDays);
+    const fechaVenci = draft.header.saleCondition === '01'
+      ? fechaFactura
+      : draft.header.saleCondition === '02' && Number.isInteger(diasCredito) && diasCredito >= 0 && draft.header.creditDays.trim()
+        ? this.addDays(fechaFactura, diasCredito)
+        : '';
+    this.form.patchValue({
+      tipDocu: NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA,
+      codProve: draft.supplier.codProveedor,
+      nomProve: draft.supplier.nombreProveedor,
+      rucProve: draft.supplier.identificacion,
+      tipDocProve: NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA,
+      numFactura: draft.header.consecutive,
+      fechaFactura,
+      fechaVenci,
+      moneda: draft.header.currency,
+      tCambio: Number(draft.header.exchangeRate)
+    }, { emitEvent: false });
+    this.detalleArray.clear();
+    draft.lines.forEach((line) => {
+      const group = this.createDetalleGroup();
+      group.controls.cantidad.setValidators([Validators.required, Validators.min(0.0001), this.decimalScale(4)]);
+      group.controls.unitSImp.addValidators(this.decimalScale(6));
+      group.controls.porDesc.addValidators(this.decimalScale(4));
+      group.controls.porImpto.addValidators(this.decimalScale(4));
+      group.controls.porExonera.addValidators(this.decimalScale(4));
+      const mapping = line.purchaseMapping;
+      const { exento, imponible, ...amounts } = mapping;
+      const quantity = Number(line.localQuantity);
+      const unitCImp = quantity > 0
+        ? Decimal.from(line.originalAmounts.total).div(Decimal.from(line.localQuantity)).round(6).toNumber()
+        : 0;
+      group.patchValue({
+        ...amounts,
+        ...(exento !== undefined ? { exento: exento > 0 } : {}),
+        ...(imponible !== undefined ? { imponible: Number(imponible) } : {}),
+        codProdu: line.localCode,
+        producto: line.localName,
+        almacen: draft.warehouse,
+        cantidad: quantity,
+        undMedida: line.localUnit,
+        unitSImp: Number(line.localUnitPrice),
+        unitCImp,
+        moneda: draft.header.currency,
+        tcambio: Number(draft.header.exchangeRate)
+      }, { emitEvent: false });
+      group.updateValueAndValidity({ emitEvent: false });
+      this.detalleArray.push(group);
+      this.importedLines.set(group, line);
+      this.registerRowSubscriptions(group);
+    });
+    this.updateOrdenes();
+    this.applyImportedPayment(draft);
+    this.updateTipoCambioValidators();
+    this.recalculateTotals();
+    this.form.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private applyImportedPayment(draft: CompraImportadaDraft): void {
+    const paymentType = draft.header.saleCondition === '02' ? 'CR' : draft.header.saleCondition === '01' ? 'CE' : '';
+    if (!paymentType || !this.formasPago.length) return;
+    const days = Number(draft.header.creditDays);
+    const candidates = this.formasPago.filter((item) => item.tipoPago === paymentType);
+    const selected = paymentType === 'CR' && Number.isFinite(days)
+      ? candidates.find((item) => item.nDias === days) ?? candidates[0]
+      : candidates[0];
+    if (selected) this.form.controls.frmPago.setValue(selected.codigo, { emitEvent: false });
+  }
+
+  private addDays(isoDate: string, days: number): string {
+    const date = new Date(`${isoDate}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return '';
+    date.setDate(date.getDate() + days);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  private dtoNumber(value: number | string | null | undefined, xmlDecimals: number, manualDecimals = 2): number {
+    const numeric = this.toNumber(value);
+    return this.origenCompra === 'XML'
+      ? Decimal.from(numeric).round(xmlDecimals).toNumber()
+      : this.roundNumber(numeric, manualDecimals);
+  }
+
+  private decimalScale(places: number): ValidatorFn {
+    return (control) => {
+      const value = String(control.value ?? '').trim();
+      return /^-?\d+(?:\.\d+)?$/.test(value) && (value.split('.')[1]?.length ?? 0) <= places
+        ? null : { decimalScale: { places } };
+    };
+  }
+
   private buildDto(): CompraArticuloRequest {
     const raw = this.form.getRawValue();
     const detalle = this.detalleArray.getRawValue().map((item, index) => this.mapDetalle(item, index + 1));
-    const tCambio = this.roundNumber(this.toNumber(raw.tCambio), 4);
+    const tCambio = this.dtoNumber(raw.tCambio, 6, 4);
 
     return {
       proceso: 1,
@@ -680,17 +819,17 @@ export class NuevaCompraArticulosComponent implements OnInit {
       numFactura: this.sanitizeString(raw.numFactura),
       fechaFactura: this.formatDateForApi(raw.fechaFactura),
       fechaVenci: this.formatDateForApi(raw.fechaVenci),
-      totDeta: this.roundNumber(this.toNumber(raw.totDeta)),
-      totNeto: this.roundNumber(this.toNumber(raw.totNeto)),
-      exonera: this.roundNumber(this.toNumber(raw.exonera)),
-      subTotal: this.roundNumber(this.toNumber(raw.subTotal)),
-      totImpu: this.roundNumber(this.toNumber(raw.totImpu)),
-      totalDocu: this.roundNumber(this.toNumber(raw.totalDocu)),
+      totDeta: this.dtoNumber(raw.totDeta, 4),
+      totNeto: this.dtoNumber(raw.totNeto, 4),
+      exonera: this.dtoNumber(raw.exonera, 4),
+      subTotal: this.dtoNumber(raw.subTotal, 4),
+      totImpu: this.dtoNumber(raw.totImpu, 4),
+      totalDocu: this.dtoNumber(raw.totalDocu, 4),
       totPago: 0,
       docFlete: this.sanitizeString(raw.docFlete),
-      montoFlete: this.roundNumber(this.toNumber(raw.montoFlete)),
+      montoFlete: this.dtoNumber(raw.montoFlete, 4),
       docPercep: this.sanitizeString(raw.docPercep),
-      montoPercep: this.roundNumber(this.toNumber(raw.montoPercep)),
+      montoPercep: this.dtoNumber(raw.montoPercep, 4),
       frmPago: this.sanitizeString(raw.frmPago),
       numOrdenCmp: this.sanitizeString(raw.numOrdenCmp),
       operador: this.sanitizeString(raw.operador),
@@ -797,30 +936,30 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   private mapDetalle(item: CompraArticuloDetalleFormModel, orden: number): CompraArticuloDetalle {
-    const tCambio = this.roundNumber(this.toNumber(this.form.controls.tCambio.value), 4);
+    const tCambio = this.dtoNumber(this.form.controls.tCambio.value, 6, 4);
     return {
       codProdu: this.sanitizeString(item.codProdu),
       producto: this.sanitizeString(item.producto),
       almacen: this.sanitizeString(item.almacen),
-      cantidad: this.roundNumber(this.toNumber(item.cantidad)),
+      cantidad: this.dtoNumber(item.cantidad, 4),
       undMedida: this.sanitizeString(item.undMedida),
       exento: item.exento ? 1 : 0,
-      subTotal: this.roundNumber(this.toNumber(item.subTotal)),
-      unitSImp: this.roundNumber(this.toNumber(item.unitSImp)),
-      porDesc: this.roundNumber(this.toNumber(item.porDesc)),
-      mtoDesc: this.roundNumber(this.toNumber(item.mtoDesc)),
-      mtoNeto: this.roundNumber(this.toNumber(item.mtoNeto)),
-      porImpto: this.roundNumber(this.toNumber(item.porImpto)),
-      mtoImpto: this.roundNumber(this.toNumber(item.mtoImpto)),
-      porExonera: this.roundNumber(this.toNumber(item.porExonera)),
-      mtoExonera: this.roundNumber(this.toNumber(item.mtoExonera)),
-      unitCImp: this.roundNumber(this.toNumber(item.unitCImp)),
-      total: this.roundNumber(this.toNumber(item.total)),
-      ultCosto: this.roundNumber(this.toNumber(item.ultCosto)),
+      subTotal: this.dtoNumber(item.subTotal, 4),
+      unitSImp: this.dtoNumber(item.unitSImp, 6),
+      porDesc: this.dtoNumber(item.porDesc, 4),
+      mtoDesc: this.dtoNumber(item.mtoDesc, 4),
+      mtoNeto: this.dtoNumber(item.mtoNeto, 4),
+      porImpto: this.dtoNumber(item.porImpto, 4),
+      mtoImpto: this.dtoNumber(item.mtoImpto, 4),
+      porExonera: this.dtoNumber(item.porExonera, 4),
+      mtoExonera: this.dtoNumber(item.mtoExonera, 4),
+      unitCImp: this.dtoNumber(item.unitCImp, 6),
+      total: this.dtoNumber(item.total, 4),
+      ultCosto: this.dtoNumber(item.ultCosto, 6),
       observaciones: this.sanitizeString(item.observaciones),
       imponible: this.toNumber(item.imponible) > 0 ? '1' : '0',
-      fleteInd: this.roundNumber(this.toNumber(item.fleteInd)),
-      fleteTot: this.roundNumber(this.toNumber(item.fleteTot)),
+      fleteInd: this.dtoNumber(item.fleteInd, 4),
+      fleteTot: this.dtoNumber(item.fleteTot, 4),
       moneda: this.sanitizeString(item.moneda),
       tcambio: tCambio,
       orden,
@@ -863,6 +1002,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
         if (!this.form.controls.frmPago.value && this.formasPago.length > 0) {
           this.form.controls.frmPago.setValue(this.formasPago[0].codigo, { emitEvent: false });
         }
+        if (this.importedDraft) this.applyImportedPayment(this.importedDraft);
 
         this.updateTipoCambioValidators();
         this.syncDetalleMoneda();
@@ -871,6 +1011,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
 
   private registerHeaderSubscriptions(): void {
     this.form.controls.moneda.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
       this.updateTipoCambioValidators();
       this.syncDetalleMoneda();
     });
@@ -880,19 +1021,35 @@ export class NuevaCompraArticulosComponent implements OnInit {
     });
 
     this.form.controls.tCambio.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
       this.syncDetalleMoneda();
     });
 
     merge(this.form.controls.montoFlete.valueChanges, this.form.controls.montoPercep.valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
         this.recalculateTotals();
       });
   }
 
   private registerRowSubscriptions(group: FormGroup<CompraArticuloDetalleForm>): void {
+    group.controls.cantidad.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const currentIndex = this.detalleArray.controls.indexOf(group);
+      if (currentIndex < 0) return;
+      if (this.origenCompra === 'XML') {
+        const draftLine = this.importedLines.get(group);
+        const quantity = group.controls.cantidad.value;
+        if (draftLine && quantity > 0 && group.controls.cantidad.valid) {
+          const price = Decimal.from(draftLine.originalAmounts.gross).div(Decimal.from(quantity)).round(6).toNumber();
+          const total = Decimal.from(draftLine.originalAmounts.total);
+          group.patchValue({ unitSImp: price, unitCImp: total.div(Decimal.from(quantity)).round(6).toNumber() }, { emitEvent: false });
+        }
+        return;
+      }
+      this.recalculateRow(currentIndex);
+    });
     merge(
-      group.controls.cantidad.valueChanges,
       group.controls.unitSImp.valueChanges,
       group.controls.porDesc.valueChanges,
       group.controls.porImpto.valueChanges,
@@ -903,6 +1060,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
       .subscribe(() => {
         const currentIndex = this.detalleArray.controls.indexOf(group);
         if (currentIndex >= 0) {
+          if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
           this.recalculateRow(currentIndex);
         }
       });
@@ -938,11 +1096,13 @@ export class NuevaCompraArticulosComponent implements OnInit {
   private updateTipoCambioValidators(): void {
     const control = this.form.controls.tCambio;
     const moneda = this.form.controls.moneda.value;
+    const validators = [Validators.required, Validators.min(0.0001)];
+    if (this.origenCompra === 'XML') validators.push(this.decimalScale(6));
     if (this.isMonedaBase(moneda)) {
-      control.setValidators([Validators.required, Validators.min(0.0001)]);
-      control.setValue(1, { emitEvent: false });
+      control.setValidators(validators);
+      if (this.origenCompra === 'MANUAL') control.setValue(1, { emitEvent: false });
     } else {
-      control.setValidators([Validators.required, Validators.min(0.0001)]);
+      control.setValidators(validators);
     }
     control.updateValueAndValidity({ emitEvent: false });
   }

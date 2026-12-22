@@ -8,6 +8,13 @@ import { CompraArticuloRequest } from './nueva-compra-articulos/interfaces/Compr
 import { CompraArticuloDetalleData, CompraArticuloDetalleResponse } from './interfaces/compra-articulo-detalle.interface';
 
 export interface CompraArticuloResponse {
+  success?: boolean;
+  message?: string;
+  data?: {
+    numDocu?: string;
+    numAsiento?: string;
+    respuesta?: string;
+  };
   respuesta?: string;
 }
 

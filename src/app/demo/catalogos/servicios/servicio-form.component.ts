@@ -105,6 +105,10 @@ export class ServicioFormComponent implements OnInit {
   private productoService      = inject(ProductoService);
 
   get listRoute(): string {
+    const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+    if (returnTo?.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')) {
+      return returnTo;
+    }
     return this.router.url.startsWith('/restaurante/configuracion/servicios')
       ? '/restaurante/configuracion/servicios'
       : '/catalogos/servicios';
@@ -242,7 +246,7 @@ export class ServicioFormComponent implements OnInit {
             icon: 'warning'
           });
           this.isLoading = false;
-          this.router.navigate([this.listRoute]);
+          this.router.navigateByUrl(this.listRoute);
           return;
         }
         this.applyServicio(estructura.encabezado);
@@ -807,7 +811,7 @@ export class ServicioFormComponent implements OnInit {
           text: this.isEditing ? 'Servicio actualizado correctamente.' : 'Servicio creado correctamente.',
           icon: 'success'
         });
-        this.router.navigate([this.listRoute]);
+        this.router.navigateByUrl(this.listRoute);
       },
       error: (error) => {
         console.error('Error al guardar servicio:', error);
@@ -822,7 +826,7 @@ export class ServicioFormComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate([this.listRoute]);
+    this.router.navigateByUrl(this.listRoute);
   }
 
   private normalizeUnidadMedida(value: string | null | undefined): string {

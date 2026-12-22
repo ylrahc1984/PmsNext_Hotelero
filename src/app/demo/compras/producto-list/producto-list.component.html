@@ -5,7 +5,7 @@
       <p class="subtitle">Consulta y administra el catalogo de productos.</p>
     </div>
     <div>
-      <button class="btn btn-primary" routerLink="/compras/producto-form" [disabled]="isLoading">
+      <button class="btn btn-primary" (click)="nuevoProducto()" [disabled]="isLoading">
         <i class="feather icon-plus"></i> Nuevo Producto
       </button>
     </div>
@@ -78,7 +78,7 @@
             <th>Linea</th>
             <th>Categoria</th>
             <th>Unidad</th>
-            <th class="text-end">Costo</th>
+            <th class="text-end">Último costo</th>
             <th class="text-end">Impuesto %</th>
             <th class="text-end">Stock</th>
             <th class="text-center">Estado</th>
@@ -99,7 +99,7 @@
               <span class="badge badge-soft badge-categoria">{{ producto.MAC02_Categoria }}</span>
             </td>
             <td>{{ producto.MAC02_UnmProdu }}</td>
-            <td class="text-end">{{ producto.MAC02_CostoPro | currency:'USD':'symbol':'1.2-2' }}</td>
+            <td class="text-end">{{ producto.MAC02_UltimoCto | number:'1.2-2' }}</td>
             <td class="text-end">{{ producto.MAC02_PorImpto | number:'1.0-2' }}</td>
             <td class="text-end">{{ producto.Stock | number:'1.0-0' }}</td>
             <td class="text-center">
@@ -122,6 +122,13 @@
                 </button>
 
                 <div ngbDropdownMenu class="dropdown-menu producto-action-dropdown">
+                  <button type="button" ngbDropdownItem class="dropdown-item" (click)="editarReceta(producto)" [disabled]="isLoading || !esProductoCompuesto(producto)" [attr.title]="esProductoCompuesto(producto) ? 'Editar receta e ingredientes' : 'Disponible solo para productos compuestos'">
+                    <i class="feather icon-edit-3" aria-hidden="true"></i>
+                    <span>Editar receta e ingredientes</span>
+                  </button>
+
+                  <div class="producto-action-divider"></div>
+
                   <button type="button" ngbDropdownItem class="dropdown-item" (click)="editarProducto(producto)" [disabled]="isLoading">
                     <i class="feather icon-edit" aria-hidden="true"></i>
                     <span>Editar producto</span>
