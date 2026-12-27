@@ -77,3 +77,26 @@ button:disabled{cursor:not-allowed;opacity:.58}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:1180px){.invoice-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.invoice-card--payments{grid-column:1/-1}}
 @media(max-width:760px){.invoice-dialog{width:96vw;max-height:96vh;margin:2vh auto}.invoice-header,.invoice-footer,.invoice-stepper,.invoice-body{padding-left:14px;padding-right:14px}.invoice-stepper,.invoice-body,.payment-summary{grid-template-columns:minmax(0,1fr)}.payment-form{grid-template-columns:minmax(0,1fr) 42px;grid-template-areas:'method method' 'currency amount' 'reference reference' 'conversion add'}.payment-balance{align-items:flex-start;flex-wrap:wrap}.payment-balance small{width:100%;margin-left:0}.invoice-footer{flex-wrap:wrap}.processing{width:100%;margin-right:0}}
+
+// El cuerpo se desplaza dentro del espacio visible; cabecera y confirmación permanecen accesibles.
+.invoice-dialog {
+  width: min(1400px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  margin: max(12px, env(safe-area-inset-top)) auto;
+}
+.invoice-body { min-height: 0; }
+@media (max-width: 760px) {
+  .invoice-dialog {
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    margin: max(8px, env(safe-area-inset-top)) auto;
+  }
+}
+@media (max-height: 500px) {
+  .invoice-header, .invoice-footer { padding-top: 8px; padding-bottom: 8px; }
+  .invoice-stepper { padding-top: 8px; padding-bottom: 8px; }
+  .step { padding-top: 6px; padding-bottom: 6px; }
+}
+@media (pointer: coarse) {
+  .icon-button, .row-action, .add-payment-btn { min-width: 44px; min-height: 44px; }
+  .secondary-btn, .primary-btn, .detail-button, input, select { min-height: 44px; }
+}

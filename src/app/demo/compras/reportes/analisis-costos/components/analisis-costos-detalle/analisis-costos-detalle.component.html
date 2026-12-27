@@ -1,0 +1,121 @@
+<aside class="cost-detail" aria-label="Detalle de análisis de costos">
+  <header class="detail-header">
+    <div class="detail-identity">
+      <span class="eyebrow">Análisis del producto</span>
+      <h2>{{ producto.nomProducto || 'Sin nombre' }}</h2>
+      <div class="identity-meta"><span>{{ producto.codProducto || 'Código no disponible' }}</span><span>{{ producto.moneda || 'Moneda no disponible' }}</span><span>{{ producto.unidadMedida || 'Unidad no disponible' }}</span></div>
+      <span *ngIf="producto.requiereRevision" class="review-badge">Revisión requerida</span>
+    </div>
+    <button type="button" class="detail-help-trigger" aria-label="Ayuda de la perspectiva seleccionada" [attr.aria-expanded]="detailHelpPopover.isOpen()" #detailHelpPopover="ngbPopover" [ngbPopover]="detailHelpContent" popoverClass="cost-detail-help-popover" placement="bottom" triggers="manual" autoClose="outside" container="body" [animation]="false" (click)="detailHelpPopover.toggle()"><i class="feather icon-info" aria-hidden="true"></i></button>
+    <button class="close-button" type="button" aria-label="Cerrar detalle de análisis de costos" (click)="cerrar.emit()"><i class="feather icon-x" aria-hidden="true"></i></button>
+  </header>
+  <ng-template #detailHelpContent>
+    <div class="cost-mode-help">
+      <div class="cost-mode-help__header"><h3>{{ detailHelp[tab].title }}</h3><button type="button" aria-label="Cerrar ayuda" (click)="detailHelpPopover.close()"><i class="feather icon-x" aria-hidden="true"></i></button></div>
+      <p>{{ detailHelp[tab].description }}</p>
+      <ng-container *ngIf="detailHelp[tab].actions?.length"><h4>¿Qué puedes hacer?</h4><ul><li *ngFor="let action of detailHelp[tab].actions">{{ action }}</li></ul></ng-container>
+      <ng-container *ngIf="detailHelp[tab].concepts?.length"><h4>Conceptos importantes:</h4><ul><li *ngFor="let concept of detailHelp[tab].concepts">{{ concept }}</li></ul></ng-container>
+      <p *ngIf="detailHelp[tab].scopeLabel" class="cost-help-scope"><strong>Alcance temporal:</strong> {{ detailHelp[tab].scopeLabel }}</p>
+      <div class="cost-mode-help__consideration"><strong>Ten en cuenta:</strong><p>{{ detailHelp[tab].consideration }}</p></div>
+    </div>
+  </ng-template>
+
+  <div class="detail-scroll">
+    <nav class="detail-tabs" aria-label="Perspectivas del producto">
+      <button type="button" [class.active]="tab === 'resumen'" [attr.aria-current]="tab === 'resumen' ? 'page' : null" (click)="seleccionarTab('resumen')">Resumen</button>
+      <button type="button" [class.active]="tab === 'evolucion'" [attr.aria-current]="tab === 'evolucion' ? 'page' : null" (click)="seleccionarTab('evolucion')">Evolución</button>
+      <button type="button" [class.active]="tab === 'historial'" [attr.aria-current]="tab === 'historial' ? 'page' : null" (click)="seleccionarTab('historial')">Historial</button>
+    </nav>
+
+    <div class="tab-content">
+      <ng-container *ngIf="tab === 'resumen'">
+        <section class="detail-section">
+          <h3>Comparación de precios</h3>
+          <div class="quick-facts">
+            <div><span>Último precio</span><strong>{{ precio(producto.ultimoPrecio) }}</strong></div>
+            <div><span>Precio anterior</span><strong>{{ precio(producto.precioAnterior) }}</strong></div>
+            <div><span>Variación</span><strong [class.negative]="producto.variacionPorcentaje !== null && producto.variacionPorcentaje < 0">{{ producto.variacionPorcentaje === null ? '—' : (producto.variacionPorcentaje | number:'1.2-2') + ' %' }}</strong><small *ngIf="producto.variacionMonto !== null">{{ precio(producto.variacionMonto) }}</small></div>
+            <div><span>Tendencia</span><strong><span class="tendency" [ngClass]="producto.tendenciaPrecio"><i *ngIf="producto.tendenciaPrecio === 'AUMENTO' || producto.tendenciaPrecio === 'DISMINUCION'" class="feather" [ngClass]="tendenciaIcon()" aria-hidden="true"></i>{{ tendenciaLabel() }}</span></strong></div>
+          </div>
+          <div class="detail-badges"><span *ngIf="producto.variacionSignificativa" class="tag significant">Variación significativa</span><span *ngIf="producto.variacionExtraordinaria" class="tag extraordinary"><i class="feather icon-alert-triangle" aria-hidden="true"></i> Variación extraordinaria</span></div>
+          <p *ngIf="producto.tendenciaPrecio === 'SIN_COMPARACION'" class="section-help">Sin comparación no representa una variación de cero ni una tendencia estable.</p>
+        </section>
+        <section class="detail-section"><h3>Comportamiento del período</h3><dl class="details-list">
+          <div><dt>Primer precio</dt><dd>{{ precio(producto.primerPrecio) }}</dd></div><div><dt>Precio mínimo</dt><dd>{{ precio(producto.precioMinimo) }}</dd></div><div><dt>Precio máximo</dt><dd>{{ precio(producto.precioMaximo) }}</dd></div><div><dt>Promedio ponderado</dt><dd>{{ precio(producto.precioPromedioPonderado) }}</dd></div><div><dt>Variación del período</dt><dd>{{ producto.variacionPeriodo === null ? '—' : (producto.variacionPeriodo | number:'1.2-2') + ' %' }}</dd></div><div><dt>Fecha de primera compra comparable</dt><dd>{{ fechaValor(producto.fechaPrimeraCompra) }}</dd></div>
+        </dl><p class="section-help">El promedio ponderado considera el importe neto y la cantidad adquirida de las compras comparables del período.</p></section>
+        <section class="detail-section"><h3>Última adquisición comparable</h3><dl class="details-list">
+          <div><dt>Proveedor</dt><dd>{{ producto.nomUltimoProveedor || '—' }}</dd></div><div><dt>Código de proveedor</dt><dd>{{ producto.codUltimoProveedor || '—' }}</dd></div><div><dt>Fecha</dt><dd>{{ fechaValor(producto.fechaUltimaCompra) }}</dd></div><div><dt>Días desde la compra</dt><dd>{{ producto.diasDesdeUltimaCompra === null ? '—' : producto.diasDesdeUltimaCompra }}</dd></div><div><dt>Cantidad</dt><dd>{{ cantidad(producto.cantidadUltimaCompra) }} {{ producto.unidadMedida || '' }}</dd></div><div><dt>Monto neto</dt><dd>{{ precio(producto.montoNetoUltimaCompra) }}</dd></div><div><dt>Último precio</dt><dd>{{ precio(producto.ultimoPrecio) }}</dd></div><div><dt>Documento</dt><dd>{{ producto.documentoUltimaCompra || '—' }}</dd></div><div><dt>Factura</dt><dd>{{ producto.facturaUltimaCompra || '—' }}</dd></div>
+        </dl></section>
+        <section class="detail-section"><h3>Adquisición anterior comparable</h3><dl class="details-list">
+          <div><dt>Proveedor</dt><dd>{{ producto.nomProveedorAnterior || '—' }}</dd></div><div><dt>Código de proveedor</dt><dd>{{ producto.codProveedorAnterior || '—' }}</dd></div><div><dt>Fecha</dt><dd>{{ fechaValor(producto.fechaCompraAnterior) }}</dd></div><div><dt>Precio anterior</dt><dd>{{ precio(producto.precioAnterior) }}</dd></div><div><dt>Documento</dt><dd>{{ producto.documentoCompraAnterior || '—' }}</dd></div>
+        </dl><p *ngIf="!producto.fechaCompraAnterior" class="section-help">No existe una adquisición anterior comparable en el período.</p><p *ngIf="proveedorDiferente()" class="context-note"><i class="feather icon-info" aria-hidden="true"></i> Proveedor diferente respecto a la adquisición anterior.</p></section>
+        <section class="detail-section"><h3>Actividad comercial</h3><dl class="details-list">
+          <div><dt>Compras registradas</dt><dd>{{ producto.cantidadCompras }}</dd></div><div><dt>Compras comparables</dt><dd>{{ producto.cantidadComprasComparables }}</dd></div><div><dt>Proveedores registrados</dt><dd>{{ producto.cantidadProveedores }}</dd></div><div><dt>Proveedores comparables</dt><dd>{{ producto.cantidadProveedoresComparables }}</dd></div><div><dt>Cantidad adquirida comparable</dt><dd>{{ cantidad(producto.cantidadAdquiridaComparable) }} {{ producto.unidadMedida || '' }}</dd></div><div><dt>Importe neto acumulado</dt><dd>{{ precio(producto.montoNetoComparable) }}</dd></div>
+        </dl><p *ngIf="filtros?.codProveedor" class="context-note"><i class="feather icon-filter" aria-hidden="true"></i> Resultados exclusivos de las adquisiciones del proveedor {{ filtros?.codProveedor }}.</p></section>
+        <section class="detail-section"><h3>Calidad de la información</h3><dl class="details-list">
+          <div><dt>Registros</dt><dd>{{ producto.cantidadRegistros }}</dd></div><div><dt>Registros no comparables</dt><dd>{{ producto.cantidadRegistrosNoComparables }}</dd></div><div><dt>Variaciones extraordinarias</dt><dd>{{ producto.cantidadVariacionesExtraordinarias }}</dd></div><div><dt>Requiere revisión</dt><dd>{{ producto.requiereRevision ? 'Sí' : 'No' }}</dd></div>
+        </dl><div *ngIf="producto.cantidadRegistrosNoComparables > 0" class="quality-alert">Existen líneas de compra que no participan en los cálculos ordinarios de precios.</div><div *ngIf="producto.cantidadVariacionesExtraordinarias > 0" class="quality-alert">Se identificaron diferencias importantes entre adquisiciones consecutivas. Estas podrían corresponder a cambios reales de precio, diferencias de presentación o inconsistencias de registro.</div><p *ngIf="producto.cantidadRegistrosNoComparables === 0 && producto.cantidadVariacionesExtraordinarias === 0" class="quality-clear">No se identificaron alertas con los criterios aplicados.</p><p class="section-help">La coincidencia de moneda y unidad registrada no garantiza que las presentaciones comerciales sean equivalentes.</p></section>
+        <section class="detail-section context-section"><h3>Contexto de la consulta</h3><dl class="details-list"><div><dt>Período aplicado</dt><dd>{{ filtros?.fechaInicio || 'Sin fecha inicial' }} — {{ filtros?.fechaFin || 'Sin fecha final' }}</dd></div><div *ngIf="filtros?.codProveedor"><dt>Proveedor</dt><dd>{{ filtros?.codProveedor }}</dd></div><div *ngIf="filtros?.almacen"><dt>Almacén</dt><dd>{{ almacenLabel() }}</dd></div></dl></section>
+      </ng-container>
+
+      <ng-container *ngIf="tab === 'evolucion' || tab === 'historial'">
+        <section class="scope-section">
+          <div class="scope-heading"><div><span>Alcance temporal</span><strong>{{ scope === 'periodo' ? 'Período consultado' : 'Historial completo' }}</strong></div><select class="form-select" [ngModel]="scope" (ngModelChange)="cambiarScope($event)" aria-label="Alcance temporal"><option value="periodo">Período consultado</option><option value="completo">Historial completo</option></select></div>
+          <p class="section-help">{{ scope === 'periodo' ? ((filtros?.fechaInicio || 'Sin fecha inicial') + ' — ' + (filtros?.fechaFin || 'Sin fecha final')) : ('Desde el inicio disponible hasta ' + (filtros?.fechaFin || 'sin corte final')) }}{{ filtros?.codProveedor ? ' · Proveedor ' + filtros?.codProveedor : '' }}{{ filtros?.almacen ? ' · Almacén ' + almacenLabel() : '' }}</p>
+        </section>
+
+        <div *ngIf="historyState === 'idle'" class="history-status"><span>Seleccione Evolución o Historial para consultar el historial.</span></div>
+        <div *ngIf="historyState === 'loading'" class="history-status" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando historial…</div>
+        <div *ngIf="historyState === 'error'" class="history-status error" role="alert"><span>{{ historyError }}</span><button type="button" class="btn btn-outline-secondary btn-sm" (click)="reintentar()">Reintentar</button></div>
+        <div *ngIf="historyState === 'ready' && documentos.length === 0" class="history-status">Sin resultados de historial.</div>
+        <div *ngIf="historyState === 'ready' && documentos.length > 0 && comparableDocuments.length === 0" class="history-status">Historial disponible, pero sin precios comparables.</div>
+
+        <ng-container *ngIf="historyState === 'ready'">
+          <ng-container *ngIf="tab === 'evolucion'">
+            <section class="detail-section evolution-section">
+              <h3>Evolución del precio neto de adquisición</h3>
+              <div *ngIf="comparableDocuments.length" class="evolution-kpis">
+                <div><span>Precio mínimo</span><strong>{{ precio(evolutionMinimum) }}</strong></div>
+                <div><span>Precio máximo</span><strong>{{ precio(evolutionMaximum) }}</strong></div>
+                <div><span>Promedio ponderado</span><strong>{{ precio(evolutionAverage) }}</strong></div>
+              </div>
+              <div *ngIf="comparableDocuments.length" class="chart-wrap"><apx-chart [series]="chartOptions.series!" [chart]="chartOptions.chart!" [colors]="chartOptions.colors!" [stroke]="chartOptions.stroke!" [markers]="chartOptions.markers!" [dataLabels]="chartOptions.dataLabels!" [legend]="chartOptions.legend!" [grid]="chartOptions.grid!" [xaxis]="chartOptions.xaxis!" [yaxis]="chartOptions.yaxis!" [tooltip]="chartOptions.tooltip!"></apx-chart></div>
+              <p class="section-help">Las diferencias de precio pueden corresponder a cambios comerciales, presentaciones diferentes o inconsistencias de registro.</p>
+              <p *ngIf="!comparableDocuments.length" class="section-help">No existen datos comparables para representar la evolución.</p>
+            </section>
+          </ng-container>
+
+          <ng-container *ngIf="tab === 'historial'">
+            <section class="detail-section history-section">
+              <div class="history-heading"><h3>Historial de adquisiciones</h3><span>{{ documentos.length }} documentos · {{ historialOriginal.length }} líneas</span></div>
+              <input class="form-control history-search" type="search" [ngModel]="historySearch" (ngModelChange)="historySearchChange($event)" placeholder="Documento, factura o proveedor" aria-label="Buscar en el historial">
+              <div *ngIf="!filteredDocuments.length" class="history-status">Sin documentos que coincidan con la búsqueda.</div>
+              <div *ngFor="let document of pagedDocuments" class="document-card">
+                <button type="button" class="document-toggle" [attr.aria-expanded]="expandedDocument === document.key" (click)="toggleDocument(document.key)">
+                  <div class="document-main"><strong>{{ fechaValor(document.fechaCompra) }} · {{ document.nomProveedor || 'Proveedor no disponible' }}</strong><small>{{ document.tipoDocumento || 'Documento' }} {{ document.numeroDocumento || 'Sin número' }}</small></div>
+                  <div class="document-price"><strong>{{ precio(document.precioNetoPonderado) }}</strong><small>{{ cantidad(document.cantidadComparable) }} {{ document.unidadMedida || '' }} · {{ document.cantidadLineas }} líneas</small></div>
+                  <i class="feather" [ngClass]="expandedDocument === document.key ? 'icon-chevron-up' : 'icon-chevron-down'" aria-hidden="true"></i>
+                </button>
+                <div class="document-badges"><span *ngIf="document.cantidadLineasNoComparables > 0" class="tag noncomparable">{{ document.cantidadLineasNoComparables }} no comparables</span><span *ngIf="document.tieneLineasMixtas" class="tag significant">Precio de líneas comparables</span><span *ngIf="document.advertenciaExtraordinaria" class="tag extraordinary"><i class="feather icon-alert-triangle" aria-hidden="true"></i> Diferencia extraordinaria local</span></div>
+                <div *ngIf="expandedDocument === document.key" class="document-detail">
+                  <dl class="details-list">
+                    <div><dt>Tipo de documento</dt><dd>{{ document.tipoDocumento || '—' }}</dd></div><div><dt>Número de documento</dt><dd>{{ document.numeroDocumento || '—' }}</dd></div><div><dt>Número de factura</dt><dd>{{ document.numeroFactura || '—' }}</dd></div><div><dt>Fecha de factura</dt><dd>{{ fechaValor(document.fechaFactura) }}</dd></div><div><dt>Estado del documento</dt><dd>{{ document.estadoDocumento || '—' }}</dd></div><div><dt>Proveedor</dt><dd>{{ document.nomProveedor || '—' }}</dd></div><div><dt>Moneda</dt><dd>{{ document.moneda || '—' }}</dd></div>
+                  </dl>
+                  <div class="line-card" *ngFor="let line of document.lineas">
+                    <div class="line-heading"><strong>{{ line.orden === null ? 'Línea' : ('Línea ' + line.orden) }}</strong><span [ngClass]="line.esComparable ? 'comparable' : 'noncomparable'">{{ line.esComparable ? 'Comparable' : (line.estadoRegistro || 'No comparable') }}</span></div>
+                    <p>{{ line.descripcionCompra || 'Descripción no disponible' }}</p>
+                    <dl class="details-list line-values">
+                      <div><dt>Almacén</dt><dd>{{ line.codAlmacen || '—' }}</dd></div><div><dt>Cantidad</dt><dd>{{ cantidad(line.cantidad) }} {{ line.unidadMedida || '' }}</dd></div><div><dt>Precio bruto</dt><dd>{{ precio(line.precioUnitarioBruto) }}</dd></div><div><dt>Descuento</dt><dd>{{ precio(line.montoDescuento) }}</dd></div><div><dt>Precio neto</dt><dd>{{ precio(line.precioUnitarioNeto) }}</dd></div><div><dt>Importe neto</dt><dd>{{ precio(line.montoNeto) }}</dd></div><div><dt>Impuesto</dt><dd>{{ precio(line.montoImpuesto) }}</dd></div><div><dt>Importe total</dt><dd>{{ precio(line.montoTotal) }}</dd></div>
+                    </dl>
+                    <details class="line-extra"><summary>Información complementaria</summary><dl class="details-list"><div><dt>Costo registrado</dt><dd>{{ precio(line.costoUnitarioRegistrado) }}</dd></div><div><dt>Costo real registrado</dt><dd>{{ precio(line.costoRealRegistrado) }}</dd></div><div><dt>Tipo de cambio</dt><dd>{{ line.tipoCambio === null ? '—' : (line.tipoCambio | number:'1.0-6') }}</dd></div><div><dt>Tipo de cambio documento</dt><dd>{{ line.tipoCambioDocumento === null ? '—' : (line.tipoCambioDocumento | number:'1.0-6') }}</dd></div><div><dt>Flete unitario</dt><dd>{{ precio(line.fleteUnitario) }}</dd></div><div><dt>Flete total</dt><dd>{{ precio(line.fleteTotal) }}</dd></div></dl></details>
+                  </div>
+                </div>
+              </div>
+              <div *ngIf="filteredDocuments.length" class="history-pager"><span>{{ (historyPage - 1) * historyPageSize + 1 }}–{{ historyPage * historyPageSize > filteredDocuments.length ? filteredDocuments.length : historyPage * historyPageSize }} de {{ filteredDocuments.length }}</span><div><button type="button" [disabled]="historyPage <= 1" (click)="changeHistoryPage(-1)" aria-label="Documentos anteriores"><i class="feather icon-chevron-left"></i></button><span>{{ historyPage }} / {{ historyTotalPages }}</span><button type="button" [disabled]="historyPage >= historyTotalPages" (click)="changeHistoryPage(1)" aria-label="Documentos siguientes"><i class="feather icon-chevron-right"></i></button></div></div>
+            </section>
+          </ng-container>
+        </ng-container>
+      </ng-container>
+    </div>
+  </div>
+</aside>

@@ -12,6 +12,7 @@ export interface NavigationItem {
   classes?: string;
   exactMatch?: boolean;
   activeUrls?: string[];
+  excludedUrls?: string[];
   external?: boolean;
   target?: boolean;
   breadcrumbs?: boolean;
@@ -343,9 +344,19 @@ export const NavigationItems: NavigationItem[] = [
           { id: 'ordenes-compra', title: 'Órdenes de Compra', type: 'item', url: '/compras/ordenes-compra', icon: 'feather icon-clipboard', classes: 'nav-item' },
           { id: 'recepcion-facturas', title: 'Consulta de Compras', type: 'item', url: '/compras/recepcion-facturas', icon: 'feather icon-inbox', classes: 'nav-item' },
           { id: 'movimientos-almacen', title: 'Movimientos de almacén', type: 'item', url: '/compras/movimientos-almacen', icon: 'feather icon-repeat', classes: 'nav-item' },
+          { id: 'inventarios-fisicos', title: 'Inventarios Físicos', type: 'item', url: '/compras/inventarios-fisicos', excludedUrls: ['/compras/inventarios-fisicos/historico'], icon: 'feather icon-check-square', classes: 'nav-item' },
+          { id: 'inventarios-fisicos-historico', title: 'Histórico de inventarios', type: 'item', url: '/compras/inventarios-fisicos/historico', icon: 'feather icon-clock', classes: 'nav-item' },
           { id: 'compras-correo', title: 'Compras por Correo', type: 'item', url: '/compras/compras-correo', icon: 'feather icon-mail', classes: 'nav-item' },
-          { id: 'historia-pagos', title: 'Historia de Pagos', type: 'item', url: '/compras/historia-pagos', icon: 'feather icon-credit-card', classes: 'nav-item' },
-          { id: 'configuracion-inventario', title: 'Configuración de Inventario', type: 'item', url: '/compras/configuracion', icon: 'feather icon-settings', classes: 'nav-item' }
+          { id: 'configuracion-inventario', title: 'Configuración de Inventario', type: 'item', url: '/compras/configuracion', icon: 'feather icon-settings', classes: 'nav-item' },
+          {
+            id: 'reportes-inventario', title: 'Reportes', type: 'collapse', icon: 'feather icon-bar-chart-2',
+            children: [
+              { id: 'historia-pagos', title: 'Historia de Pagos', type: 'item', url: '/compras/historia-pagos', icon: 'feather icon-credit-card', classes: 'nav-item' },
+              { id: 'analisis-inventario', title: 'Análisis de Inventarios', type: 'item', url: '/compras/reportes/analisis-inventario', icon: 'feather icon-activity', classes: 'nav-item' },
+              { id: 'analisis-costos', title: 'Análisis de Costos', type: 'item', url: '/compras/reportes/analisis-costos', icon: 'feather icon-trending-up', classes: 'nav-item' },
+              { id: 'analisis-kardex', title: 'Análisis de Kardex', type: 'item', url: '/compras/reportes/analisis-kardex', icon: 'feather icon-repeat', classes: 'nav-item' }
+            ]
+          }
         ]
       },
       {

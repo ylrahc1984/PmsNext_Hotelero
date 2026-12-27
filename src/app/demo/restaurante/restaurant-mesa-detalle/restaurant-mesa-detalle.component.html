@@ -125,6 +125,7 @@
           type="button"
           class="cuentas-strip__button"
           [ngClass]="{ 'cuentas-strip__button--all': cuentaFiltroActual === 0 }"
+          [attr.aria-pressed]="cuentaFiltroActual === 0"
           (click)="seleccionarFiltroCuenta(0)"
         >
           Ver todas<br />las cuentas
@@ -133,6 +134,8 @@
           type="button"
           class="cuentas-strip__button cuentas-strip__button--number"
           [ngClass]="{ 'cuentas-strip__button--all': cuentaFiltroActual === cuenta }"
+          [attr.aria-pressed]="cuentaFiltroActual === cuenta"
+          [attr.aria-label]="'Cuenta ' + cuenta"
           (click)="seleccionarFiltroCuenta(cuenta)"
           *ngFor="let cuenta of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]"
         >
@@ -286,17 +289,16 @@
         [ngClass]="{
           'action-btn--primary': accion.tipo === 'primary',
           'action-btn--danger': accion.tipo === 'danger',
-          'action-btn--no-permission': accion.sinPermiso
+          'action-btn--no-permission': accion.sinPermiso,
+          'action-btn--return': accion.id === 'regresar-principal'
         }"
         [attr.title]="accion.sinPermiso ? 'No tiene permisos para ejecutar esta acción' : null"
         [attr.aria-label]="accion.sinPermiso ? accion.titulo + '. Sin permiso' : accion.titulo"
-        [style.background]="accion.id === 'regresar-principal' ? 'linear-gradient(135deg, #f59e0b, #f97316)' : null"
-        [style.color]="accion.id === 'regresar-principal' ? '#ffffff' : null"
         [disabled]="isAccionDisabled(accion)"
         (click)="onAccionClick(accion)"
         *ngFor="let accion of acciones"
       >
-        <i class="feather fs-5" [ngClass]="accion.icono" [style.color]="accion.id === 'regresar-principal' ? '#ffffff' : null"></i>
+        <i class="feather fs-5" [ngClass]="accion.icono"></i>
         <span>{{ accion.titulo }}</span>
         <small *ngIf="accion.sinPermiso" class="action-permission-label">
           <i class="feather icon-lock"></i> Sin permiso
@@ -329,16 +331,15 @@
               class="acciones-dropdown__item"
               [ngClass]="{
                 'acciones-dropdown__item--danger': accion.tipo === 'danger',
-                'acciones-dropdown__item--no-permission': accion.sinPermiso
+                'acciones-dropdown__item--no-permission': accion.sinPermiso,
+                'acciones-dropdown__item--return': accion.id === 'regresar-principal'
               }"
               [attr.title]="accion.sinPermiso ? 'No tiene permisos para ejecutar esta acción' : null"
               [attr.aria-label]="accion.sinPermiso ? accion.titulo + '. Sin permiso' : accion.titulo"
-              [style.background]="accion.id === 'regresar-principal' ? 'rgba(249, 115, 22, 0.14)' : null"
-              [style.color]="accion.id === 'regresar-principal' ? '#b45309' : null"
               [disabled]="isAccionDisabled(accion)"
               (click)="onAccionClick(accion)"
             >
-              <i class="feather fs-5" [ngClass]="accion.icono" [style.color]="accion.id === 'regresar-principal' ? '#b45309' : null"></i>
+              <i class="feather fs-5" [ngClass]="accion.icono"></i>
               <span>{{ accion.titulo }}</span>
               <small *ngIf="accion.sinPermiso" class="action-permission-label">
                 <i class="feather icon-lock"></i> Sin permiso
@@ -359,16 +360,15 @@
             class="acciones-dropdown__item"
             [ngClass]="{
               'acciones-dropdown__item--danger': accion.tipo === 'danger',
-              'acciones-dropdown__item--no-permission': accion.sinPermiso
+              'acciones-dropdown__item--no-permission': accion.sinPermiso,
+              'acciones-dropdown__item--return': accion.id === 'regresar-principal'
             }"
             [attr.title]="accion.sinPermiso ? 'No tiene permisos para ejecutar esta acción' : null"
             [attr.aria-label]="accion.sinPermiso ? accion.titulo + '. Sin permiso' : accion.titulo"
-            [style.background]="accion.id === 'regresar-principal' ? 'rgba(249, 115, 22, 0.14)' : null"
-            [style.color]="accion.id === 'regresar-principal' ? '#b45309' : null"
             [disabled]="isAccionDisabled(accion)"
             (click)="onAccionClick(accion)"
           >
-            <i class="feather fs-5" [ngClass]="accion.icono" [style.color]="accion.id === 'regresar-principal' ? '#b45309' : null"></i>
+            <i class="feather fs-5" [ngClass]="accion.icono"></i>
             <span>{{ accion.titulo }}</span>
             <small *ngIf="accion.sinPermiso" class="action-permission-label">
               <i class="feather icon-lock"></i> Sin permiso
@@ -401,7 +401,7 @@
 
 <div
   *ngIf="showPropinaModal"
-  class="modal d-block propina-modal-backdrop"
+  class="modal d-block propina-modal-backdrop mesa-local-modal"
   tabindex="-1"
   role="dialog"
   aria-modal="true"
@@ -467,7 +467,7 @@
 
 <div
   *ngIf="cuentaModalItem"
-  class="modal d-block"
+  class="modal d-block mesa-local-modal"
   tabindex="-1"
   role="dialog"
   aria-modal="true"
@@ -492,7 +492,7 @@
       </div>
 
       <div class="modal-body pt-2">
-        <div class="d-grid gap-2" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+        <div class="d-grid gap-2 mesa-choice-grid">
           <button
             type="button"
             class="btn btn-sm"
@@ -530,7 +530,7 @@
 
 <div
   *ngIf="dividirModalItem"
-  class="modal d-block"
+  class="modal d-block mesa-local-modal"
   tabindex="-1"
   role="dialog"
   aria-modal="true"
@@ -555,7 +555,7 @@
       </div>
 
       <div class="modal-body pt-2">
-        <div class="d-grid gap-2" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+        <div class="d-grid gap-2 mesa-choice-grid">
           <button
             type="button"
             class="btn btn-sm"

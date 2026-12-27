@@ -11,7 +11,7 @@ import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
-import { SUPPRESS_CONNECTIVITY_TOAST } from './http-context.tokens';
+import { HANDLE_FORBIDDEN_INLINE, SUPPRESS_CONNECTIVITY_TOAST } from './http-context.tokens';
 
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
@@ -23,13 +23,13 @@ export class ErrorInterceptor implements HttpInterceptor {
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     return next.handle(req).pipe(
       catchError((error: HttpErrorResponse) => {
-        this.handleError(error, req.context.get(SUPPRESS_CONNECTIVITY_TOAST));
+        this.handleError(error, req.context.get(SUPPRESS_CONNECTIVITY_TOAST), req.context.get(HANDLE_FORBIDDEN_INLINE));
         return throwError(() => error);
       })
     );
   }
 
-  private handleError(error: HttpErrorResponse, suppressConnectivityToast: boolean): void {
+  private handleError(error: HttpErrorResponse, suppressConnectivityToast: boolean, handleForbiddenInline: boolean): void {
     // Evitar múltiples logout simultaneos
     if (this.isLogoutInProgress) {
       return;
@@ -37,7 +37,7 @@ export class ErrorInterceptor implements HttpInterceptor {
 
     switch (error.status) {
       case 403: // Prohibido
-        this.handleForbidden();
+        if (!handleForbiddenInline) this.handleForbidden();
         break;
       case 0: // Error de conexión
         if (!suppressConnectivityToast) this.handleConnectionError();

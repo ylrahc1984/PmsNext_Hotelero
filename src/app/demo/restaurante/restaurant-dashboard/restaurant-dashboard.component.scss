@@ -14,6 +14,10 @@ $ink: #0f2133;
 $muted: #64748b;
 $bg: #0b1724;
 $line: #dbe5ef;
+$premium-blue: #173b55;
+$premium-action: #167da5;
+$premium-ink: #20384d;
+$premium-line: #e2e8f0;
 
 .restaurant-dashboard {
   display: grid;
@@ -26,14 +30,12 @@ $line: #dbe5ef;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 26px;
-  border-radius: 22px;
+  padding: 12px 16px;
+  border: 1px solid rgba($paper, 0.08);
+  border-radius: 12px;
   color: $paper;
-  background:
-    radial-gradient(circle at 84% 14%, rgba($cyan, 0.26), transparent 26%),
-    radial-gradient(circle at 12% 90%, rgba($burgundy, 0.28), transparent 32%),
-    linear-gradient(135deg, #132235 0%, $blue 58%, $bg 100%);
-  box-shadow: 0 22px 50px rgba(11, 23, 36, 0.18);
+  background: $premium-blue;
+  box-shadow: 0 5px 18px rgba($bg, 0.08);
 }
 
 .context-eyebrow,
@@ -47,10 +49,10 @@ $line: #dbe5ef;
 }
 
 .pos-context-header h1 {
-  margin: 7px 0 4px;
+  margin: 2px 0;
   color: $paper;
-  font-size: 1.5rem;
-  font-weight: 880;
+  font-size: 1.35rem;
+  font-weight: 700;
 }
 
 .pos-context-header p {
@@ -63,13 +65,23 @@ $line: #dbe5ef;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid rgba($paper, 0.32);
   border-radius: 10px;
   color: $paper;
-  background: rgba($paper, 0.12);
+  background: rgba($paper, 0.06);
   font-weight: 820;
+}
+
+.change-pos-btn:hover {
+  color: $paper;
+  background: rgba($paper, 0.14);
+}
+
+.change-pos-btn:focus-visible {
+  outline: 2px solid $paper;
+  outline-offset: 2px;
 }
 
 .kpi-section,
@@ -154,6 +166,13 @@ $line: #dbe5ef;
 
 .panel {
   padding: 12px;
+}
+
+.panel--areas,
+.panel--floor {
+  border-color: $premium-line;
+  border-radius: 12px;
+  box-shadow: 0 5px 18px rgba($bg, 0.06);
 }
 
 .panel--floor {
@@ -257,30 +276,30 @@ $line: #dbe5ef;
   justify-items: start;
   gap: 2px;
   padding: clamp(3px, 0.55vw, 8px);
-  border: 1px solid rgba($paper, 0.16);
+  border: 1px solid rgba($paper, 0.22);
   border-left-width: 5px;
   border-radius: 12px;
   box-sizing: border-box;
-  color: rgba($paper, 0.96);
-  background: rgba($bg, 0.78);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+  color: $paper;
+  background: rgba($premium-blue, 0.88);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   text-align: left;
   cursor: pointer;
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  transition: outline-color 160ms ease, box-shadow 160ms ease;
 }
 
 .table-card:hover,
-.table-card:focus {
-  transform: scale(1.045);
-  outline: none;
-  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.32), 0 0 0 3px rgba($cyan, 0.15);
+.table-card:focus-visible {
+  outline: 2px solid #91dbe9;
+  outline-offset: 2px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.26);
 }
 
 .table-card strong {
   width: 100%;
   overflow: hidden;
-  font-size: 0.78rem;
-  font-weight: 880;
+  font-size: 0.82rem;
+  font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -289,7 +308,7 @@ $line: #dbe5ef;
   width: 100%;
   overflow: hidden;
   color: rgba($paper, 0.82);
-  font-size: 0.66rem;
+  font-size: 0.7rem;
   font-weight: 720;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -325,7 +344,7 @@ $line: #dbe5ef;
 
 .table-card--selected {
   border-color: rgba($paper, 0.94);
-  box-shadow: 0 0 0 3px rgba($cyan, 0.32), 0 0 28px rgba($cyan, 0.38);
+  box-shadow: 0 0 0 2px rgba($cyan, 0.55), 0 4px 12px rgba(0, 0, 0, 0.22);
 }
 
 .areas-list {
@@ -353,30 +372,35 @@ $line: #dbe5ef;
 .areas-exchange {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   height: 20px;
   color: $muted;
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   font-weight: 720;
   line-height: 1;
   white-space: nowrap;
 }
 
 .areas-exchange i {
-  color: $blue;
-  font-size: 0.72rem;
+  color: $premium-action;
+  font-size: 0.82rem;
 }
 
 .areas-exchange strong {
   margin-left: 2px;
-  color: $ink;
-  font-size: 0.72rem;
+  color: $premium-ink;
+  font-size: 0.78rem;
   font-weight: 880;
 }
 
 .areas-exchange__label {
-  color: $blue;
+  color: $premium-blue;
   font-weight: 880;
+}
+
+.areas-exchange > span:last-child {
+  padding-left: 10px;
+  border-left: 1px solid $premium-line;
 }
 
 .areas-exchange--warning i,
@@ -396,51 +420,65 @@ $line: #dbe5ef;
   width: 100%;
   min-height: 40px;
   padding: 5px 10px;
-  border: 1px solid $line;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba($blue, 0.04), #ffffff);
+  border: 1px solid $premium-line;
+  border-radius: 10px;
+  background: $paper;
   text-align: left;
   cursor: pointer;
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
-.area-card:hover,
-.area-card:focus,
-.area-card--active {
-  transform: translateY(-1px);
-  border-color: rgba($cyan, 0.74);
-  outline: none;
-  box-shadow: 0 12px 22px rgba(15, 33, 51, 0.09);
+.area-card:hover:not(.area-card--active) {
+  border-color: $premium-action;
+  background: #eef7fa;
 }
 
-.area-card--active {
-  background: linear-gradient(135deg, rgba($blue, 0.13), rgba($cyan, 0.1));
+.area-card:focus-visible {
+  outline: 2px solid $premium-action;
+  outline-offset: 2px;
+}
+
+.area-card--active,
+.area-card--active:hover {
+  border-color: $premium-action;
+  background: $premium-action;
 }
 
 .area-card--room-service {
-  background: linear-gradient(135deg, rgba($orange, 0.13), #ffffff);
+  border-left: 3px solid $orange;
+  background: #fff8ed;
+}
+
+.area-card--room-service.area-card--active {
+  background: $premium-action;
 }
 
 .area-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: linear-gradient(135deg, $cyan, $blue);
-  box-shadow: 0 0 0 4px rgba($cyan, 0.13);
+  background: $premium-action;
+  box-shadow: 0 0 0 3px rgba($premium-action, 0.12);
 }
+
+.area-card--room-service .area-dot { background: $orange; }
+.area-card--active .area-dot { background: $paper; box-shadow: 0 0 0 3px rgba($paper, 0.18); }
+.area-card--room-service.area-card--active .area-dot { background: $orange; }
 
 .area-info strong {
   display: block;
 }
 
 .area-info strong {
-  color: $ink;
+  color: $premium-blue;
   font-size: 0.76rem;
   font-weight: 850;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.area-card--active .area-info strong { color: $paper; }
 
 .area-status {
   display: none;
@@ -506,7 +544,7 @@ $line: #dbe5ef;
   border: 1px solid rgba($paper, 0.24);
   border-radius: 10px;
   color: $paper;
-  background: linear-gradient(135deg, $burgundy, $blue);
+  background: $premium-action;
   font-weight: 850;
 }
 
@@ -731,6 +769,13 @@ $line: #dbe5ef;
   min-height: 70px;
 }
 
+@media (pointer: coarse) {
+  .area-card,
+  .room-service-state button {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 1199px) {
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -768,7 +813,7 @@ $line: #dbe5ef;
   .pos-context-header {
     flex-direction: column;
     align-items: stretch;
-    padding: 16px 20px;
+    padding: 12px 16px;
   }
 
   .change-pos-btn {

@@ -1,73 +1,85 @@
 :host {
   display: block;
+  min-width: 0;
+  container: restaurant-order-workspace / inline-size;
 }
 
-$cyan: #17d4e0;
-$blue: #1f6bff;
+$blue: #173b55;
+$action: #167da5;
 $bg: #0b1724;
 $paper: #ffffff;
-$ink: #10263b;
+$ink: #20384d;
 $muted: #64748b;
-$line: #dbe5ef;
+$line: #e2e8f0;
 
 .restaurant-pos {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 10px;
-  height: calc(100dvh - 175px);
-  min-height: 620px;
+  gap: 12px;
+  height: calc(100dvh - 240px);
+  min-height: 0;
+  min-width: 0;
   color: $ink;
 }
 
 .pos-header,
 .pos-panel {
-  border: 1px solid rgba($bg, 0.08);
-  border-radius: 16px;
+  border: 1px solid $line;
+  border-radius: 12px;
   background: $paper;
-  box-shadow: 0 14px 32px rgba($bg, 0.08);
+  box-shadow: 0 5px 18px rgba($bg, 0.06);
 }
 
 .pos-header {
   display: grid;
   grid-template-columns: auto repeat(6, minmax(0, 1fr));
   gap: 8px;
-  padding: 10px;
+  align-items: center;
+  padding: 10px 12px;
   color: $paper;
-  background:
-    radial-gradient(circle at 86% 12%, rgba($cyan, 0.25), transparent 30%),
-    linear-gradient(135deg, #132235 0%, $blue 58%, $bg 100%);
+  background: $blue;
 }
 
 .pos-header article,
 .back-btn {
-  min-height: 48px;
-  padding: 7px 9px;
-  border: 1px solid rgba($paper, 0.16);
-  border-radius: 10px;
-  background: rgba($bg, 0.22);
+  min-width: 0;
+  padding: 4px 8px;
+  border-left: 1px solid rgba($paper, 0.22);
 }
 
 .back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid rgba($paper, 0.34);
+  border-radius: 9px;
   color: $paper;
+  background: transparent;
   font-weight: 820;
 }
 
+.back-btn:hover { background: rgba($paper, 0.12); }
+.back-btn:focus-visible { outline: 2px solid $paper; outline-offset: 2px; }
+
 .pos-header span {
   display: block;
-  color: rgba($paper, 0.72);
-  font-size: 0.64rem;
+  color: rgba($paper, 0.76);
+  font-size: 0.72rem;
   font-weight: 760;
 }
 
 .pos-header strong {
   display: block;
   margin-top: 2px;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 880;
+  overflow-wrap: anywhere;
 }
 
 .pos-header__total strong {
-  color: $cyan;
+  color: #a5e5ed;
 }
 
 .pos-tabs {
@@ -77,8 +89,8 @@ $line: #dbe5ef;
 
 .pos-tabs button {
   flex: 1;
-  min-height: 36px;
-  border: 1px solid rgba($blue, 0.18);
+  min-height: 44px;
+  border: 1px solid $line;
   border-radius: 9px;
   background: $paper;
   color: $ink;
@@ -87,22 +99,23 @@ $line: #dbe5ef;
 
 .pos-tabs .active {
   color: $paper;
-  background: linear-gradient(135deg, $cyan, $blue);
+  border-color: $action;
+  background: $action;
 }
+
+.pos-tabs button:focus-visible { outline: 2px solid $action; outline-offset: 2px; }
 
 .pos-layout {
   display: grid;
-  grid-template-columns:
-    clamp(280px, 18vw, 340px)
-    minmax(0, 1fr)
-    clamp(310px, 20vw, 360px);
+  grid-template-columns: minmax(200px, 0.85fr) minmax(340px, 2fr) minmax(250px, 1fr);
   gap: 10px;
   min-height: 0;
-  height: 100%;
+  min-width: 0;
 }
 
 .pos-panel {
   min-height: 0;
+  min-width: 0;
   padding: 10px;
   overflow: hidden;
 }
@@ -115,7 +128,8 @@ $line: #dbe5ef;
 
 .pos-pedido {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  container: pedido-items / inline-size;
 }
 
 .pos-categorias h2,
@@ -134,6 +148,7 @@ $line: #dbe5ef;
   min-height: 0;
   overflow: auto;
   padding-right: 2px;
+  overscroll-behavior: contain;
 }
 
 .pedido-modificadores {
@@ -146,21 +161,22 @@ $line: #dbe5ef;
 
 .categoria-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr));
   align-content: start;
   gap: 8px;
   margin-top: 10px;
   min-height: 0;
   overflow: auto;
   padding: 2px;
+  overscroll-behavior: contain;
 }
 
 .categoria-card,
 .producto-card,
 .pedido-item {
   border: 1px solid $line;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #ffffff, #f8fbff);
+  border-radius: 10px;
+  background: $paper;
 }
 
 .categoria-card {
@@ -168,34 +184,37 @@ $line: #dbe5ef;
   align-content: center;
   justify-items: center;
   min-width: 0;
-  min-height: 54px;
-  padding: 6px 8px;
+  min-height: 48px;
+  padding: 8px;
   color: $ink;
   text-align: center;
 }
 
 .categoria-card strong {
-  display: -webkit-box;
   width: 100%;
-  overflow: hidden;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 850;
-  line-height: 1.15;
+  line-height: 1.25;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-.categoria-card:hover,
-.categoria-card--active {
-  border-color: rgba($cyan, 0.85);
-  background: linear-gradient(135deg, rgba($blue, 0.12), rgba($cyan, 0.1));
-  box-shadow: 0 12px 24px rgba($bg, 0.1);
-  transform: translateY(-2px);
+.categoria-card:hover {
+  border-color: $action;
+  background: #eef7fa;
 }
+
+.categoria-card--active,
+.categoria-card--active:hover {
+  border-color: $action;
+  color: $paper;
+  background: $action;
+}
+
+.categoria-card:focus-visible { outline: 2px solid $action; outline-offset: 2px; }
 
 .section-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
@@ -203,83 +222,89 @@ $line: #dbe5ef;
 
 .section-head span {
   color: $muted;
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 800;
 }
 
 .product-search {
   display: grid;
-  grid-template-columns: 16px 1fr;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: min(320px, 100%);
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 10px;
   border: 1px solid $line;
   border-radius: 10px;
 }
 
 .product-search i {
-  color: $blue;
+  color: $action;
 }
 
 .product-search input {
+  min-width: 0;
+  width: 100%;
   border: 0;
   outline: 0;
+  color: $ink;
+  background: transparent;
+  font-size: 0.88rem;
 }
+
+.product-search:focus-within { border-color: $action; outline: 2px solid rgba($action, 0.22); }
 
 .productos-grid,
 .products-skeleton {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
   align-content: start;
   gap: 10px;
   min-height: 0;
   overflow: auto;
   padding: 2px;
+  overscroll-behavior: contain;
 }
 
 .producto-card {
   display: grid;
-  grid-template-rows: minmax(28px, auto) auto auto auto;
-  gap: 3px;
-  min-height: 96px;
-  padding: 3px 9px;
+  grid-template-rows: 1fr auto auto auto;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
 }
 
 .producto-card h3 {
-  display: -webkit-box;
   margin: 0;
-  overflow: hidden;
-  font-size: 0.72rem;
-  font-weight: 850;
-  line-height: 1.1;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .producto-card strong {
-  color: $cyan;
-  font-size: 0.78rem;
+  color: $action;
+  font-size: 1.04rem;
   font-weight: 900;
+  overflow-wrap: anywhere;
 }
 
 .producto-card small,
 .pedido-item span,
 .pedido-item small {
   color: $muted;
-  font-size: 0.66rem;
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
 }
 
 .producto-card button,
 .pedido-footer button {
-  min-height: 30px;
+  min-height: 36px;
   padding: 5px 8px;
   border: 0;
   border-radius: 9px;
   color: $paper;
-  background: linear-gradient(135deg, $cyan, $blue);
+  background: $action;
   font-weight: 820;
 }
 
@@ -289,10 +314,16 @@ $line: #dbe5ef;
   justify-content: center;
   gap: 5px;
   width: 100%;
-  min-height: 23px;
-  padding: 2px 7px;
-  font-size: 0.7rem;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
 }
+
+.producto-card button:hover:not(:disabled),
+.pedido-footer .primary:hover:not(:disabled) { background: $blue; }
+
+.producto-card button:focus-visible,
+.pedido-footer button:focus-visible { outline: 2px solid $action; outline-offset: 2px; }
 
 .free-badge {
   width: max-content;
@@ -345,9 +376,12 @@ $line: #dbe5ef;
   padding: 10px;
 }
 
+.pedido-item > div:first-child { min-width: 0; }
+
 .pedido-item strong {
   display: block;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
 }
 
 .pedido-item .pedido-item__total {
@@ -356,27 +390,37 @@ $line: #dbe5ef;
   padding-top: 7px;
   border-top: 1px solid $line;
   color: $ink;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .qty-actions {
   display: grid;
-  grid-template-columns: repeat(3, 28px);
+  grid-template-columns: repeat(3, 34px);
+  align-content: start;
   gap: 4px;
 }
 
 .qty-actions button {
-  height: 28px;
-  border: 1px solid rgba($blue, 0.2);
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid $line;
   border-radius: 8px;
-  color: $blue;
-  background: rgba($blue, 0.08);
+  color: $action;
+  background: #eef7fa;
 }
 
+.qty-actions button:focus-visible { outline: 2px solid $action; outline-offset: 2px; }
+
 .qty-actions .danger {
-  color: #b6203d;
-  background: rgba(182, 32, 61, 0.08);
+  color: #a33b50;
+  background: #fff2f4;
+}
+
+.pedido-checkout {
+  min-width: 0;
+  background: $paper;
 }
 
 .pedido-summary {
@@ -388,15 +432,19 @@ $line: #dbe5ef;
 .pedido-summary div {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   padding: 7px 8px;
   border-radius: 9px;
-  background: rgba($bg, 0.03);
+  background: #eef7fa;
 }
 
 .summary-total {
-  color: $paper;
-  background: linear-gradient(135deg, $cyan, $blue) !important;
+  border: 1px solid #cde3eb;
+  color: $blue;
+  background: #eef7fa;
 }
+
+.summary-total strong { text-align: right; overflow-wrap: anywhere; }
 
 .pedido-footer {
   display: grid;
@@ -407,142 +455,78 @@ $line: #dbe5ef;
 
 .pedido-footer .primary {
   grid-column: 1 / -1;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .pedido-footer .ghost {
   color: $ink;
-  background: rgba($bg, 0.06);
+  border: 1px solid $line;
+  background: #f8fafc;
 }
+
+.pedido-footer .ghost:hover { background: #eef3f6; }
+
+.pedido-footer .ghost:nth-child(2) { color: #8a5a0a; background: #fff8e9; }
 
 .pedido-footer button:disabled {
   cursor: not-allowed;
   opacity: 0.58;
 }
 
-@media (max-width: 1280px) {
-  .pos-layout {
-    grid-template-columns: 280px minmax(0, 1fr) 310px;
-  }
+@container pedido-items (max-width: 320px) {
+  .pedido-item { grid-template-columns: minmax(0, 1fr); }
+  .qty-actions { justify-content: end; }
+}
 
-  .categoria-list {
-    gap: 7px;
-  }
+// El ancho del host ya refleja el espacio que deja el menú lateral.
+@container restaurant-order-workspace (max-width: 1100px) {
+  .pos-header { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
-  .categoria-card {
-    min-height: 50px;
-    padding: 5px 7px;
-  }
-
-  .productos-grid,
-  .products-skeleton {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@container restaurant-order-workspace (max-width: 899px) {
+  .restaurant-pos { grid-template-rows: auto auto auto; height: auto; }
+  .pos-tabs { display: flex; }
+  .pos-layout { grid-template-columns: minmax(0, 1fr); }
+  .pos-header { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .back-btn { grid-column: 1 / -1; }
+  .pos-panel { overflow: visible; }
+  .categoria-list, .productos-grid, .products-skeleton, .pedido-list { overflow: visible; }
+  .pos-mobile-hidden { display: none; }
+  .pos-productos > .pos-state { min-height: 160px; }
+  .pos-pedido { grid-template-rows: auto auto auto; }
+  .pedido-checkout {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid $line;
+    box-shadow: 0 -8px 18px rgba($bg, 0.06);
   }
 }
 
-@media (max-width: 1024px) {
-  .restaurant-pos {
-    grid-template-rows: auto auto auto;
-    height: auto;
-    min-height: 0;
-  }
-
-  .pos-tabs {
-    display: flex;
-  }
-
-  .pos-layout {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-
-  .pos-header {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .back-btn {
-    grid-column: 1 / -1;
-    min-height: 44px;
-  }
-
-  .pos-panel {
-    overflow: visible;
-  }
-
-  .categoria-list,
-  .productos-grid,
-  .products-skeleton,
-  .pedido-list {
-    overflow: visible;
-  }
-
-  .categoria-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pos-mobile-hidden {
-    display: none;
-  }
-
-  .productos-grid,
-  .products-skeleton {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pos-productos > .pos-state {
-    min-height: 160px;
-  }
+@container restaurant-order-workspace (max-width: 599px) {
+  .pos-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .back-btn { grid-column: 1 / -1; }
+  .pos-tabs button { min-width: 0; padding: 4px; font-size: 0.85rem; }
+  .section-head { flex-direction: column; align-items: stretch; }
+  .product-search { width: 100%; }
 }
 
-@media (max-width: 560px) {
-  .pos-header {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pos-tabs button {
-    min-width: 0;
-    min-height: 44px;
-    padding: 4px;
-    font-size: 0.85rem;
-  }
-
-  .section-head {
-    flex-direction: column;
-  }
-
-  .product-search {
-    width: 100%;
-  }
-
-  .product-search input {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .categoria-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .productos-grid,
-  .products-skeleton {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .producto-card {
-    min-height: 130px;
-    padding: 9px;
-  }
-
-  .producto-card button {
-    min-height: 36px;
-  }
+@media (pointer: coarse) {
+  .categoria-card { min-height: 48px; }
+  .producto-card button, .pedido-footer button, .qty-actions button { min-height: 44px; }
+  .qty-actions { grid-template-columns: repeat(3, 44px); }
+  .qty-actions button { min-width: 44px; }
+  .product-search { min-height: 44px; }
+  .product-search input { font-size: 16px; }
 }
 
-@media (max-width: 360px) {
-  .productos-grid,
-  .products-skeleton {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-height: 600px) {
+  .restaurant-pos { height: auto; }
+  .pos-layout { min-height: 0; }
+  .pos-panel { overflow: visible; }
+  .categoria-list, .productos-grid, .products-skeleton, .pedido-list { overflow: visible; }
+  .pedido-checkout { position: static; box-shadow: none; }
 }
 
 @keyframes pulse {

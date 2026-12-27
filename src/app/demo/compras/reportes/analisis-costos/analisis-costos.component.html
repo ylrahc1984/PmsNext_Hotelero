@@ -1,0 +1,151 @@
+<section class="analisis-costos-page">
+  <header class="page-heading">
+    <div class="heading-icon"><i class="feather icon-trending-up" aria-hidden="true"></i></div>
+    <div>
+      <h1>Análisis de Costos de Adquisición</h1>
+      <p>Analiza la evolución de los precios de compra, identifica variaciones y evalúa el comportamiento histórico de tus proveedores.</p>
+    </div>
+  </header>
+
+  <section class="summary" aria-label="Indicadores de la consulta">
+    <div class="metric products"><span><i class="feather icon-package" aria-hidden="true"></i> Productos analizados</span><strong>{{ state === 'ready' ? productosCount : '—' }}</strong><small>{{ state === 'ready' ? gruposCount + ' grupos analizados' : 'Resultado de la consulta' }}</small></div>
+    <div class="metric increase"><span><i class="feather icon-trending-up" aria-hidden="true"></i> Aumentos</span><strong>{{ state === 'ready' ? aumentosCount : '—' }}</strong><small>{{ state === 'ready' ? porcentaje(aumentosCount) + ' del total' : 'Tendencia AUMENTO' }}</small></div>
+    <div class="metric decrease"><span><i class="feather icon-trending-down" aria-hidden="true"></i> Disminuciones</span><strong>{{ state === 'ready' ? disminucionesCount : '—' }}</strong><small>{{ state === 'ready' ? porcentaje(disminucionesCount) + ' del total' : 'Tendencia DISMINUCION' }}</small></div>
+    <div class="metric review"><span><i class="feather icon-alert-circle" aria-hidden="true"></i> Por revisar</span><strong>{{ state === 'ready' ? revisarCount : '—' }}</strong><small>Posibles inconsistencias de adquisición</small></div>
+  </section>
+
+  <section class="surface filters" aria-labelledby="filters-title">
+    <div class="section-heading"><h2 id="filters-title">Filtros de consulta</h2><span>Precios de adquisición del período seleccionado</span></div>
+    <form (ngSubmit)="consultar()">
+      <div class="filter-grid">
+        <div class="field">
+          <div class="field-label"><label for="fechaInicio">Fecha inicial</label><button class="help-trigger" type="button" [ngbPopover]="periodoHelp" popoverClass="cost-help-popover" placement="bottom-start" aria-label="Ayuda del período"><i class="feather icon-help-circle" aria-hidden="true"></i></button></div>
+          <ng-template #periodoHelp><span>El análisis considera las adquisiciones registradas dentro del período seleccionado. La comparación anterior también pertenece a ese período.</span></ng-template>
+          <div class="date-input"><input id="fechaInicio" class="form-control" name="fechaInicio" [(ngModel)]="filtros.fechaInicio" placeholder="dd/MM/yyyy" inputmode="numeric"><button type="button" aria-label="Abrir calendario para fecha inicial" (click)="openCalendar(calendarStart)"><i class="bi bi-calendar3" aria-hidden="true"></i></button><input #calendarStart class="date-native-picker" type="date" tabindex="-1" aria-hidden="true" aria-label="Selector de fecha inicial" [value]="calendarValue(filtros.fechaInicio || '')" (change)="filtros.fechaInicio = calendarSelection(calendarStart.value); closeCalendarFallback(calendarStart)" (blur)="closeCalendarFallback(calendarStart)"></div>
+        </div>
+        <div class="field"><label for="fechaFin">Fecha final</label><div class="date-input"><input id="fechaFin" class="form-control" name="fechaFin" [(ngModel)]="filtros.fechaFin" placeholder="dd/MM/yyyy" inputmode="numeric"><button type="button" aria-label="Abrir calendario para fecha final" (click)="openCalendar(calendarEnd)"><i class="bi bi-calendar3" aria-hidden="true"></i></button><input #calendarEnd class="date-native-picker" type="date" tabindex="-1" aria-hidden="true" aria-label="Selector de fecha final" [value]="calendarValue(filtros.fechaFin || '')" (change)="filtros.fechaFin = calendarSelection(calendarEnd.value); closeCalendarFallback(calendarEnd)" (blur)="closeCalendarFallback(calendarEnd)"></div></div>
+        <div class="field provider-field">
+          <div class="field-label"><label for="proveedor">Proveedor</label><button class="help-trigger" type="button" [ngbPopover]="proveedorHelp" popoverClass="cost-help-popover" placement="bottom-start" aria-label="Ayuda del proveedor"><i class="feather icon-help-circle" aria-hidden="true"></i></button></div>
+          <ng-template #proveedorHelp><span>Al seleccionar un proveedor, las variaciones se calculan exclusivamente entre sus adquisiciones.</span></ng-template>
+          <div class="provider-input"><i class="feather icon-search" aria-hidden="true"></i><input id="proveedor" class="form-control" type="search" autocomplete="off" placeholder="Buscar y seleccionar proveedor" [ngModel]="proveedorTexto" (ngModelChange)="buscarProveedor($event)" (focus)="abrirProveedores()" (keydown.escape)="proveedorAbierto = false" name="proveedorTexto" role="combobox" aria-autocomplete="list" [attr.aria-expanded]="proveedorAbierto" aria-controls="provider-options"><button *ngIf="filtros.codProveedor" type="button" (click)="limpiarProveedor()" aria-label="Quitar proveedor"><i class="feather icon-x"></i></button></div>
+          <div *ngIf="proveedorAbierto" id="provider-options" class="provider-options" role="listbox" aria-label="Proveedores encontrados">
+            <div *ngIf="buscandoProveedor" class="provider-state">Buscando…</div>
+            <button *ngFor="let item of proveedores" type="button" role="option" [attr.aria-selected]="filtros.codProveedor === item.codigo" (click)="elegirProveedor(item)"><span>{{ item.descripcion }}</span><small>{{ item.codigo }}</small></button>
+            <div *ngIf="!buscandoProveedor && !proveedores.length" class="provider-state">Sin proveedores encontrados</div>
+          </div>
+        </div>
+        <div class="field"><label for="busqueda">Búsqueda de producto</label><input id="busqueda" class="form-control" type="search" name="busqueda" [(ngModel)]="filtros.busqueda" maxlength="200" placeholder="Código o nombre"></div>
+      </div>
+
+      <div *ngIf="filtrosAvanzadosAbiertos" id="advanced-filters" class="advanced-filters">
+        <div class="advanced-group">
+          <h3>Clasificación</h3>
+          <div class="advanced-grid">
+            <div class="field"><label for="linea">Línea</label><select id="linea" class="form-select" name="linea" [(ngModel)]="filtros.linea" (ngModelChange)="cambiarLinea()"><option value="">Todas</option><option *ngFor="let item of lineas" [value]="item.CAC02_CodLinea">{{ item.CAC02_LineaProdu }}</option></select></div>
+            <div class="field"><label for="categoria">Categoría</label><select id="categoria" class="form-select" name="categoria" [(ngModel)]="filtros.categoria" [disabled]="!filtros.linea"><option value="">Todas</option><option *ngFor="let item of categorias" [value]="item.CAC03_CodCate">{{ item.CAC03_Categoria }}</option></select></div>
+            <div class="field"><label for="codProducto">Código exacto de producto</label><input id="codProducto" class="form-control" name="codProducto" [(ngModel)]="filtros.codProducto" maxlength="17"></div>
+          </div>
+        </div>
+        <div class="advanced-group">
+          <h3>Adquisición</h3>
+          <div class="advanced-grid">
+            <div class="field"><label for="almacen">Almacén</label><select id="almacen" class="form-select" name="almacen" [(ngModel)]="filtros.almacen"><option value="">Todos</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} · {{ item.CAC05_CodAlmacen }}</option></select></div>
+            <div class="field"><label for="moneda">Moneda</label><select id="moneda" class="form-select" name="moneda" [(ngModel)]="filtros.moneda"><option value="">Todas</option><option *ngFor="let item of monedas" [value]="item.codMoneda">{{ item.moneda }} · {{ item.codMoneda }}</option></select></div>
+            <div class="field"><label for="unidadMedida">Unidad de medida</label><select id="unidadMedida" class="form-select" name="unidadMedida" [(ngModel)]="filtros.unidadMedida"><option value="">Todas</option><option *ngFor="let item of unidadesMedida" [value]="item.CAC04_UnmMed">{{ item.CAC04_Descripcion }} · {{ item.CAC04_UnmMed }}</option></select></div>
+          </div>
+        </div>
+        <div class="advanced-group">
+          <h3>Variaciones y alertas</h3>
+          <div class="advanced-grid thresholds">
+            <div class="field">
+              <div class="field-label"><label for="porcentajeVariacion">Variación significativa (%)</label><button class="help-trigger" type="button" [ngbPopover]="variacionHelp" popoverClass="cost-help-popover" placement="bottom-start" aria-label="Ayuda de variación significativa"><i class="feather icon-help-circle" aria-hidden="true"></i></button></div>
+              <ng-template #variacionHelp><span>Identifica cambios de precio iguales o superiores al porcentaje configurado.</span></ng-template>
+              <input id="porcentajeVariacion" class="form-control" type="number" min="0" step="0.01" name="porcentajeVariacion" [(ngModel)]="filtros.porcentajeVariacion">
+            </div>
+            <div class="field">
+              <div class="field-label"><label for="porcentajeAlerta">Umbral extraordinario (%)</label><button class="help-trigger" type="button" [ngbPopover]="alertaHelp" popoverClass="cost-help-popover" placement="bottom-start" aria-label="Ayuda de alerta extraordinaria"><i class="feather icon-help-circle" aria-hidden="true"></i></button></div>
+              <ng-template #alertaHelp><span>Con un umbral de 100 %, se genera una alerta cuando uno de los precios es al menos el doble del otro. Puede corresponder a cambios reales, presentaciones diferentes o inconsistencias.</span></ng-template>
+              <input id="porcentajeAlerta" class="form-control" type="number" min="0.01" step="0.01" name="porcentajeAlerta" [(ngModel)]="filtros.porcentajeAlerta">
+            </div>
+            <div class="advanced-checks">
+              <label class="check-field"><input type="checkbox" name="soloAumentos" [(ngModel)]="filtros.soloAumentos" (ngModelChange)="soloAumentosChange($event)"> Solo aumentos significativos</label>
+              <label class="check-field"><input type="checkbox" name="soloDisminuciones" [(ngModel)]="filtros.soloDisminuciones" (ngModelChange)="soloDisminucionesChange($event)"> Solo disminuciones significativas</label>
+              <label class="check-field"><input type="checkbox" name="soloAlertas" [(ngModel)]="filtros.soloAlertas"> Solo alertas</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="error && state !== 'error'" class="alert alert-danger" role="alert">{{ error }}</div>
+      <div *ngIf="catalogWarning" class="catalog-warning" role="status">{{ catalogWarning }}</div>
+      <div class="filter-actions">
+        <button class="advanced-toggle" type="button" [attr.aria-expanded]="filtrosAvanzadosAbiertos" aria-controls="advanced-filters" (click)="filtrosAvanzadosAbiertos = !filtrosAvanzadosAbiertos"><i class="feather" [ngClass]="filtrosAvanzadosAbiertos ? 'icon-chevron-up' : 'icon-chevron-down'" aria-hidden="true"></i> Filtros avanzados</button>
+        <div class="action-buttons"><button class="btn btn-outline-secondary" type="button" (click)="limpiar()">Limpiar</button><button class="btn btn-primary" type="submit" [disabled]="state === 'loading'"><span *ngIf="state === 'loading'" class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultar</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="surface results" aria-labelledby="results-title" [attr.aria-busy]="state === 'loading'">
+    <div class="results-heading">
+      <div class="results-title">
+        <div class="results-title-line"><h2 id="results-title">Productos y costos de adquisición</h2><button type="button" class="mode-help-trigger" aria-label="Ayuda del modo de análisis seleccionado" [attr.aria-expanded]="modeHelpPopover.isOpen()" #modeHelpPopover="ngbPopover" [ngbPopover]="modeHelpContent" popoverClass="cost-mode-help-popover" placement="bottom-start" triggers="manual" autoClose="outside" container="body" [animation]="false" (click)="modeHelpPopover.toggle()"><i class="feather icon-info" aria-hidden="true"></i></button></div>
+        <span *ngIf="state === 'ready'">{{ modeCount }} registros en {{ modeLabel }}</span>
+      </div>
+      <nav class="mode-selector" aria-label="Modos de análisis"><button *ngFor="let option of modes" type="button" [class.active]="mode === option.id" [attr.aria-current]="mode === option.id ? 'page' : null" [disabled]="state !== 'ready'" (click)="changeMode(option.id)">{{ option.label }} <span *ngIf="state === 'ready'" class="mode-badge">{{ modoCount(option.id) }}</span></button></nav>
+      <span *ngIf="state === 'loading'" class="results-loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando</span>
+    </div>
+    <ng-template #modeHelpContent>
+      <div class="cost-mode-help">
+        <div class="cost-mode-help__header"><h3>{{ modeHelp[mode].title }}</h3><button type="button" aria-label="Cerrar ayuda" (click)="modeHelpPopover.close()"><i class="feather icon-x" aria-hidden="true"></i></button></div>
+        <p>{{ modeHelp[mode].description }}</p>
+        <ng-container *ngIf="modeHelp[mode].actions?.length"><h4>¿Qué puedes hacer?</h4><ul><li *ngFor="let action of modeHelp[mode].actions">{{ action }}</li></ul></ng-container>
+        <div class="cost-mode-help__consideration"><strong>Ten en cuenta:</strong><p>{{ modeHelp[mode].consideration }}</p></div>
+      </div>
+    </ng-template>
+
+    <div *ngIf="state === 'initial'" class="state"><i class="feather icon-search" aria-hidden="true"></i><strong>Consulta lista</strong><span>Configura los filtros y selecciona Consultar para iniciar el análisis.</span></div>
+    <div *ngIf="state === 'loading'" class="state"><span class="spinner-border" aria-hidden="true"></span><strong>Consultando precios de adquisición</strong></div>
+    <div *ngIf="state === 'error'" class="state error-state"><i class="feather icon-alert-circle" aria-hidden="true"></i><strong>No fue posible consultar</strong><span>{{ error }}</span><button class="btn btn-outline-secondary" type="button" (click)="consultar()">Intentar de nuevo</button></div>
+    <div *ngIf="state === 'ready' && !resultados.length" class="state"><i class="feather icon-inbox" aria-hidden="true"></i><strong>Sin resultados</strong><span>La consulta no encontró adquisiciones para los filtros aplicados.</span></div>
+    <div *ngIf="state === 'ready' && resultados.length && !modeResults.length" class="state"><i class="feather icon-filter" aria-hidden="true"></i><strong>El modo no contiene registros</strong><span>Cambia de modo o ejecuta una nueva consulta.</span></div>
+
+    <div *ngIf="state === 'ready' && modeResults.length" class="analysis-content" [class.has-detail]="selectedItem !== null">
+    <div class="table-wrap">
+      <table class="table" aria-label="Resultados del análisis de costos">
+        <colgroup><col class="col-product"><col class="col-price"><col class="col-price"><col class="col-variation"><col class="col-average"><col class="col-date"><col class="col-provider"><col class="col-tendency"></colgroup>
+        <thead><tr>
+          <th><button type="button" (click)="sort('nomProducto')">Producto <i *ngIf="sortKey === 'nomProducto'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th class="numeric"><button type="button" (click)="sort('precioAnterior')">Precio anterior <i *ngIf="sortKey === 'precioAnterior'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th class="numeric"><button type="button" (click)="sort('ultimoPrecio')">Último precio <i *ngIf="sortKey === 'ultimoPrecio'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th class="numeric"><button type="button" (click)="sort('variacionPorcentaje')">Variación <i *ngIf="sortKey === 'variacionPorcentaje'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th class="numeric"><button type="button" (click)="sort('precioPromedioPonderado')">Promedio ponderado <i *ngIf="sortKey === 'precioPromedioPonderado'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th><button type="button" (click)="sort('fechaUltimaCompra')" title="Última compra comparable">Última compra <i *ngIf="sortKey === 'fechaUltimaCompra'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th><button type="button" (click)="sort('nomUltimoProveedor')">Último proveedor <i *ngIf="sortKey === 'nomUltimoProveedor'" class="feather" [ngClass]="sortDirection === 1 ? 'icon-arrow-up' : 'icon-arrow-down'"></i></button></th>
+          <th>Tendencia</th>
+        </tr></thead>
+        <tbody>
+          <tr *ngFor="let item of visibles" tabindex="0" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="select(item); $event.preventDefault()" [class.selected]="selectedKey === rowKey(item)" [attr.aria-selected]="selectedKey === rowKey(item)" [attr.data-row-key]="rowKey(item)">
+            <td><div class="product"><strong>{{ item.nomProducto || 'Sin nombre' }}</strong><small>{{ item.codProducto || 'Código no disponible' }}</small><div class="identity"><span>{{ item.moneda || 'Moneda no disponible' }}</span><span>{{ item.unidadMedida || 'Unidad no disponible' }}</span></div></div></td>
+            <td class="numeric"><strong>{{ precio(item.precioAnterior, item.moneda) }}</strong></td>
+            <td class="numeric"><strong>{{ precio(item.ultimoPrecio, item.moneda) }}</strong></td>
+            <td class="numeric">
+              <strong [class.negative]="item.variacionPorcentaje !== null && item.variacionPorcentaje < 0">{{ item.variacionPorcentaje === null ? '—' : (item.variacionPorcentaje | number:'1.2-2') + ' %' }}</strong>
+              <small *ngIf="item.variacionMonto !== null" class="variation-money">{{ precio(item.variacionMonto, item.moneda) }}</small>
+            </td>
+            <td class="numeric">{{ precio(item.precioPromedioPonderado, item.moneda) }}</td>
+            <td><span>{{ tableDate(item.fechaUltimaCompra) }}</span></td>
+            <td class="provider-cell"><strong tabindex="0" [attr.title]="item.nomUltimoProveedor" [attr.aria-label]="item.nomUltimoProveedor || 'Sin proveedor'">{{ item.nomUltimoProveedor || 'Sin proveedor' }}</strong><small *ngIf="item.codUltimoProveedor">{{ item.codUltimoProveedor }}</small></td>
+            <td>
+              <span class="tendency" [ngClass]="item.tendenciaPrecio" tabindex="0" [attr.title]="tendencyDetails(item)" [attr.aria-label]="tendencyDetails(item)"><i *ngIf="item.tendenciaPrecio === 'AUMENTO' || item.tendenciaPrecio === 'DISMINUCION'" class="feather" [ngClass]="tendenciaIcon(item)" aria-hidden="true"></i>{{ tendenciaLabel(item) }}</span>
+              <span *ngIf="item.requiereRevision" class="review-indicator" tabindex="0" [attr.title]="tendencyDetails(item)" [attr.aria-label]="tendencyDetails(item)"><i class="feather icon-alert-circle" aria-hidden="true"></i></span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>{{ start }}–{{ end }} de {{ modeResults.length }} registros</span><div class="pager-controls"><label for="pageSize">Mostrar</label><select id="pageSize" class="form-select" [ngModel]="pageSize" (ngModelChange)="changePageSize($event)" name="pageSize"><option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option></select><button type="button" [disabled]="page <= 1" (click)="changePage(-1)" aria-label="Página anterior"><i class="feather icon-chevron-left" aria-hidden="true"></i></button><span>Página {{ page }} de {{ totalPages }}</span><button type="button" [disabled]="page >= totalPages" (click)="changePage(1)" aria-label="Página siguiente"><i class="feather icon-chevron-right" aria-hidden="true"></i></button></div></div>
+    </div>
+    <div *ngIf="selectedItem" class="detail-backdrop" (click)="closeDetail()" aria-hidden="true"></div>
+    <app-analisis-costos-detalle *ngIf="selectedItem as item" [producto]="item" [monedas]="monedas" [filtros]="filtrosAplicados" [almacenes]="almacenes" (cerrar)="closeDetail()"></app-analisis-costos-detalle>
+    </div>
+  </section>
+</section>

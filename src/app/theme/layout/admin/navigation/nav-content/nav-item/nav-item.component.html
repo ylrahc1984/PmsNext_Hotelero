@@ -1,6 +1,6 @@
 @if (!item().hidden) {
   @if (item().url && !item().external) {
-    <li [ngClass]="[item().classes || '', isActive ? 'active' : '']" [routerLinkActive]="['active']">
+    <li [ngClass]="[item().classes || '', isActive ? 'active' : '']" [routerLinkActive]="['active']" [routerLinkActiveOptions]="{ exact: item().exactMatch === true || !!item().excludedUrls?.length }">
       <a
         class="nav-link"
         [target]="item().target ? '_blank' : '_self'"

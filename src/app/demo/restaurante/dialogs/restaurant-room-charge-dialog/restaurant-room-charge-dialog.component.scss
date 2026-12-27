@@ -12,3 +12,18 @@ button{font:inherit}.icon-button{display:grid;place-items:center;width:38px;heig
 .room-meta{display:grid;gap:7px;margin:12px 0}.room-meta div{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:#f7f9fc}.room-meta dt{color:$muted;font-size:.7rem}.room-meta dd{max-width:65%;margin:0;color:$ink;font-size:.72rem;font-weight:700;text-align:right}.charge-total{display:grid;gap:2px;margin-top:13px;padding:13px 14px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#10263b,#1f6bff)}.charge-total span,.charge-total small{font-size:.7rem;opacity:.8}.charge-total strong{font-size:1.28rem}.inline-error{margin-top:12px;padding:9px 11px;border:1px solid rgba(194,71,45,.2);border-radius:11px;color:#b4233d;background:rgba(194,71,45,.08);font-size:.75rem;font-weight:750}
 .secondary-button,.primary-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 17px;border-radius:11px;font-size:.8rem;font-weight:820}.secondary-button{border:1px solid $line;color:$ink;background:#fff}.primary-button{border:0;color:#fff;background:linear-gradient(135deg,$cyan,$primary)}button:disabled{cursor:not-allowed;opacity:.58}.spinner--button{border-color:rgba(255,255,255,.35);border-top-color:#fff}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.room-dialog{width:96vw;max-height:96vh;margin:2vh auto}.room-body{grid-template-columns:minmax(0,1fr);padding:12px}.room-header,.room-footer{padding:14px}.room-footer{flex-wrap:wrap}.room-footer button{flex:1}.room-list{max-height:300px}}
+
+.room-dialog {
+  width: min(1040px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  margin: max(12px, env(safe-area-inset-top)) auto;
+}
+.room-body { min-height: 0; }
+.room-list { max-height: none; overflow: visible; }
+@media (max-height: 500px) {
+  .room-header, .room-footer { padding-top: 9px; padding-bottom: 9px; }
+  .room-body { padding-top: 10px; padding-bottom: 10px; }
+}
+@media (pointer: coarse) {
+  .icon-button, .secondary-button, .primary-button, .search-box input { min-width: 44px; min-height: 44px; }
+}

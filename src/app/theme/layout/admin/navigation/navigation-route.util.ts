@@ -12,6 +12,9 @@ export function navigationPathMatches(pattern: string, url: string, exact = fals
 }
 
 export function navigationItemMatchesUrl(item: NavigationItem, url: string): boolean {
+  if (item.excludedUrls?.some((pattern) => navigationPathMatches(pattern, url))) {
+    return false;
+  }
   if (item.activeUrls?.some((pattern) => navigationPathMatches(pattern, url))) {
     return true;
   }

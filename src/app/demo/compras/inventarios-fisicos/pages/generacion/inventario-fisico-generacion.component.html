@@ -1,0 +1,43 @@
+<section class="generation-page">
+  <nav class="breadcrumb-line" aria-label="Ruta de navegación">Compras e Inventarios <span>/</span> Inventarios físicos <span>/</span> Nuevo</nav>
+  <header class="page-heading"><div><h1>Nuevo inventario físico</h1><p>Seleccione el almacén y las categorías que formarán parte del conteo.</p></div><span class="type-chip">Inventario normal</span></header>
+
+  <section class="surface general" aria-labelledby="general-title">
+    <div class="section-heading"><span class="section-number">01</span><h2 id="general-title">Información general</h2></div>
+    <div class="general-grid">
+      <div class="field"><label for="inventory-date">Fecha de inventario <span>*</span></label><input id="inventory-date" type="date" class="form-control" [(ngModel)]="fechaInventario" [disabled]="cargandoFecha || generando" required><small *ngIf="cargandoFecha">Cargando fecha operativa…</small></div>
+      <div class="field"><label for="inventory-warehouse">Almacén <span>*</span></label><select id="inventory-warehouse" class="form-select" [(ngModel)]="codAlmacen" [disabled]="cargandoAlmacenes || generando"><option value="">Seleccione un almacén</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} ({{ item.CAC05_CodAlmacen }})</option></select></div>
+      <div class="field description"><label for="inventory-description">Descripción <span>*</span></label><input id="inventory-description" type="text" class="form-control" maxlength="50" placeholder="Ej. Inventario mensual de alimentos" [(ngModel)]="descripcion" [disabled]="generando"><small class="counter">{{ descripcion.length }} / 50</small></div>
+    </div>
+  </section>
+
+  <div class="content-grid">
+    <section class="surface categories" aria-labelledby="categories-title">
+      <div class="section-heading"><span class="section-number">02</span><h2 id="categories-title">Líneas y categorías</h2><span class="selection-count">{{ seleccionadas.size }} / {{ totalCategorias }} seleccionadas</span></div>
+      <div class="catalog-toolbar"><div class="search-wrap"><i class="feather icon-search" aria-hidden="true"></i><input class="form-control" type="search" aria-label="Buscar líneas o categorías" placeholder="Buscar por nombre o código" [(ngModel)]="busqueda"></div><button type="button" class="text-action" (click)="seleccionarTodo()" [disabled]="!catalogosListos || !totalCategorias || generando">Seleccionar todo</button><button type="button" class="text-action" (click)="limpiarSeleccion()" [disabled]="!seleccionadas.size || generando">Limpiar selección</button></div>
+      <div *ngIf="cargandoCategorias && !lineas.length" class="catalog-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando líneas…</div>
+      <div *ngIf="!cargandoCategorias && !lineas.length && !catalogError" class="catalog-state">No hay líneas disponibles.</div>
+      <div *ngIf="!cargandoCategorias && !lineas.length && catalogError" class="catalog-state error-count" role="alert">{{ catalogError }}</div>
+      <div *ngIf="lineas.length && !lineasVisibles.length" class="catalog-state">No hay coincidencias. La selección se conserva.</div>
+      <div class="line-list" *ngIf="lineasVisibles.length">
+        <div class="line-group" *ngFor="let group of lineasVisibles">
+          <div class="line-heading"><input type="checkbox" [attr.aria-label]="'Seleccionar línea ' + (group.linea.CAC02_LineaProdu || group.linea.CAC02_CodLinea)" [checked]="!!group.categorias.length && selectedCount(group) === group.categorias.length" [indeterminate]="selectedCount(group) > 0 && selectedCount(group) < group.categorias.length" [disabled]="!catalogosListos || !group.categorias.length || generando" (change)="toggleLinea(group, $any($event.target).checked)"><button type="button" class="expand-button" [attr.aria-expanded]="expandidas.has(group.linea.CAC02_CodLinea)" (click)="toggleExpandida(group.linea.CAC02_CodLinea)"><i class="feather" [ngClass]="expandidas.has(group.linea.CAC02_CodLinea) ? 'icon-chevron-down' : 'icon-chevron-right'" aria-hidden="true"></i><strong>{{ group.linea.CAC02_LineaProdu || group.linea.CAC02_CodLinea }}</strong><small>{{ group.linea.CAC02_CodLinea }}</small></button><span class="line-count" *ngIf="group.estado === 'lista'">{{ selectedCount(group) }}/{{ group.categorias.length }}</span><span class="line-count" *ngIf="group.estado === 'cargando'">Cargando…</span><span class="line-count error-count" *ngIf="group.estado === 'error'">Error</span></div>
+          <div class="category-list" *ngIf="expandidas.has(group.linea.CAC02_CodLinea)"><div *ngIf="group.estado === 'cargando'" class="category-state">Cargando categorías…</div><div *ngIf="group.estado === 'error'" class="category-state error-count">No se pudieron cargar las categorías de esta línea.</div><div *ngIf="group.estado === 'lista' && !group.categorias.length" class="category-state">Esta línea no tiene categorías disponibles.</div><label class="category-row" *ngFor="let item of categoriasVisibles(group)"><input type="checkbox" [checked]="seleccionadas.has(key(group.linea.CAC02_CodLinea, item.CAC03_CodCate))" [disabled]="!catalogosListos || generando" (change)="toggleCategoria(group.linea.CAC02_CodLinea, item.CAC03_CodCate, $any($event.target).checked)"><span>{{ item.CAC03_Categoria || item.CAC03_CodCate }}</span><small>{{ item.CAC03_CodCate }}</small></label></div>
+        </div>
+      </div>
+      <p class="selection-hint">La búsqueda cambia únicamente lo visible; las selecciones se mantienen.</p>
+    </section>
+
+    <aside class="surface summary" aria-labelledby="summary-title">
+      <div class="section-heading"><span class="section-number">03</span><h2 id="summary-title">Resumen de generación</h2></div>
+      <dl class="summary-facts"><div><dt>Almacén</dt><dd>{{ almacenSeleccionado?.CAC05_NomAlmacen || 'Por seleccionar' }}</dd></div><div><dt>Fecha</dt><dd>{{ fechaInventario ? formatDate(fechaInventario) : 'Por seleccionar' }}</dd></div><div><dt>Tipo de inventario</dt><dd>Normal</dd></div></dl>
+      <div class="summary-totals"><div><span>Líneas seleccionadas</span><strong>{{ totalLineasSeleccionadas }}</strong></div><div><span>Categorías seleccionadas</span><strong>{{ seleccionadas.size }}</strong></div></div>
+      <div class="selected-groups" *ngIf="resumenSeleccion.length"><h3>Categorías incluidas</h3><div *ngFor="let group of resumenSeleccion" class="selected-group"><strong>{{ group.linea.CAC02_LineaProdu }} <span>{{ selectedCount(group) }}</span></strong><ul><li *ngFor="let item of selectedCategories(group)">{{ item.CAC03_Categoria }}</li></ul></div></div>
+      <div class="selection-placeholder" *ngIf="!resumenSeleccion.length">Seleccione categorías para ver el resumen.</div>
+      <p class="info-note"><i class="feather icon-info" aria-hidden="true"></i> El sistema incorporará los productos activos de las categorías seleccionadas. El total definitivo se conocerá después de generar el inventario.</p>
+    </aside>
+  </div>
+  <div *ngIf="catalogError" class="alert alert-warning" role="alert">{{ catalogError }}</div>
+  <div *ngIf="error" class="alert alert-danger" role="alert">{{ error }} <button *ngIf="requiereVerificacion" type="button" class="btn btn-link btn-sm" (click)="cancelar()">Ver administración</button></div>
+  <footer class="page-actions"><button type="button" class="btn btn-outline-secondary" (click)="cancelar()" [disabled]="generando">Cancelar</button><button type="button" class="btn btn-primary" (click)="confirmarGeneracion()" [disabled]="!puedeGenerar"><span *ngIf="generando" class="spinner-border spinner-border-sm" aria-hidden="true"></span><i *ngIf="!generando" class="feather icon-check" aria-hidden="true"></i> {{ generando ? 'Generando inventario…' : 'Generar inventario' }}</button></footer>
+</section>

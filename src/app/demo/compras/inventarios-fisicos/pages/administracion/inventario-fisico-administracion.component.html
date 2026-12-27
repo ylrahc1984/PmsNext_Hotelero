@@ -1,0 +1,78 @@
+<section class="inventarios-page">
+  <nav class="breadcrumb-line" aria-label="Ruta de navegación">Compras e Inventarios <span>/</span> Inventarios físicos</nav>
+  <header class="page-heading">
+    <div><h1>Inventarios físicos</h1><p>Administración y seguimiento de conteos de almacén</p></div>
+    <div class="heading-actions"><button class="btn btn-outline-secondary" type="button" (click)="abrirHistorico()"><i class="feather icon-clock" aria-hidden="true"></i> Histórico de inventarios</button><button class="btn btn-primary" type="button" (click)="nuevoInventario()"><i class="feather icon-plus" aria-hidden="true"></i> Nuevo inventario</button></div>
+  </header>
+
+  <div class="metrics" aria-label="Indicadores de inventarios físicos">
+    <div *ngFor="let metric of indicadores" class="metric" [ngClass]="metric.tone">
+      <div><span>{{ metric.label }}</span><i class="feather {{ metric.icon }}" aria-hidden="true"></i></div>
+      <strong>{{ metric.count === null ? '—' : metric.count }}</strong>
+    </div>
+  </div>
+
+  <section class="surface filters" aria-labelledby="filters-title">
+    <div class="section-heading"><h2 id="filters-title">Filtros de consulta</h2></div>
+    <form (ngSubmit)="consultar()">
+      <div class="filter-grid">
+        <div class="field"><label for="fisico-desde">Desde</label><input id="fisico-desde" class="form-control" type="date" name="fechaInicio" [(ngModel)]="filtros.fechaInicio" [disabled]="cargandoFecha" required></div>
+        <div class="field"><label for="fisico-hasta">Hasta</label><input id="fisico-hasta" class="form-control" type="date" name="fechaFin" [(ngModel)]="filtros.fechaFin" [disabled]="cargandoFecha" required></div>
+        <div class="field"><label for="fisico-almacen">Almacén</label><select id="fisico-almacen" class="form-select" name="codAlmacen" [(ngModel)]="filtros.codAlmacen"><option value="">Todos los almacenes</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} ({{ item.CAC05_CodAlmacen }})</option></select></div>
+        <div class="field"><label for="fisico-estado">Estado</label><select id="fisico-estado" class="form-select" name="estado" [(ngModel)]="filtros.estado"><option value="">Todos</option><option value="ABI">Abiertos</option><option value="PRO">Procesados</option></select></div>
+        <div class="field search-field"><label for="fisico-busqueda">Buscar inventario</label><input id="fisico-busqueda" class="form-control" type="search" name="busqueda" maxlength="100" placeholder="Número o descripción" [(ngModel)]="filtros.busqueda"></div>
+        <div class="filter-actions"><button class="btn btn-primary" type="submit" [disabled]="cargandoFecha || consultando"><span *ngIf="consultando" class="spinner-border spinner-border-sm" aria-hidden="true"></span><i *ngIf="!consultando" class="feather icon-search" aria-hidden="true"></i> Consultar</button><button class="btn btn-outline-secondary" type="button" (click)="limpiar()" [disabled]="cargandoFecha || consultando">Limpiar</button></div>
+      </div>
+      <p *ngIf="catalogWarning" class="catalog-warning" role="status">{{ catalogWarning }}</p>
+    </form>
+  </section>
+
+  <section class="surface results" aria-labelledby="results-title">
+    <div class="section-heading results-heading"><h2 id="results-title">Registro de inventarios</h2><span>{{ registros.length }} {{ registros.length === 1 ? 'registro' : 'registros' }}</span></div>
+    <div *ngIf="error" class="result-state error-state" role="alert"><i class="feather icon-alert-circle" aria-hidden="true"></i><span>{{ error }}</span></div>
+    <div *ngIf="cargandoFecha" class="result-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Preparando consulta con la fecha operativa…</div>
+    <div *ngIf="consultando" class="result-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando inventarios…</div>
+    <div *ngIf="!cargandoFecha && !consultando && consultado && !error && !registros.length" class="result-state"><i class="feather icon-inbox" aria-hidden="true"></i> No hay inventarios para los filtros aplicados.</div>
+    <div *ngIf="!cargandoFecha && !consultando && !consultado && !error" class="result-state">Seleccione los filtros para consultar inventarios.</div>
+    <div *ngIf="!consultando && registros.length" class="table-scroll"><table><thead><tr>
+      <th><button type="button" (click)="sort('numInventario')">Inventario <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th><button type="button" (click)="sort('codAlmacen')">Almacén <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th><button type="button" (click)="sort('fechaInventario')">Fecha <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th class="number"><button type="button" (click)="sort('totalProductos')">Productos <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th><button type="button" (click)="sort('porcentajeAvance')">Avance <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th><button type="button" (click)="sort('estadoOperativo')">Estado <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th><button type="button" (click)="sort('operador')">Operador <i class="feather icon-chevrons-down" aria-hidden="true"></i></button></th>
+      <th class="actions-column" scope="col">Acciones</th>
+    </tr></thead><tbody><tr *ngFor="let item of visibles">
+      <td class="inventory-cell"><strong>{{ item.numInventario }}</strong><small [title]="item.descripcion || ''">{{ item.descripcion || 'Sin descripción' }}</small></td>
+      <td><strong>{{ almacenNombre(item.codAlmacen) }}</strong><small class="subtle">{{ item.codAlmacen || '' }}</small></td>
+      <td>{{ formatDate(item.fechaInventario) }}</td>
+      <td class="number">{{ item.totalProductos == null ? '—' : item.totalProductos }}</td>
+      <td class="progress-cell"><strong>{{ item.porcentajeAvance == null ? '—' : (item.porcentajeAvance | number:'1.0-2') + ' %' }}</strong><small *ngIf="item.productosContados != null && item.totalProductos != null">{{ item.productosContados }} / {{ item.totalProductos }} productos</small><small *ngIf="item.productosContados == null || item.totalProductos == null">{{ item.estadoOperativo === 'LEGACY_SIN_TRAZABILIDAD' ? 'Sin trazabilidad de conteo' : 'Conteo sin información' }}</small><div class="progress-track" [class.unknown]="item.porcentajeAvance == null"><span [style.width.%]="progress(item.porcentajeAvance)"></span></div></td>
+      <td><span class="state-badge" [ngClass]="stateTone(item.estadoOperativo)">{{ stateLabel(item.estadoOperativo) }}</span></td>
+      <td>{{ item.operador || '—' }}</td>
+      <td class="actions-column">
+        <div ngbDropdown container="body" placement="bottom-end" class="action-menu">
+          <button ngbDropdownToggle class="action-trigger" type="button" [attr.id]="'actions-' + item.numInventario"
+            [disabled]="!actions(item).length" [attr.aria-label]="'Acciones de inventario ' + item.numInventario"
+            [title]="actions(item).length ? 'Ver acciones' : 'No hay acciones disponibles'">
+            <i class="feather icon-more-vertical" aria-hidden="true"></i>
+          </button>
+          <div ngbDropdownMenu class="dropdown-menu action-dropdown" [attr.aria-labelledby]="'actions-' + item.numInventario">
+            <ng-container *ngFor="let action of actions(item)">
+              <button *ngIf="action.key; else accionProxima" ngbDropdownItem class="dropdown-item" type="button" (click)="ejecutarAccion(item, action)">
+                <i class="feather {{ action.icon }}" aria-hidden="true"></i> {{ action.label }}
+              </button>
+              <ng-template #accionProxima>
+                <span class="dropdown-item disabled" title="Disponible en una próxima fase">
+                  <i class="feather {{ action.icon }}" aria-hidden="true"></i><span>{{ action.label }}</span><small>Próximamente</small>
+                </span>
+              </ng-template>
+            </ng-container>
+          </div>
+        </div>
+      </td>
+    </tr></tbody></table></div>
+    <footer *ngIf="registros.length" class="pager"><span>Mostrando {{ start }}–{{ end }} de {{ registros.length }} registros</span><div><label for="fisico-page-size">Filas</label><select id="fisico-page-size" class="form-select form-select-sm" [value]="pageSize" #size (change)="changePageSize(size.value)"><option *ngFor="let option of pageSizes" [value]="option">{{ option }}</option></select><button type="button" [disabled]="page === 1" (click)="page = page - 1" aria-label="Página anterior">‹</button><span>{{ page }} / {{ pageCount }}</span><button type="button" [disabled]="page === pageCount" (click)="page = page + 1" aria-label="Página siguiente">›</button></div></footer>
+  </section>
+</section>

@@ -1,0 +1,85 @@
+<aside class="inventory-detail" aria-label="Detalle de producto">
+  <header class="detail-header">
+    <div class="detail-identity"><span class="eyebrow">Análisis del producto</span><h2>{{ producto.nomProducto || 'Sin nombre' }}</h2><div class="identity-meta"><span>{{ producto.codProducto || 'Sin código' }}</span><span>{{ almacenNombre || producto.codAlmacen || 'Sin almacén' }}</span></div></div>
+    <button class="close-button" type="button" aria-label="Cerrar detalle de producto" (click)="cerrar.emit()"><i class="feather icon-x" aria-hidden="true"></i></button>
+  </header>
+
+  <div class="detail-scroll">
+    <section class="quick-facts" aria-label="Resumen de existencias y costos">
+      <div><span>Existencia</span><strong>{{ producto.stock === null ? '—' : (producto.stock | number:'1.0-4') }} <small>{{ producto.unidadMedida || '' }}</small></strong></div>
+      <div><span>Costo actual</span><strong>{{ producto.costoActual === null ? '—' : (monedaBase + ' ' + (producto.costoActual | number:'1.2-4')) }}</strong></div>
+      <div><span>Valor inventario</span><strong>{{ producto.valorInventario === null ? '—' : (monedaBase + ' ' + (producto.valorInventario | number:'1.2-2')) }}</strong></div>
+    </section>
+
+    <nav class="detail-tabs" aria-label="Secciones del producto">
+      <button type="button" [class.active]="tab === 'resumen'" [attr.aria-current]="tab === 'resumen' ? 'page' : null" (click)="seleccionarTab('resumen')">Resumen</button>
+      <button type="button" [class.active]="tab === 'proveedores'" [attr.aria-current]="tab === 'proveedores' ? 'page' : null" (click)="seleccionarTab('proveedores')">Proveedores</button>
+    </nav>
+
+    <div *ngIf="tab === 'resumen'" class="tab-content">
+      <section class="detail-section"><h3>Abastecimiento</h3><dl class="details-list">
+        <div><dt>Última compra local</dt><dd>{{ producto.fechaUltimaCompra ? (producto.fechaUltimaCompra | date:'dd/MM/yyyy') : '—' }}</dd></div>
+        <div><dt>Último proveedor local</dt><dd>{{ producto.nomUltimoProveedor || '—' }}</dd></div>
+        <div><dt>Costo registrado</dt><dd>{{ producto.costoUltimaCompraRegistrada === null ? '—' : (producto.costoUltimaCompraRegistrada | number:'1.2-4') }}</dd></div>
+        <div><dt>Moneda de última compra</dt><dd>{{ producto.monedaUltimaCompra || '—' }}</dd></div>
+      </dl></section>
+      <section *ngIf="proveedorAplicado" class="detail-section consulted"><h3>Proveedor consultado</h3><p class="section-help">Puede ser distinto del último proveedor local.</p><dl class="details-list">
+        <div><dt>Proveedor</dt><dd>{{ producto.nomProveedorConsultado || '—' }}</dd></div>
+        <div><dt>Última compra</dt><dd>{{ producto.fechaUltimaCompraProveedor ? (producto.fechaUltimaCompraProveedor | date:'dd/MM/yyyy') : '—' }}</dd></div>
+        <div><dt>Costo registrado</dt><dd>{{ producto.costoUltimaCompraProveedor === null ? '—' : (producto.costoUltimaCompraProveedor | number:'1.2-4') }}</dd></div>
+        <div><dt>Moneda</dt><dd>{{ producto.monedaUltimaCompraProveedor || '—' }}</dd></div>
+      </dl></section>
+      <section class="detail-section"><h3>Últimos movimientos</h3><dl class="details-list">
+        <div><dt>Última entrada</dt><dd>{{ producto.fechaUltimaEntrada ? (producto.fechaUltimaEntrada | date:'dd/MM/yyyy') : '—' }}</dd></div>
+        <div><dt>Cantidad de entrada</dt><dd>{{ producto.cantidadUltimaEntrada === null ? '—' : (producto.cantidadUltimaEntrada | number:'1.0-4') }}</dd></div>
+        <div *ngIf="producto.almacenOrigen"><dt>Almacén de origen</dt><dd>{{ producto.almacenOrigen }}</dd></div>
+        <div><dt>Última salida</dt><dd>{{ producto.fechaUltimaSalida ? (producto.fechaUltimaSalida | date:'dd/MM/yyyy') : '—' }}</dd></div>
+        <div><dt>Cantidad de salida</dt><dd>{{ producto.cantidadUltimaSalida === null ? '—' : (producto.cantidadUltimaSalida | number:'1.0-4') }}</dd></div>
+        <div *ngIf="producto.almacenDestino"><dt>Almacén de destino</dt><dd>{{ producto.almacenDestino }}</dd></div>
+      </dl></section>
+      <section class="detail-section"><h3>Actividad</h3><dl class="details-list">
+        <div><dt>Estado</dt><dd><span class="activity" [class.critical]="producto.estadoActividad === 'INACTIVIDAD_CRITICA'" [class.inactive]="producto.estadoActividad === 'INACTIVO'">{{ actividad(producto.estadoActividad) }}</span></dd></div>
+        <div><dt>Días sin actividad</dt><dd>{{ producto.diasSinActividad === null ? '—' : producto.diasSinActividad }}</dd></div>
+        <div><dt>Última actividad</dt><dd>{{ producto.fechaUltimaActividad ? (producto.fechaUltimaActividad | date:'dd/MM/yyyy') : '—' }}</dd></div>
+        <div *ngIf="producto.diasDesdeUltimaSalida !== null"><dt>Días desde última salida</dt><dd>{{ producto.diasDesdeUltimaSalida }}</dd></div>
+      </dl></section>
+      <section *ngIf="alertas.length" class="detail-section alerts"><h3><i class="feather icon-alert-triangle" aria-hidden="true"></i> Por revisar</h3><ul><li *ngFor="let message of alertas">{{ message }}</li></ul></section>
+    </div>
+
+    <div *ngIf="tab === 'proveedores'" class="tab-content providers-tab">
+      <p class="section-help">Historial de proveedores del producto en todos los almacenes.</p>
+      <div *ngIf="providerState === 'loading'" class="provider-status" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando proveedores…</div>
+      <div *ngIf="providerState === 'error'" class="provider-status error" role="alert"><p>{{ providerError }}</p><button type="button" class="btn btn-outline-secondary btn-sm" (click)="consultarProveedores()">Reintentar</button></div>
+      <ng-container *ngIf="providerState === 'ready'">
+        <div class="provider-counts"><span><strong>{{ proveedores.length }}</strong> identificados</span><span><strong>{{ asociadosCount }}</strong> asociados</span></div>
+        <div *ngIf="!proveedores.length" class="provider-status">Sin proveedores registrados.</div>
+        <p *ngIf="proveedores.length" class="section-help">Los costos corresponden a compras históricas y pueden variar según la fecha, moneda y presentación del producto.</p>
+        <div *ngFor="let item of proveedores; let index = index" class="provider-card">
+          <button type="button" class="provider-toggle" [attr.aria-expanded]="expandedProvider === index" (click)="toggleProvider(index)">
+            <span class="provider-heading"><strong>{{ item.nomProveedor || item.codProveedor || 'Proveedor sin nombre' }}</strong><small>{{ item.codProveedor || 'Sin código' }}</small></span>
+            <i class="feather" [ngClass]="expandedProvider === index ? 'icon-chevron-up' : 'icon-chevron-down'" aria-hidden="true"></i>
+          </button>
+          <div class="provider-badges"><span *ngIf="item.esUltimoProveedor">Último proveedor</span><span *ngIf="item.esProveedorAsociado">Asociado</span><span *ngIf="item.tieneHistorialCompras && !item.esProveedorAsociado">Histórico sin asociación</span></div>
+          <dl *ngIf="item.tieneHistorialCompras" class="details-list compact"><div><dt>Último costo registrado</dt><dd>{{ item.ultimoCostoRegistrado === null ? '—' : (item.ultimoCostoRegistrado | number:'1.2-2') }} {{ item.ultimoCostoRegistrado === null ? '' : (item.monedaUltimaCompra || '') }}</dd></div><div><dt>Última compra</dt><dd>{{ item.fechaUltimaCompra ? (item.fechaUltimaCompra | date:'dd/MM/yyyy') : '—' }}</dd></div></dl>
+          <p *ngIf="!item.tieneHistorialCompras" class="no-history">Sin compras registradas</p>
+          <div *ngIf="expandedProvider === index" class="expanded-detail">
+            <h4>Contacto</h4><dl class="details-list">
+              <div *ngIf="item.contacto"><dt>Contacto</dt><dd>{{ item.contacto }}</dd></div><div *ngIf="item.telefono1"><dt>Teléfono principal</dt><dd>{{ item.telefono1 }}</dd></div><div *ngIf="item.telefono2"><dt>Teléfono secundario</dt><dd>{{ item.telefono2 }}</dd></div><div *ngIf="item.email"><dt>Correo</dt><dd>{{ item.email }}</dd></div>
+            </dl><p *ngIf="!item.contacto && !item.telefono1 && !item.telefono2 && !item.email" class="section-help">Sin datos de contacto.</p>
+            <h4 *ngIf="item.tieneHistorialCompras">Historial comercial</h4><dl *ngIf="item.tieneHistorialCompras" class="details-list">
+              <div *ngIf="item.fechaPrimeraCompra"><dt>Primera compra</dt><dd>{{ item.fechaPrimeraCompra | date:'dd/MM/yyyy' }}</dd></div>
+              <div *ngIf="item.fechaUltimaCompra"><dt>Última compra</dt><dd>{{ item.fechaUltimaCompra | date:'dd/MM/yyyy' }}</dd></div>
+              <div *ngIf="item.tieneHistorialCompras"><dt>Documentos de compra</dt><dd>{{ item.cantidadDocumentosCompra }}</dd></div>
+              <div *ngIf="item.cantidadComprada !== null"><dt>Cantidad histórica comprada</dt><dd>{{ item.cantidadComprada | number:'1.0-4' }}</dd></div>
+              <div *ngIf="item.unidadMedidaCompra"><dt>Unidad de medida</dt><dd>{{ item.unidadMedidaCompra }}</dd></div>
+              <div *ngIf="item.cantidadUltimaCompra !== null"><dt>Cantidad de última compra</dt><dd>{{ item.cantidadUltimaCompra | number:'1.0-4' }} {{ item.unidadMedidaUltimaCompra || '' }}</dd></div>
+              <div *ngIf="item.ultimoCostoRegistrado !== null"><dt>Último costo registrado</dt><dd>{{ item.ultimoCostoRegistrado | number:'1.2-2' }} {{ item.monedaUltimaCompra || '' }}</dd></div>
+              <div *ngIf="item.almacenUltimaCompra"><dt>Almacén última compra</dt><dd>{{ item.almacenUltimaCompra }}</dd></div>
+              <div *ngIf="item.facturaUltimaCompra"><dt>Número de factura</dt><dd>{{ item.facturaUltimaCompra }}</dd></div>
+            </dl>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </div>
+</aside>

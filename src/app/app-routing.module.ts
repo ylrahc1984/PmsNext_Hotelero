@@ -7,6 +7,7 @@ import { GuestComponent } from './theme/layout/guest/guest.component';
 import { AuthGuard } from './core/guards/auth.guard';
 import { LoginGuard } from './core/guards/login.guard';
 import { ModuleAccessGuard } from './core/guards/module-access.guard';
+import { salirConteoGuard } from './demo/compras/inventarios-fisicos/pages/conteo/salir-conteo.guard';
 import { CanDeactivateReservaCreateGuard } from './core/guards/can-deactivate-reserva-create.guard';
 
 const loadPmsPlaceholder = () => import('./pages/pms-placeholder/pms-placeholder.component').then((c) => c.PmsPlaceholderComponent);
@@ -1147,8 +1148,41 @@ const routes: Routes = [
           loadComponent: () => import('./demo/compras/almacen/almacen.component').then((c) => c.AlmacenComponent)
         },
         {
+          path: 'inventarios-fisicos',
+          loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/administracion/inventario-fisico-administracion.component').then((c) => c.InventarioFisicoAdministracionComponent)
+        },
+        {
+          path: 'inventarios-fisicos/nuevo',
+          loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/generacion/inventario-fisico-generacion.component').then((c) => c.InventarioFisicoGeneracionComponent)
+        },
+        {
+          path: 'inventarios-fisicos/historico',
+          loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/historico/inventario-fisico-historico.component').then((c) => c.InventarioFisicoHistoricoComponent)
+        },
+        {
+          path: 'inventarios-fisicos/:numInventario/conteo',
+          canDeactivate: [salirConteoGuard],
+          loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/conteo/inventario-fisico-conteo.component').then((c) => c.InventarioFisicoConteoComponent)
+        },
+        {
+          path: 'inventarios-fisicos/:numInventario/conciliacion',
+          loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/conciliacion/inventario-fisico-conciliacion.component').then((c) => c.InventarioFisicoConciliacionComponent)
+        },
+        {
           path: 'movimientos-almacen',
           loadComponent: () => import('./demo/compras/movimientos-almacen/movimientos-almacen.component').then((c) => c.MovimientosAlmacenComponent)
+        },
+        {
+          path: 'reportes/analisis-inventario',
+          loadComponent: () => import('./demo/compras/reportes/analisis-inventario/analisis-inventario.component').then((c) => c.AnalisisInventarioComponent)
+        },
+        {
+          path: 'reportes/analisis-costos',
+          loadComponent: () => import('./demo/compras/reportes/analisis-costos/analisis-costos.component').then((c) => c.AnalisisCostosComponent)
+        },
+        {
+          path: 'reportes/analisis-kardex',
+          loadComponent: () => import('./demo/compras/reportes/analisis-kardex/analisis-kardex.component').then((c) => c.AnalisisKardexComponent)
         },
         {
           path: 'movimientos-almacen/nuevo',

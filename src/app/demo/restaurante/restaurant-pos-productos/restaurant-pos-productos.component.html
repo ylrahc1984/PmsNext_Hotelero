@@ -13,9 +13,9 @@
   </header>
 
   <nav class="pos-tabs" aria-label="Vistas POS">
-    <button type="button" [class.active]="activeTab === 'categorias'" (click)="activeTab = 'categorias'">Categorias</button>
-    <button type="button" [class.active]="activeTab === 'productos'" (click)="activeTab = 'productos'">Productos</button>
-    <button type="button" [class.active]="activeTab === 'pedido'" (click)="activeTab = 'pedido'">Pedido</button>
+    <button type="button" [class.active]="activeTab === 'categorias'" [attr.aria-pressed]="activeTab === 'categorias'" (click)="activeTab = 'categorias'">Categorias</button>
+    <button type="button" [class.active]="activeTab === 'productos'" [attr.aria-pressed]="activeTab === 'productos'" (click)="activeTab = 'productos'">Productos</button>
+    <button type="button" [class.active]="activeTab === 'pedido'" [attr.aria-pressed]="activeTab === 'pedido'" (click)="activeTab = 'pedido'">Pedido</button>
   </nav>
 
   <section class="pos-layout">
@@ -32,6 +32,7 @@
               type="button"
               class="categoria-card"
               [class.categoria-card--active]="categoriaActiva?.MPV00_CodCategoria === categoria.MPV00_CodCategoria"
+              [attr.aria-pressed]="categoriaActiva?.MPV00_CodCategoria === categoria.MPV00_CodCategoria"
               (click)="seleccionarCategoria(categoria)"
             >
               <strong>{{ categoria.MPV00_NomCategoria }}</strong>
@@ -49,7 +50,7 @@
         </div>
         <label class="product-search">
           <i class="feather icon-search"></i>
-          <input type="search" [(ngModel)]="busqueda" placeholder="Buscar producto..." />
+          <input type="search" [(ngModel)]="busqueda" placeholder="Buscar producto..." aria-label="Buscar producto" />
         </label>
       </div>
 
@@ -70,7 +71,7 @@
                 <span class="free-badge">Sin costo</span>
               }
               <small>Cod. {{ producto.MPV05_CodProducto }}</small>
-              <button type="button" (click)="abrirModalConfiguracion(producto)">
+              <button type="button" [attr.aria-label]="'Agregar ' + producto.MPV05_DesProducto" (click)="abrirModalConfiguracion(producto)">
                 <i class="feather icon-plus"></i>
                 <span>Agregar</span>
               </button>
@@ -114,9 +115,9 @@
                 <small class="pedido-item__total">Total {{ item.moneda }} {{ subtotalItem(item) | number:'1.2-2' }}</small>
               </div>
               <div class="qty-actions">
-                <button type="button" (click)="disminuir(item)">-</button>
-                <button type="button" (click)="incrementar(item)">+</button>
-                <button type="button" class="danger" (click)="eliminar(item)"><i class="feather icon-trash-2"></i></button>
+                <button type="button" [attr.aria-label]="'Disminuir ' + item.nomConsumo" (click)="disminuir(item)">-</button>
+                <button type="button" [attr.aria-label]="'Aumentar ' + item.nomConsumo" (click)="incrementar(item)">+</button>
+                <button type="button" class="danger" [attr.aria-label]="'Eliminar ' + item.nomConsumo" (click)="eliminar(item)"><i class="feather icon-trash-2"></i></button>
               </div>
             </article>
           }
@@ -125,26 +126,28 @@
         }
       </div>
 
-      <div class="pedido-summary">
-        <div class="summary-total"><span>TOTAL</span><strong>{{ moneda() }} {{ total() | number:'1.2-2' }}</strong></div>
+      <div class="pedido-checkout">
+        <div class="pedido-summary">
+          <div class="summary-total"><span>TOTAL</span><strong>{{ moneda() }} {{ total() | number:'1.2-2' }}</strong></div>
+        </div>
+
+        @if (mensaje) {
+          <div class="pending-message">{{ mensaje }}</div>
+        }
+
+        <footer class="pedido-footer">
+          <button type="button" class="ghost" (click)="cancelar()">Cancelar</button>
+          <button type="button" class="ghost" (click)="limpiarPedido()">Limpiar Pedido</button>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!restaurantCartStore.items().length || guardandoPedido"
+            (click)="confirmarPedido()"
+          >
+            {{ guardandoPedido ? 'Enviando...' : 'Confirmar Pedido' }}
+          </button>
+        </footer>
       </div>
-
-      @if (mensaje) {
-        <div class="pending-message">{{ mensaje }}</div>
-      }
-
-      <footer class="pedido-footer">
-        <button type="button" class="ghost" (click)="cancelar()">Cancelar</button>
-        <button type="button" class="ghost" (click)="limpiarPedido()">Limpiar Pedido</button>
-        <button
-          type="button"
-          class="primary"
-          [disabled]="!restaurantCartStore.items().length || guardandoPedido"
-          (click)="confirmarPedido()"
-        >
-          {{ guardandoPedido ? 'Enviando...' : 'Confirmar Pedido' }}
-        </button>
-      </footer>
     </aside>
   </section>
 

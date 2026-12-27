@@ -1,0 +1,146 @@
+<section class="analisis-inventario-page">
+  <header class="page-heading">
+    <div class="heading-icon"><i class="feather icon-package" aria-hidden="true"></i></div>
+    <div><h1>Centro de Control de Inventarios</h1><p>Análisis de existencias, abastecimiento y gestión de proveedores.</p></div>
+  </header>
+
+  <section class="summary" aria-label="Indicadores ejecutivos">
+    <div class="metric"><span>Productos</span><strong>{{ state === 'ready' ? productosCount : '—' }}</strong><small>Códigos diferentes</small></div>
+    <div class="metric"><span>Valor del inventario</span><strong>{{ state === 'ready' ? (total('valorInventario').value === null ? 'Sin información' : (monedaBase + ' ' + (total('valorInventario').value | number:'1.2-2'))) : '—' }}</strong><small *ngIf="state === 'ready' && total('valorInventario').partial && total('valorInventario').value !== null">Total parcial · hay valores sin información</small></div>
+    <div class="metric amber"><span>Capital inmovilizado</span><strong>{{ state === 'ready' ? (total('valorInventarioInmovilizado').value === null ? 'Sin información' : (monedaBase + ' ' + (total('valorInventarioInmovilizado').value | number:'1.2-2'))) : '—' }}</strong><small *ngIf="state === 'ready' && total('valorInventarioInmovilizado').partial && total('valorInventarioInmovilizado').value !== null">Total parcial · hay valores sin información</small></div>
+    <div class="metric alert-metric"><span>Por revisar</span><strong>{{ state === 'ready' ? revisarCount : '—' }}</strong><small>Registros con alerta</small></div>
+  </section>
+
+  <section class="surface filters" aria-labelledby="filters-title">
+    <div class="section-heading"><h2 id="filters-title">Filtros de consulta</h2><span>Selecciona los criterios para analizar el inventario</span></div>
+    <form (ngSubmit)="consultar()">
+      <div class="filter-grid">
+        <div class="field"><label for="almacen">Almacén</label><select id="almacen" class="form-select" name="almacen" [(ngModel)]="filtros.almacen"><option value="">Todos los almacenes</option><option *ngFor="let item of almacenes" [value]="item.CAC05_CodAlmacen">{{ item.CAC05_NomAlmacen }} · {{ item.CAC05_CodAlmacen }}</option></select></div>
+        <div class="field provider-field"><div class="field-label"><label for="proveedor">Proveedor</label><button class="help-trigger" type="button" aria-label="Filtra productos asociados al proveedor" aria-describedby="provider-help"><i class="feather icon-help-circle" aria-hidden="true"></i><span id="provider-help" class="help-tooltip" role="tooltip">Filtra productos asociados al proveedor.</span></button></div><div class="provider-input"><input id="proveedor" class="form-control" type="search" autocomplete="off" placeholder="Buscar por nombre" [ngModel]="proveedorTexto" (ngModelChange)="buscarProveedor($event)" (focus)="abrirProveedores()" (keydown.escape)="proveedorAbierto = false" name="proveedorTexto" aria-describedby="provider-help"><button *ngIf="filtros.codProveedor" type="button" (click)="limpiarProveedor()" aria-label="Quitar proveedor"><i class="feather icon-x"></i></button></div>
+          <div *ngIf="proveedorAbierto" class="provider-options" role="listbox" aria-label="Proveedores encontrados"><div *ngIf="buscandoProveedor" class="provider-state">Buscando…</div><button *ngFor="let item of proveedores" type="button" role="option" [attr.aria-selected]="filtros.codProveedor === item.codigo" (click)="elegirProveedor(item)"><span>{{ item.descripcion }}</span><small>{{ item.codigo }}</small></button><div *ngIf="!buscandoProveedor && !proveedores.length" class="provider-state">Sin proveedores encontrados</div></div>
+        </div>
+        <div class="field"><label for="busqueda">Búsqueda de producto</label><input id="busqueda" class="form-control" type="search" name="busqueda" [(ngModel)]="filtros.busqueda" maxlength="200" placeholder="Código, nombre o descripción"></div>
+      </div>
+      <div id="advanced-filters" *ngIf="filtrosAvanzadosAbiertos" class="advanced-filters">
+        <div class="advanced-group-heading">Clasificación del producto</div>
+        <div class="classification-grid">
+        <div class="field"><label for="linea">Línea</label><select id="linea" class="form-select" name="linea" [(ngModel)]="filtros.linea" (ngModelChange)="cambiarLinea()"><option value="">Todas</option><option *ngFor="let item of lineas" [value]="item.CAC02_CodLinea">{{ item.CAC02_LineaProdu }}</option></select></div>
+        <div class="field"><label for="categoria">Categoría</label><select id="categoria" class="form-select" name="categoria" [(ngModel)]="filtros.categoria" [disabled]="!filtros.linea"><option value="">Todas</option><option *ngFor="let item of categorias" [value]="item.CAC03_CodCate">{{ item.CAC03_Categoria }}</option></select></div>
+        <div class="field"><label for="codProducto">Código exacto de producto</label><input id="codProducto" class="form-control" name="codProducto" [(ngModel)]="filtros.codProducto" maxlength="17"></div>
+        </div>
+        <div class="advanced-group-heading activity-heading">Existencias y actividad</div>
+        <div class="activity-grid">
+        <div class="field"><label for="estadoStock">Estado de stock</label><select id="estadoStock" class="form-select" name="estadoStock" [(ngModel)]="filtros.estadoStock"><option value="">Todos</option><option value="DIS">Disponible</option><option value="AGO">Agotado</option><option value="NEG">Negativo</option><option value="SDT">Sin datos</option></select></div>
+        <div class="field"><label for="estadoActividad">Estado de actividad</label><select id="estadoActividad" class="form-select" name="estadoActividad" [(ngModel)]="filtros.estadoActividad"><option value="">Todos</option><option value="ACTIVO">Activo</option><option value="MODERADO">Actividad moderada</option><option value="BAJA_ACTIVIDAD">Baja actividad</option><option value="INACTIVO">Inactivo</option><option value="INACTIVIDAD_CRITICA">Inactividad crítica</option><option value="SIN_HISTORIAL">Sin historial</option></select></div>
+        <div class="field"><label for="dias">Días de inmovilización</label><input id="dias" class="form-control" type="number" min="1" step="1" name="diasInmovilizado" [(ngModel)]="filtros.diasInmovilizado"></div>
+        <div class="field"><div class="field-label"><label for="fechaCorte">Fecha de corte del historial</label><button class="help-trigger" type="button" aria-label="La fecha de corte limita el historial de movimientos y compras. Las existencias y los costos corresponden a los valores actuales" aria-describedby="date-help"><i class="feather icon-help-circle" aria-hidden="true"></i><span id="date-help" class="help-tooltip" role="tooltip">La fecha de corte limita el historial de movimientos y compras. Las existencias y los costos corresponden a los valores actuales.</span></button></div><input id="fechaCorte" class="form-control" name="fechaCorte" [(ngModel)]="filtros.fechaCorte" placeholder="dd/MM/yyyy" inputmode="numeric" aria-describedby="date-help"></div>
+        </div>
+        <div class="advanced-checks">
+        <label class="check-field"><input type="checkbox" name="soloSinCosto" [(ngModel)]="filtros.soloSinCosto"> Solo sin costo</label>
+        <label class="check-field"><input type="checkbox" name="soloInmovilizado" [(ngModel)]="filtros.soloInmovilizado"> Solo inmovilizados</label>
+        </div>
+      </div>
+      <div *ngIf="error && state !== 'error'" class="alert alert-danger" role="alert">{{ error }}</div>
+      <div *ngIf="catalogWarning" class="catalog-warning" role="status">{{ catalogWarning }}</div>
+      <div class="filter-actions"><div class="filter-options"><label class="check-field"><input type="checkbox" name="soloConExistencia" [(ngModel)]="filtros.soloConExistencia"> Solo con existencias</label><label class="check-field"><input type="checkbox" name="soloAlertas" [(ngModel)]="filtros.soloAlertas"> Solo alertas</label><button class="advanced-toggle" type="button" [attr.aria-expanded]="filtrosAvanzadosAbiertos" aria-controls="advanced-filters" (click)="filtrosAvanzadosAbiertos = !filtrosAvanzadosAbiertos"><i class="feather" [ngClass]="filtrosAvanzadosAbiertos ? 'icon-chevron-up' : 'icon-chevron-down'" aria-hidden="true"></i> Filtros avanzados</button></div><div class="action-buttons"><button class="btn btn-outline-secondary" type="button" (click)="limpiar()">Limpiar</button><button class="btn btn-primary" type="submit" [disabled]="state === 'loading'"><span *ngIf="state === 'loading'" class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultar</button></div></div>
+    </form>
+  </section>
+
+  <div class="analysis-content" [class.has-detail]="selectedItem !== null">
+  <section class="surface results" aria-labelledby="results-title" [attr.aria-busy]="state === 'loading'">
+    <div class="results-heading">
+      <div class="results-title">
+        <div class="results-title-line">
+          <h2 id="results-title">Productos en inventario</h2>
+          <button type="button" class="mode-help-trigger" aria-label="Ayuda del modo de análisis seleccionado" [attr.aria-expanded]="modeHelpPopover.isOpen()" #modeHelpPopover="ngbPopover" [ngbPopover]="modeHelpContent" popoverClass="inventory-mode-help-popover" placement="bottom-start" triggers="manual" autoClose="outside" container="body" [animation]="false" (click)="modeHelpPopover.toggle()"><i class="feather icon-info" aria-hidden="true"></i></button>
+        </div>
+        <span *ngIf="state === 'ready'">{{ mode === 'alertas' ? (modeResults.length + ' con alertas de ' + resultados.length + ' registros') : (resultados.length + ' registros') }}</span>
+      </div>
+      <nav class="mode-selector" aria-label="Modos de análisis"><button *ngFor="let option of modes" type="button" [class.active]="mode === option.id" [attr.aria-current]="mode === option.id ? 'page' : null" (click)="changeMode(option.id)">{{ option.label }} <span *ngIf="option.id === 'alertas' && state === 'ready'" class="mode-badge">{{ revisarCount }}</span></button></nav>
+      <span *ngIf="state === 'loading'" class="results-loading"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando</span>
+    </div>
+    <ng-template #modeHelpContent>
+      <div class="inventory-mode-help">
+        <div class="inventory-mode-help__header"><h3>{{ modeHelp[mode].title }}</h3><button type="button" aria-label="Cerrar ayuda" (click)="modeHelpPopover.close()"><i class="feather icon-x" aria-hidden="true"></i></button></div>
+        <p>{{ modeHelp[mode].description }}</p>
+        <h4>¿Cómo utilizar esta información?</h4>
+        <ul><li *ngFor="let action of modeHelp[mode].actions">{{ action }}</li></ul>
+        <div *ngIf="modeHelp[mode].consideration" class="inventory-mode-help__consideration"><strong>Consideración importante</strong><p>{{ modeHelp[mode].consideration }}</p></div>
+      </div>
+    </ng-template>
+    <div *ngIf="state === 'initial'" class="state"><i class="feather icon-search" aria-hidden="true"></i>Selecciona los filtros y presiona Consultar para analizar el inventario.</div>
+    <div *ngIf="state === 'loading'" class="state" role="status"><span class="spinner-border" aria-hidden="true"></span>Consultando inventario…</div>
+    <div *ngIf="state === 'error'" class="state error-state" role="alert"><i class="feather icon-alert-circle" aria-hidden="true"></i>{{ error }}</div>
+    <div *ngIf="state === 'ready' && !modeResults.length" class="state"><i class="feather icon-inbox" aria-hidden="true"></i>{{ mode === 'alertas' ? 'No se encontraron productos que requieran revisión en esta consulta.' : 'No se encontraron productos con los filtros seleccionados.' }}</div>
+    <div *ngIf="state === 'ready' && modeResults.length" class="table-responsive"><table class="table mb-0"><thead><tr>
+      <th><button type="button" (click)="sort('nomProducto')">Producto</button></th><th><button type="button" (click)="sort('codAlmacen')">Almacén</button></th>
+      <th class="numeric"><button type="button" (click)="sort('stock')">Existencia</button></th>
+      <ng-container *ngIf="mode === 'general'">
+        <th class="numeric"><button type="button" (click)="sort('costoActual')">Costo actual</button></th><th class="numeric"><button type="button" (click)="sort('valorInventario')">Valor inventario</button></th>
+        <th class="numeric"><button type="button" (click)="sort('compraCosto')">{{ proveedorAplicado ? 'Último costo proveedor' : 'Último costo de compra' }}</button></th>
+        <th><button type="button" (click)="sort('fechaCompra')">{{ proveedorAplicado ? 'Última compra proveedor' : 'Última compra' }}</button></th><th><button type="button" (click)="sort('fechaUltimaSalida')">Última salida</button></th>
+        <th>Actividad <button type="button" class="sort-inline" (click)="sort('diasSinActividad')" title="Ordenar por días sin actividad">Días <i class="feather icon-chevrons-down"></i></button></th>
+      </ng-container>
+      <ng-container *ngIf="mode === 'abastecimiento'">
+        <th><button type="button" (click)="sort(proveedorAplicado ? 'nomProveedorConsultado' : 'nomUltimoProveedor')">{{ proveedorAplicado ? 'Proveedor consultado' : 'Último proveedor local' }}</button></th>
+        <th><button type="button" (click)="sort('fechaCompra')">{{ proveedorAplicado ? 'Última compra proveedor' : 'Última compra' }}</button></th>
+        <th *ngIf="!proveedorAplicado" class="numeric"><button type="button" (click)="sort('diasDesdeUltimaCompra')">Días desde última compra</button></th>
+        <th class="numeric"><button type="button" (click)="sort('compraCosto')">{{ proveedorAplicado ? 'Último costo proveedor' : 'Último costo registrado' }}</button></th>
+        <th><button type="button" (click)="sort('fechaUltimoAbastecimiento')">Último abastecimiento del almacén</button></th>
+      </ng-container>
+      <ng-container *ngIf="mode === 'actividad'">
+        <th><button type="button" (click)="sort('fechaUltimaEntrada')">Última entrada</button></th><th><button type="button" (click)="sort('fechaUltimaSalida')">Última salida</button></th>
+        <th class="numeric"><button type="button" (click)="sort('diasDesdeUltimaSalida')">Días sin salida</button></th><th class="numeric"><button type="button" (click)="sort('diasSinActividad')">Días sin actividad</button></th>
+        <th><button type="button" (click)="sort('estadoSalida')">Estado de salida</button></th>
+      </ng-container>
+      <ng-container *ngIf="mode === 'valoracion'">
+        <th class="numeric"><button type="button" (click)="sort('costoActual')">Costo actual</button></th><th class="numeric"><button type="button" (click)="sort('valorInventario')">Valor inventario</button></th>
+        <th class="numeric"><button type="button" (click)="sort('costoUltimaCompra')">Costo última compra en stock</button></th><th class="numeric"><button type="button" (click)="sort('valorReposicionEstimado')">Valor estimado de reposición</button></th>
+        <th class="numeric"><button type="button" (click)="sort('valorInventarioInmovilizado')">Capital inmovilizado</button></th>
+      </ng-container>
+      <ng-container *ngIf="mode === 'alertas'"><th class="numeric"><button type="button" (click)="sort('costoActual')">Costo actual</button></th><th class="numeric"><button type="button" (click)="sort('valorInventario')">Valor inventario</button></th><th><button type="button" (click)="sort('diasSinActividad')">Actividad</button></th><th>Motivos de revisión</th></ng-container>
+      <th *ngIf="mode === 'general' || mode === 'abastecimiento'" class="numeric"><button type="button" (click)="sort('cantidadProveedoresAsociados')">Proveedores asociados</button></th>
+    </tr></thead><tbody><tr *ngFor="let item of visibles" tabindex="0" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="select(item); $event.preventDefault()" [class.selected]="selectedKey === rowKey(item)" [attr.aria-selected]="selectedKey === rowKey(item)">
+      <td class="product"><strong>{{ item.nomProducto || 'Sin nombre' }}</strong><small>{{ item.codProducto || '—' }}</small><i *ngIf="item.requiereRevision" class="feather icon-alert-triangle warning" [title]="alerta(item)" [attr.aria-label]="alerta(item)"></i></td>
+      <td>{{ almacenNombre(item.codAlmacen) }}</td>
+      <td class="numeric">{{ item.stock === null ? '—' : (item.stock | number:'1.0-4') }} <small>{{ item.unidadMedida || '' }}</small></td>
+      <ng-container *ngIf="mode === 'general'">
+        <td class="numeric" [attr.title]="item.costoActual">{{ item.costoActual === null ? '—' : (monedaBase + ' ' + (item.costoActual | number:'1.2-2')) }}</td>
+        <td class="numeric">{{ item.valorInventario === null ? '—' : (monedaBase + ' ' + (item.valorInventario | number:'1.2-2')) }}</td>
+        <td class="numeric" [attr.title]="compraCosto(item)">{{ compraCosto(item) === null ? '—' : (compraCosto(item) | number:'1.2-2') }} <small>{{ compraCosto(item) === null ? '' : (compraMoneda(item) || '') }}</small></td>
+        <td>{{ compraFecha(item) ? (compraFecha(item) | date:'dd/MM/yyyy') : '—' }}</td><td>{{ item.fechaUltimaSalida ? (item.fechaUltimaSalida | date:'dd/MM/yyyy') : '—' }}</td>
+        <td><span class="activity" [ngClass]="item.estadoActividad">{{ actividad(item.estadoActividad) }}</span><small *ngIf="item.diasSinActividad !== null" class="activity-days">{{ item.diasSinActividad }} días</small></td>
+      </ng-container>
+      <ng-container *ngIf="mode === 'abastecimiento'">
+        <td>{{ (proveedorAplicado ? item.nomProveedorConsultado : item.nomUltimoProveedor) || '—' }}</td>
+        <td>{{ compraFecha(item) ? (compraFecha(item) | date:'dd/MM/yyyy') : '—' }}</td>
+        <td *ngIf="!proveedorAplicado" class="numeric">{{ item.diasDesdeUltimaCompra === null ? '—' : item.diasDesdeUltimaCompra }}</td>
+        <td class="numeric" [attr.title]="compraCosto(item)">{{ compraCosto(item) === null ? '—' : (compraCosto(item) | number:'1.2-2') }} <small>{{ compraCosto(item) === null ? '' : (compraMoneda(item) || '') }}</small></td>
+        <td>{{ item.fechaUltimoAbastecimiento ? (item.fechaUltimoAbastecimiento | date:'dd/MM/yyyy') : '—' }}</td>
+      </ng-container>
+      <ng-container *ngIf="mode === 'actividad'">
+        <td>{{ item.fechaUltimaEntrada ? (item.fechaUltimaEntrada | date:'dd/MM/yyyy') : '—' }}</td><td>{{ item.fechaUltimaSalida ? (item.fechaUltimaSalida | date:'dd/MM/yyyy') : '—' }}</td>
+        <td class="numeric">{{ item.diasDesdeUltimaSalida === null ? '—' : item.diasDesdeUltimaSalida }}</td><td class="numeric">{{ item.diasSinActividad === null ? '—' : item.diasSinActividad }}</td>
+        <td><span class="activity" [ngClass]="item.estadoSalida">{{ actividadSalida(item.estadoSalida) }}</span></td>
+      </ng-container>
+      <ng-container *ngIf="mode === 'valoracion'">
+        <td class="numeric" [attr.title]="item.costoActual">{{ item.costoActual === null ? '—' : (monedaBase + ' ' + (item.costoActual | number:'1.2-2')) }}</td>
+        <td class="numeric">{{ item.valorInventario === null ? '—' : (monedaBase + ' ' + (item.valorInventario | number:'1.2-2')) }}</td>
+        <td class="numeric" [attr.title]="item.costoUltimaCompra">{{ item.costoUltimaCompra === null ? '—' : (monedaBase + ' ' + (item.costoUltimaCompra | number:'1.2-2')) }}</td>
+        <td class="numeric">{{ item.valorReposicionEstimado === null ? '—' : (monedaBase + ' ' + (item.valorReposicionEstimado | number:'1.2-2')) }}</td>
+        <td class="numeric">{{ item.valorInventarioInmovilizado === null ? '—' : (monedaBase + ' ' + (item.valorInventarioInmovilizado | number:'1.2-2')) }}</td>
+      </ng-container>
+      <ng-container *ngIf="mode === 'alertas'">
+        <td class="numeric" [attr.title]="item.costoActual">{{ item.costoActual === null ? '—' : (monedaBase + ' ' + (item.costoActual | number:'1.2-2')) }}</td>
+        <td class="numeric">{{ item.valorInventario === null ? '—' : (monedaBase + ' ' + (item.valorInventario | number:'1.2-2')) }}</td>
+        <td><span class="activity" [ngClass]="item.estadoActividad">{{ actividad(item.estadoActividad) }}</span></td>
+        <td class="alert-reasons"><span *ngFor="let reason of alertReasons(item)" class="reason-tag">{{ reason }}</span><small *ngIf="item.sinSalidasRegistradas">Sin salidas registradas</small></td>
+      </ng-container>
+      <td *ngIf="mode === 'general' || mode === 'abastecimiento'" class="numeric"><button class="providers-link" type="button" [attr.aria-label]="'Ver proveedores de ' + (item.nomProducto || item.codProducto || 'este producto')" (click)="$event.stopPropagation(); selectProviders(item)" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">{{ item.cantidadProveedoresAsociados }}</button></td>
+    </tr></tbody></table></div>
+    <footer *ngIf="state === 'ready' && modeResults.length" class="pager"><span>Mostrando {{ start }}–{{ end }} de {{ modeResults.length }} registros<span *ngIf="mode === 'alertas'"> con alertas de {{ resultados.length }} consultados</span></span><div class="pager-controls"><label for="pageSize">Registros por página</label><select id="pageSize" class="form-select form-select-sm" [value]="pageSize" #size (change)="changePageSize(size.value)"><option *ngFor="let option of pageSizes" [value]="option">{{ option }}</option></select><span>Página {{ page }} de {{ totalPages }}</span><button type="button" aria-label="Página anterior" [disabled]="page === 1" (click)="changePage(-1)"><i class="feather icon-chevron-left"></i></button><button type="button" aria-label="Página siguiente" [disabled]="page === totalPages" (click)="changePage(1)"><i class="feather icon-chevron-right"></i></button></div></footer>
+  </section>
+  <div *ngIf="selectedItem" class="detail-backdrop" (click)="closeDetail()" aria-hidden="true"></div>
+  <app-analisis-inventario-detalle *ngIf="selectedItem as item" [producto]="item" [almacenNombre]="almacenNombre(item.codAlmacen)" [monedaBase]="monedaBase" [fechaCorte]="filtrosAplicados?.fechaCorte" [proveedorAplicado]="proveedorAplicado" [requestedTab]="selectedTab" [selectionToken]="selectionToken" (cerrar)="closeDetail()"></app-analisis-inventario-detalle>
+  </div>
+</section>
