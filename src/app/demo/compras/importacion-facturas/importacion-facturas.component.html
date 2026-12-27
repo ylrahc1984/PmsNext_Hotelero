@@ -1,6 +1,12 @@
 <main class="import-station">
-  <header class="page-heading"><span class="eyebrow">Compras / Facturas electrónicas</span>
-    <h1>Importar factura XML</h1>
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">Compras / Facturas electrónicas</span>
+      <h1>Importar factura XML</h1>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" (click)="cancel()" aria-label="Volver a recepción de facturas">
+      <i class="feather icon-arrow-left me-1" aria-hidden="true"></i>Volver
+    </button>
   </header>
   <section *ngIf="!invoice" class="upload-card" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
     (drop)="onDrop($event)" [class.dragging]="dragging">

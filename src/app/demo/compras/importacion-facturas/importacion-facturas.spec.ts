@@ -22,6 +22,24 @@ describe('Importación de facturas electrónicas', () => {
     taxableBase: '70000', taxes: [{ value: '700', rate: '1' }], netTax: '700', total: '70700'
   };
 
+  it('muestra Volver sin cargar un XML y regresa a recepción de facturas', async () => {
+    const navigate = jasmine.createSpy('navigate').and.resolveTo(true);
+    TestBed.configureTestingModule({ providers: [
+      { provide: Router, useValue: { navigate } }, { provide: FacturaXmlParserService, useValue: parser },
+      { provide: ImportacionXmlService, useValue: {} }, { provide: HomologacionUnidadesService, useValue: units },
+      { provide: ConciliacionEconomicaService, useValue: new ConciliacionEconomicaService() },
+      { provide: ProveedorService, useValue: {} }, { provide: ProductoService, useValue: {} }, { provide: AlmacenService, useValue: {} }
+    ] });
+    const fixture = TestBed.createComponent(ImportacionFacturasComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('header button') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toBe('Volver');
+    expect(button.getAttribute('aria-label')).toBe('Volver a recepción de facturas');
+    button.click();
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledOnceWith(['/compras/recepcion-facturas']);
+  });
+
   it('interpreta una factura 4.4 y conserva códigos y colecciones económicas', async () => {
     const xml = `<?xml version="1.0"?><FacturaElectronica xmlns="https://cdn.comprobanteselectronicos.go.cr/xml-schemas/v4.4/facturaElectronica">
       <Clave>000012345</Clave><NumeroConsecutivo>00100001010000000001</NumeroConsecutivo><FechaEmision>2026-12-22T10:00:00-06:00</FechaEmision>

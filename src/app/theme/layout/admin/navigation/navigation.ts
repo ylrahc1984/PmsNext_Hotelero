@@ -342,7 +342,7 @@ export const NavigationItems: NavigationItem[] = [
           { id: 'producto-list', title: 'Productos', type: 'item', url: '/compras/producto-list', icon: 'feather icon-box', classes: 'nav-item' },
           { id: 'servicios-compras', title: 'Servicios', type: 'item', url: '/compras/servicios', icon: 'feather icon-briefcase', classes: 'nav-item' },
           { id: 'ordenes-compra', title: 'Órdenes de Compra', type: 'item', url: '/compras/ordenes-compra', icon: 'feather icon-clipboard', classes: 'nav-item' },
-          { id: 'recepcion-facturas', title: 'Consulta de Compras', type: 'item', url: '/compras/recepcion-facturas', icon: 'feather icon-inbox', classes: 'nav-item' },
+          { id: 'recepcion-facturas', title: 'Consulta de Compras', type: 'item', url: '/compras/recepcion-facturas', activeUrls: ['/compras/importacion-facturas'], icon: 'feather icon-inbox', classes: 'nav-item' },
           { id: 'movimientos-almacen', title: 'Movimientos de almacén', type: 'item', url: '/compras/movimientos-almacen', icon: 'feather icon-repeat', classes: 'nav-item' },
           { id: 'inventarios-fisicos', title: 'Inventarios Físicos', type: 'item', url: '/compras/inventarios-fisicos', excludedUrls: ['/compras/inventarios-fisicos/historico'], icon: 'feather icon-check-square', classes: 'nav-item' },
           { id: 'inventarios-fisicos-historico', title: 'Histórico de inventarios', type: 'item', url: '/compras/inventarios-fisicos/historico', icon: 'feather icon-clock', classes: 'nav-item' },
