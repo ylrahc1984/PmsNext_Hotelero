@@ -1,4 +1,4 @@
-<section class="reservation-detail-shell">
+<section class="reservation-detail-shell" [attr.aria-busy]="loading()">
   <header class="detail-topbar">
     <div class="page-heading">
       <div class="title-line">
@@ -6,24 +6,22 @@
         <div>
           <span class="page-eyebrow">Reservas · Hospedaje</span>
           <h1>Detalle de Reserva <span class="code-pill" *ngIf="codReserva()">#{{ codReserva() }}</span></h1>
+          <p class="page-subtitle">Gestión comercial y operativa de la estancia.</p>
         </div>
       </div>
-      <nav class="breadcrumb-line" aria-label="Navegación">
-        <a routerLink="/reservas/consulta-reservas">Reservas</a><i class="bi bi-chevron-right"></i><span>Detalle</span>
-      </nav>
     </div>
     <div class="topbar-actions">
       <button type="button" class="detail-action detail-action--icon" (click)="openReservationLog()" [disabled]="!reserva() || loading()"
         aria-label="Ver historial de la reserva" title="Ver historial de la reserva">
         <i class="bi bi-clock-history" aria-hidden="true"></i><span>Historial</span>
       </button>
-      <button type="button" class="detail-action" (click)="volver()"><i class="bi bi-arrow-left"></i>Volver</button>
+      <button type="button" class="detail-action" (click)="volver()"><i class="bi bi-arrow-left" aria-hidden="true"></i>Volver</button>
       <button type="button" class="detail-action" (click)="reload()" [disabled]="loading() || isAssignedTagsLoading()">
         <span class="spinner-border spinner-border-sm" *ngIf="loading()" aria-hidden="true"></span>
-        <i class="bi bi-arrow-clockwise" *ngIf="!loading()"></i>Actualizar
+        <i class="bi bi-arrow-clockwise" *ngIf="!loading()" aria-hidden="true"></i>Actualizar
       </button>
       <button type="button" class="detail-action detail-action--primary" (click)="editarReserva()" [disabled]="!codReserva() || accionesBloqueadas()">
-        <i class="bi bi-pencil-square"></i>Editar
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>Editar
       </button>
     </div>
   </header>
@@ -47,7 +45,7 @@
       <section class="hero-card" aria-labelledby="reservation-summary-title">
         <div class="hero-heading">
           <div class="hero-copy">
-            <span class="eyebrow">Descripción de la reserva</span>
+            <span class="eyebrow"><i class="bi bi-calendar2-week" aria-hidden="true"></i>Descripción de la reserva</span>
             <h2 id="reservation-summary-title">{{ r.descripcion || 'Descripción no disponible' }}</h2>
             <div class="hero-agency"><i class="bi bi-building" aria-hidden="true"></i>
               <span>{{ r.nomAgencia || 'Agencia no disponible' }}<small *ngIf="r.codAgencia"> · {{ r.codAgencia }}</small></span>
@@ -65,7 +63,7 @@
       </section>
 
       <aside class="total-card">
-        <span><i class="bi bi-wallet2"></i>Total oficial de reservación</span>
+        <span><i class="bi bi-wallet2" aria-hidden="true"></i>Total oficial de reservación</span>
         <strong>{{ formatMoney(r.totalRsv, r.moneda) }}</strong>
         <small *ngIf="r.tCambio !== null">Tipo de cambio · {{ r.tCambio | number:'1.2-4' }}</small>
       </aside>
@@ -115,9 +113,9 @@
                   <td data-label="Habitación"><strong class="assigned-room-number">{{ item.numHabita || 'Sin asignar' }}</strong><small *ngIf="item.habOrigen">Origen: {{ item.habOrigen }}</small></td>
                   <td data-label="Categoría / tipo">{{ breakdownRoomDescription(item) }}</td><td data-label="Ingreso">{{ formatDate(item.fechaIngreso) }}</td><td data-label="Salida">{{ formatDate(item.fechaSalida) }}</td>
                   <td data-label="Pax">{{ item.numPax ?? '—' }}</td><td data-label="Niños">{{ item.numChild ?? '—' }}</td><td data-label="Procesamiento"><span class="process-badge" [class.process-badge--done]="item.procesado === 1">{{ processedLabel(item.procesado) }}</span></td>
-                  <td data-label="Huéspedes" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action small-action--primary" (click)="openRoomingList(item)" [disabled]="!puedeGestionarRooming()" title="Administrar huéspedes asociados a esta estancia"><i class="bi bi-people"></i>Administrar huéspedes</button></div></td>
-                  <td data-label="Expediente" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action" (click)="openGuestDigitalFile(item)" title="Consultar expediente digital de esta estancia"><i class="bi bi-folder2-open"></i>Ver expediente</button></div></td>
-                  <td data-label="Acciones" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action small-action--danger small-action--icon" (click)="unassignStay(item)" [disabled]="!canUnassignStay(item)" [title]="item.habOrigen ? 'Desasignar y devolver a la habitación de origen' : 'No se puede desasignar: falta habitación de origen'"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>{{ unassigningStayId() === item.idDesglose ? 'Procesando…' : 'Desasignar' }}</span></button></div></td>
+                  <td data-label="Huéspedes" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action small-action--primary" (click)="openRoomingList(item)" [disabled]="!puedeGestionarRooming()" [attr.aria-label]="'Administrar huéspedes de la habitación ' + (item.numHabita || 'sin asignar')" title="Administrar huéspedes asociados a esta estancia"><i class="bi bi-people" aria-hidden="true"></i>Administrar huéspedes</button></div></td>
+                  <td data-label="Expediente" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action" (click)="openGuestDigitalFile(item)" [attr.aria-label]="'Ver expediente de la habitación ' + (item.numHabita || 'sin asignar')" title="Consultar expediente digital de esta estancia"><i class="bi bi-folder2-open" aria-hidden="true"></i>Ver expediente</button></div></td>
+                  <td data-label="Acciones" class="rooming-v2-action-cell"><div class="rooming-v2-row-action"><button type="button" class="small-action small-action--danger small-action--icon" (click)="unassignStay(item)" [disabled]="!canUnassignStay(item)" [attr.aria-label]="'Desasignar habitación ' + (item.numHabita || 'sin asignar')" [title]="item.habOrigen ? 'Desasignar y devolver a la habitación de origen' : 'No se puede desasignar: falta habitación de origen'"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>{{ unassigningStayId() === item.idDesglose ? 'Procesando…' : 'Desasignar' }}</span></button></div></td>
                 </tr>
                 <tr *ngIf="desgloseHabitaciones().length === 0"><td colspan="10" class="empty-state">No hay habitaciones asignadas registradas.</td></tr>
               </tbody>
@@ -128,14 +126,14 @@
         <section class="detail-card">
           <div class="section-heading"><div class="section-icon"><i class="bi bi-bag"></i></div><div><h3>Servicios</h3><p>Incluidos y adicionales</p></div></div>
           <div class="services-grid">
-            <section class="service-block">
+            <section class="service-block service-block--included">
               <div class="subsection-heading"><h4>Servicios incluidos</h4><span>{{ inclusiones().length }} registros</span></div>
               <div class="table-wrap"><table class="detail-table detail-table--compact"><thead><tr><th>Servicio</th><th>Cantidad</th><th>Precio</th><th>Total</th></tr></thead><tbody>
                 <tr *ngFor="let item of inclusiones()"><td data-label="Servicio"><strong>{{ inclusionDescription(item) }}</strong></td><td data-label="Cantidad">{{ item.cantidad ?? '—' }}</td><td data-label="Precio">{{ formatMoney(item.precio, item.moneda) }}</td><td data-label="Total">{{ formatMoney(item.totServ, item.moneda) }}</td></tr>
                 <tr *ngIf="inclusiones().length === 0"><td colspan="4" class="empty-state">No hay servicios incluidos registrados.</td></tr>
               </tbody></table></div>
             </section>
-            <section class="service-block">
+            <section class="service-block service-block--additional">
               <div class="subsection-heading"><h4>Servicios adicionales</h4><span>{{ servicios().length }} registros</span></div>
               <div class="table-wrap"><table class="detail-table detail-table--compact"><thead><tr><th>Servicio</th><th>Cantidad</th><th>Precio</th><th>Total</th></tr></thead><tbody>
                 <tr *ngFor="let item of servicios()"><td data-label="Servicio"><strong>{{ serviceDescription(item) }}</strong></td><td data-label="Cantidad">{{ item.cantidad ?? '—' }}</td><td data-label="Precio">{{ formatMoney(item.precio, item.moneda) }}</td><td data-label="Total">{{ item.total === null ? 'No disponible' : formatMoney(item.total, item.moneda) }}</td></tr>
@@ -146,7 +144,7 @@
         </section>
 
         <div class="two-column-grid">
-          <section class="detail-card">
+          <section class="detail-card contact-card">
             <div class="section-heading section-heading--split"><div class="section-icon"><i class="bi bi-person-lines-fill"></i></div><div><h3>Contactos de la reserva</h3><p>{{ contactos().length }} contactos</p></div></div>
             <div class="contact-list" *ngIf="contactos().length; else noContacts">
               <article class="contact-item" *ngFor="let contact of contactos()"><strong>{{ contact.nombre || 'Nombre no disponible' }}</strong>
@@ -156,7 +154,7 @@
             </div>
             <ng-template #noContacts><p class="empty-copy">No hay contactos registrados para esta reserva.</p></ng-template>
           </section>
-          <section class="detail-card">
+          <section class="detail-card prepayment-card">
             <div class="section-heading section-heading--split"><div class="section-icon"><i class="bi bi-credit-card"></i></div><div><h3>Prepagos</h3><p>{{ registrosPrepago().length }} registros</p></div></div>
             <div class="prepago-list" *ngIf="registrosPrepago().length; else noPrepayments">
               <article class="prepago-item" *ngFor="let payment of registrosPrepago()"><div><strong>{{ payment.concepto || 'Concepto no disponible' }}</strong><small>{{ formatDate(payment.fecha) }}<span *ngIf="payment.hora"> · {{ payment.hora }}</span></small></div>
@@ -172,14 +170,14 @@
       <aside class="detail-sidebar">
         <section class="detail-card sidebar-summary">
           <div class="section-heading"><div class="section-icon"><i class="bi bi-receipt"></i></div><h3>Resumen</h3></div>
-          <div class="summary-list"><div *ngFor="let item of financialSummary()"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div></div>
+          <div class="summary-list"><div *ngFor="let item of financialSummary(); let i = index"><i class="summary-list__icon bi" [ngClass]="i === 0 ? 'bi-building' : i === 1 ? 'bi-fork-knife' : i === 2 ? 'bi-bag' : 'bi-percent'" aria-hidden="true"></i><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div></div>
           <div class="summary-total"><span>Total PMS</span><strong>{{ formatMoney(r.totalRsv, r.moneda) }}</strong></div>
         </section>
 
         <section class="detail-card tags-card">
           <div class="section-heading section-heading--split"><div class="section-icon"><i class="bi bi-tags"></i></div><div><h3>Etiquetas de la reserva</h3></div><div class="tag-actions">
             <button *ngIf="assignedReservationTags().length" type="button" class="small-action" (click)="openReservationTagDetails()"><i class="bi bi-eye"></i>Ver</button>
-            <button *ngIf="puedeGestionarTags()" type="button" class="small-action small-action--primary" (click)="openReservationTagsManagement()"><i class="bi bi-plus-lg"></i>Gestionar</button>
+            <button *ngIf="puedeGestionarTags()" type="button" class="small-action small-action--primary" (click)="openReservationTagsManagement()"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ assignedReservationTags().length ? 'Gestionar' : 'Agregar' }}</button>
           </div></div>
           <div class="inline-state" *ngIf="isAssignedTagsLoading()" role="status"><span class="spinner-border spinner-border-sm"></span>Cargando etiquetas…</div>
           <div class="tag-error" *ngIf="!isAssignedTagsLoading() && assignedTagsError()" role="alert"><span>{{ assignedTagsError() }}</span><button type="button" (click)="retryAssignedReservationTags()">Reintentar</button></div>
@@ -188,7 +186,7 @@
               [showRemove]="puedeGestionarTags()" [showEditObservation]="puedeGestionarTags()" [removingTagIds]="removingReservationTagIds()"
               [savingObservationIds]="savingObservationTagIds()" [readOnlyReason]="tagsReadOnlyReason()"
               (removeTag)="removeReservationTag($event)" (editObservation)="editReservationTagObservation($event)" (showAll)="openReservationTagDetails()" />
-            <ng-template #noReservationTags><div class="tags-empty"><span>Sin etiquetas asignadas</span><button *ngIf="puedeGestionarTags()" type="button" class="small-action small-action--primary" (click)="openReservationTagsManagement()"><i class="bi bi-plus-lg"></i>Agregar etiqueta</button></div></ng-template>
+            <ng-template #noReservationTags><div class="tags-empty"><i class="bi bi-tag" aria-hidden="true"></i><strong>Sin etiquetas asignadas</strong><span>Agregue información relevante para facilitar la coordinación de la estancia.</span></div></ng-template>
           </ng-container>
         </section>
 

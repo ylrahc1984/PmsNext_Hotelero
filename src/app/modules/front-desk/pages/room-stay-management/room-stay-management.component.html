@@ -1,4 +1,5 @@
-<section class="stay-page" aria-label="Gestion de habitacion ocupada">
+<section class="stay-page" aria-label="Gestión de habitación ocupada" [attr.aria-busy]="isStayLoading()">
+  <div class="stay-workspace">
   <header class="stay-header">
     <div class="room-title">
       <button type="button" class="back-button" aria-label="Volver al Room Rack" (click)="backToRoomRack()">
@@ -7,7 +8,7 @@
       <span class="room-icon material-icons" aria-hidden="true">hotel</span>
       <div>
         <div class="title-line">
-          <h1>Habitacion {{ room().roomNumber }}</h1>
+          <h1>Habitación {{ room().roomNumber }}</h1>
           <span class="status-badge">Ocupada</span>
           <span class="exchange-compact" aria-label="Tipo de cambio de compra y venta">
             <span class="material-icons exchange-compact__icon" aria-hidden="true">currency_exchange</span>
@@ -30,11 +31,11 @@
     <div class="header-kpis">
       <article class="mini-kpi">
         <span class="material-icons" aria-hidden="true">event</span>
-        <div><small>Check In</small><strong>{{ formatHeaderDate(room().checkIn) }}</strong></div>
+        <div><small>Check-in</small><strong>{{ formatHeaderDate(room().checkIn) }}</strong></div>
       </article>
       <article class="mini-kpi">
         <span class="material-icons" aria-hidden="true">event</span>
-        <div><small>Check Out</small><strong>{{ formatHeaderDate(room().checkOut) }}</strong></div>
+        <div><small>Check-out</small><strong>{{ formatHeaderDate(room().checkOut) }}</strong></div>
       </article>
       <article class="mini-kpi">
         <span class="material-icons" aria-hidden="true">nights_stay</span>
@@ -42,11 +43,11 @@
       </article>
       <article class="mini-kpi">
         <span class="material-icons" aria-hidden="true">groups</span>
-        <div><small>Huespedes</small><strong>{{ room().guestsCount }}</strong></div>
+        <div><small>Huéspedes</small><strong>{{ room().guestsCount }}</strong></div>
       </article>
       <article class="mini-kpi">
         <span class="material-icons" aria-hidden="true">child_care</span>
-        <div><small>Ninos</small><strong>{{ room().childrenCount }}</strong></div>
+        <div><small>Niños</small><strong>{{ room().childrenCount }}</strong></div>
       </article>
       <article class="mini-kpi balance-kpi">
         <span class="material-icons" aria-hidden="true">attach_money</span>
@@ -61,9 +62,16 @@
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Secciones de habitacion">
+  @if (isStayLoading()) {
+    <div class="stay-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Cargando información de la estancia...</div>
+  } @else if (stayErrorMessage()) {
+    <div class="stay-state stay-state--error" role="alert">{{ stayErrorMessage() }}</div>
+  }
+
+  <nav class="tabs" aria-label="Secciones de la habitación">
     @for (tab of tabs; track tab.id) {
-      <button type="button" class="tab-button" [class.active]="activeTab() === tab.id" (click)="setActiveTab(tab.id)">
+      <button type="button" class="tab-button" [class.active]="activeTab() === tab.id" [attr.aria-current]="activeTab() === tab.id ? 'page' : null" (click)="setActiveTab(tab.id)">
+        <span class="material-icons" aria-hidden="true">{{ tab.id === 'stay' ? 'hotel' : tab.id === 'account' ? 'account_balance_wallet' : tab.id === 'operations' ? 'history' : 'list_alt' }}</span>
         {{ tab.label }}
       </button>
     }
@@ -75,14 +83,14 @@
         <div class="shell-head">
           <div>
             <span>Reserva activa</span>
-            <h2>Estancia y Huespedes</h2>
+            <h2>Estancia y Huéspedes</h2>
           </div>
           <strong>{{ room().reservationNumber }}</strong>
         </div>
 
         <article class="card reservation-card">
           <div class="card-head">
-            <h2>Informacion de la Reserva</h2>
+            <h2>Información de la Reserva</h2>
             <button type="button" class="icon-button" aria-label="Editar reserva">
               <span class="material-icons" aria-hidden="true">edit</span>
             </button>
@@ -101,20 +109,6 @@
               <div class="reservation-field">
                 <label>No. Reserva</label>
                 <strong>{{ room().reservationNumber }}</strong>
-              </div>
-            </div>
-            <div class="reservation-pair">
-              <div class="reservation-field">
-                <label>Check In</label>
-                <strong>{{ formatDetailDate(room().checkIn) }}</strong>
-              </div>
-              <div class="reservation-field">
-                <label>Check Out</label>
-                <strong>{{ formatDetailDate(room().checkOut) }}</strong>
-              </div>
-              <div class="reservation-field">
-                <label>Noches</label>
-                <strong>{{ room().nights }}</strong>
               </div>
             </div>
           </div>
@@ -141,7 +135,7 @@
               (click)="openReservationTagsModal()"
             >
               <span class="material-icons" aria-hidden="true">tune</span>
-              Gestionar
+              {{ assignedReservationTags().length ? 'Gestionar' : 'Agregar' }}
             </button>
           </header>
 
@@ -169,9 +163,6 @@
             } @else {
               <div class="reservation-tags-card__empty">
                 <div><strong>Sin etiquetas asignadas</strong><span>Agregue información especial para facilitar la atención y coordinación durante la estadía.</span></div>
-                <button type="button" [disabled]="!canManageReservationTags()" (click)="openReservationTagsModal()">
-                  <span class="material-icons" aria-hidden="true">add</span> Agregar etiqueta
-                </button>
               </div>
             }
           </div>
@@ -245,13 +236,13 @@
 
           <article class="card guest-card">
             <div class="card-head">
-              <h2>Registro de Huespedes</h2>
+              <h2>Registro de Huéspedes <small class="guest-count">{{ room().guests.length }} huéspedes</small></h2>
               <button type="button" class="add-button" (click)="openRoomingListDialog()" [disabled]="!canOpenRoomingList()" title="Abrir Rooming List de esta habitación">
                 <span class="material-icons" aria-hidden="true">groups</span>
                 Administrar huéspedes
               </button>
             </div>
-            <div class="table guest-table" role="table" aria-label="Registro de huespedes">
+            <div class="table guest-table" role="table" aria-label="Registro de huéspedes" tabindex="0">
               <div class="table-row table-head" role="row">
                 <span>#</span><span>Nombre Completo</span><span>No. Documento</span><span>Nacionalidad</span><span>Fecha Nac.</span><span></span>
               </div>
@@ -264,6 +255,8 @@
                   <span data-label="Fecha Nac.">{{ formatDetailDate(guest.birthDate) }}</span>
                   <span class="more material-icons" aria-hidden="true">more_vert</span>
                 </div>
+              } @empty {
+                <div class="table-empty" role="row"><span role="cell">No hay huéspedes registrados en esta habitación.</span></div>
               }
             </div>
           </article>
@@ -363,6 +356,8 @@
                     </div>
                   </span>
                 </div>
+              } @empty {
+                <div class="table-empty" role="row"><span class="material-icons" aria-hidden="true">hotel</span><span role="cell">No hay cargos de hospedaje y alimentos registrados.</span></div>
               }
             </div>
             <div class="ledger-total">
@@ -468,6 +463,8 @@
                     </div>
                   </span>
                 </div>
+              } @empty {
+                <div class="table-empty" role="row"><span class="material-icons" aria-hidden="true">sell</span><span role="cell">No hay cargos extras registrados.</span></div>
               }
             </div>
             <div class="ledger-total">
@@ -514,7 +511,7 @@
                 <label>
                   <span>Número de tarjeta</span>
                   <input
-                    type="text"
+                    type="password"
                     inputmode="numeric"
                     autocomplete="off"
                     [value]="creditCardNumberDraft()"
@@ -567,8 +564,8 @@
         </section>
       </section>
 
-      <aside class="card actions-card" aria-label="Acciones">
-        <h2>Acciones</h2>
+      <aside class="card actions-card" aria-label="Centro de acciones">
+        <h2><span class="material-icons" aria-hidden="true">bolt</span>Centro de acciones</h2>
         @for (group of operationGroups; track group.title) {
           <section class="action-section">
             <h3>{{ group.title === 'Documentos' ? 'Documentos e Impresion' : group.title }}</h3>
@@ -578,6 +575,8 @@
                 class="action-button"
                 [class.danger]="action.tone === 'danger'"
                 [class.primary]="action.tone === 'primary'"
+                [class.action-button--new-charge]="action.id === 'new-charge'"
+                [class.action-button--checkout]="action.id === 'check-out'"
                 [disabled]="action.id === 'register-prepayment' || (action.id === 'guest-portal' && !room().reservationNumber)"
                 [attr.title]="action.id === 'guest-portal' && !room().reservationNumber ? 'La estancia no tiene una reserva asociada' : null"
                 (click)="openActionModal(action)"
@@ -722,6 +721,8 @@
               class="action-button"
               [class.danger]="action.tone === 'danger'"
               [class.primary]="action.tone === 'primary'"
+              [class.action-button--new-charge]="action.id === 'new-charge'"
+              [class.action-button--checkout]="action.id === 'check-out'"
               [disabled]="action.id === 'register-prepayment' || (action.id === 'guest-portal' && !room().reservationNumber)"
               [attr.title]="action.id === 'guest-portal' && !room().reservationNumber ? 'La estancia no tiene una reserva asociada' : null"
               (click)="openActionModal(action)"
@@ -745,10 +746,13 @@
             <time>{{ item.time }}</time>
             <div><h3>{{ item.title }}</h3><p>{{ item.detail }}</p></div>
           </article>
+        } @empty {
+          <p class="timeline-empty">No hay eventos operativos registrados.</p>
         }
       </div>
     </main>
   }
+  </div>
 
   @if (activeAction(); as action) {
     <div class="action-modal-backdrop" (click)="closeActionModal()">

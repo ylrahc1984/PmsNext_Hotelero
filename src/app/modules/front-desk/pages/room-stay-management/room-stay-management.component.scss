@@ -2085,3 +2085,203 @@ label {
   .action-modal.action-modal--room-charge .room-charge-footer { flex-direction: row; gap: 7px; padding: 9px; }
   .action-modal.action-modal--room-charge .room-charge-secondary, .action-modal.action-modal--room-charge .room-charge-primary { width: auto; min-width: 0; flex: 1 1 0; padding: 0 8px; }
 }
+
+/* Stay workspace: size from the space available beside the application sidebar. */
+.stay-page {
+  display: block;
+  min-width: 0;
+  padding: 8px;
+  overflow-x: clip;
+  background: #f5f7fa;
+}
+
+.stay-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; container-type: inline-size; }
+.stay-workspace .card { margin-bottom: 0; }
+.stay-state { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #cbe7e8; border-radius: 9px; color: #176a72; background: #f0fbfb; font-size: .8rem; }
+.stay-state--error { border-color: #efcccc; color: #9a2d35; background: #fff7f7; }
+
+.stay-header { grid-template-columns: minmax(320px, .9fr) minmax(0, 2.1fr); gap: 12px; }
+.room-title { gap: 10px; }
+.back-button { width: 38px; height: 38px; flex-basis: 38px; box-shadow: 0 2px 7px rgba(29, 42, 68, .06); }
+.room-icon { width: 46px; height: 46px; flex-basis: 46px; box-shadow: 0 5px 12px rgba($cyan-dark, .15); font-size: 1.5rem; }
+h1 { font-size: 1.6rem; font-weight: 750; line-height: 1.15; }
+.room-title p { margin-top: 3px; font-size: .78rem; }
+.status-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; font-size: .72rem; font-weight: 750; }
+.exchange-compact { max-width: 100%; white-space: normal; }
+.exchange-compact__values { flex-wrap: wrap; }
+.exchange-compact__values strong { font-variant-numeric: tabular-nums; }
+.header-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(185px, 1.35fr); padding: 5px; border-radius: 11px; box-shadow: 0 3px 12px rgba(29, 42, 68, .05); }
+.mini-kpi { gap: 5px; min-height: 54px; padding: 4px 7px; }
+.mini-kpi > .material-icons { width: 21px; flex-basis: 21px; font-size: 1.12rem; }
+.mini-kpi small { font-size: .67rem; }
+.mini-kpi strong { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.balance-kpi { justify-content: flex-start; padding-inline: 10px; background: linear-gradient(120deg, #087b87, #13949e); box-shadow: none; }
+.balance-kpi strong { font-size: 1.22rem; }
+.dual-currency-value { flex-wrap: wrap; white-space: normal; }
+.dual-currency-value span, .dual-currency-value small { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.tabs { gap: 5px; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.tab-button { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 42px; padding: 0 14px; border-radius: 7px 7px 0 0; font-size: .84rem; font-weight: 750; white-space: nowrap; }
+.tab-button .material-icons { font-size: 1.05rem; }
+.tab-button.active { background: #ecf8f8; }
+.tab-button::after { height: 3px; }
+
+.dashboard-grid { grid-template-columns: minmax(380px, .85fr) minmax(0, 1.15fr) minmax(220px, 240px); grid-template-rows: auto; gap: 12px; align-items: start; }
+.left-stack, .charges-shell, .actions-card { grid-row: auto; align-self: start; order: 0; }
+.left-stack { grid-column: 1; grid-template-rows: none; grid-auto-rows: auto; gap: 10px; padding: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; }
+.left-lower-stack { grid-template-rows: none; grid-auto-rows: auto; gap: 10px; align-self: start; }
+.middle-stack { display: contents; order: 0; }
+.charges-shell { grid-column: 2; gap: 10px; padding: 10px; }
+.actions-card { grid-column: 3; display: flex; gap: 0; padding: 0 0 6px; }
+.card, .ledger-card { border-color: #e0e7f0; border-radius: 11px; box-shadow: 0 3px 12px rgba(29, 42, 68, .045); }
+.card-head { min-height: 42px; }
+h2 { font-size: .96rem; font-weight: 750; }
+h3 { font-weight: 750; }
+.shell-head { padding: 2px 3px 5px; }
+.shell-head span { font-size: .67rem; }
+.shell-head strong { font-size: .95rem; font-weight: 800; overflow-wrap: anywhere; }
+.reservation-card strong, .table-row span { font-size: .78rem; }
+.reservation-main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 4px 10px; }
+.reservation-card { container-type: inline-size; }
+.reservation-pair { display: contents; }
+.reservation-field { padding: 7px 8px; border-bottom: 1px solid $line; }
+.reservation-field--agency strong { display: block; overflow: visible; -webkit-line-clamp: unset; }
+.reservation-foot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 10px 8px; padding: 0; border: 0; }
+.reservation-foot div { padding: 7px 8px; border: 0; border-bottom: 1px solid $line; }
+.reservation-field strong, .reservation-foot strong { overflow-wrap: anywhere; }
+.reservation-tags-card__header { flex-wrap: wrap; }
+.reservation-tags-card__header h2 { white-space: normal; }
+.reservation-tags-card__empty { display: block; min-height: 0; padding: 4px 0; }
+.notes-card { padding: 10px 12px; background: #f1f9fc; }
+.notes-card p { padding: 8px 10px; border-left: 3px solid $cyan; border-radius: 5px; background: #fff; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comments-card { background: #fff; }
+.comments-card__content { min-height: 34px; padding: 7px 10px; margin: 0 10px 9px; border: 1px solid $line; border-radius: 7px; background: #f8fafc; }
+.guest-card { grid-template-rows: auto auto; }
+.guest-card .card-head { flex-wrap: wrap; gap: 6px; padding-block: 6px; }
+.guest-count { margin-left: 4px; padding: 3px 7px; border-radius: 999px; color: #31577c; background: #edf4fb; font-size: .66rem; font-weight: 700; white-space: nowrap; }
+.guest-table { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.guest-table .table-row { grid-template-columns: 24px minmax(100px, 1.5fr) minmax(105px, 1fr) minmax(60px, .7fr) minmax(88px, .8fr) 24px; gap: 6px; min-width: 500px; }
+.guest-table .table-row > span:nth-child(3), .guest-table .table-row > span:nth-child(5) { white-space: nowrap; }
+.guest-table .table-row:not(.table-head) > span:nth-child(2) { font-weight: 800; }
+
+.ledger-card { background: #fff; }
+.ledger-card--extras .ledger-table { min-height: 0; }
+.ledger-table { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.ledger-table .table-row { min-width: 680px; }
+.ledger-table .table-row span:nth-child(4), .ledger-table .table-row span:nth-child(5) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.ledger-table .table-row span:nth-child(6) { font-variant-numeric: tabular-nums; }
+.table-head { background: #f3f7fb; }
+.table-head span { font-weight: 750; }
+.table-empty { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; padding: 9px 12px; color: $muted; font-size: .78rem; text-align: center; }
+.table-empty .material-icons { color: #6ba9d2; font-size: 1.3rem; }
+.ledger-total { justify-content: space-between; gap: 10px; min-height: 46px; padding: 6px 12px; background: #eaf3ff; }
+.ledger-total strong { font-size: .94rem; font-weight: 800; }
+.room-credit-card__header { padding: 10px 12px; background: #f4fbfb; }
+.room-credit-card__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.room-credit-card__title > .material-icons { color: $cyan-dark; font-size: 1.25rem; }
+.room-credit-card__eyebrow { display: block; color: $muted; font-size: .65rem; font-weight: 750; }
+.room-credit-card__title h2 { font-size: .9rem; }
+.room-credit-status { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 4px 8px; border-radius: 999px; color: #526477; background: #edf1f5; font-size: .68rem; font-weight: 750; }
+.room-credit-status--active { color: #17653b; background: #e6f6eb; }
+.room-credit-status__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.room-credit-card__body { padding: 10px 12px; }
+.room-credit-card__description { color: $muted; font-size: .73rem; line-height: 1.35; }
+.room-credit-form { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(92px, 108px); }
+.room-credit-form input { min-height: 36px; }
+.room-credit-form label:first-child input { border-color: #a9dcd8; background: #f1fbfa; font-variant-numeric: tabular-nums; }
+.room-credit-button { box-shadow: none; }
+.room-credit-card__footer, .room-credit-actions { display: flex; align-items: center; }
+.room-credit-button--secondary { border: 1px solid #cbd7e1; color: #405a6e; background: #fff; }
+.room-credit-button--secondary:hover:not(:disabled) { border-color: #9db0c0; background: #f7fafc; }
+
+.actions-card > h2 { display: flex; align-items: center; gap: 8px; padding: 12px; color: #fff; background: #0e3157; border-radius: 10px 10px 0 0; }
+.actions-card > h2 .material-icons { color: #9ce4e5; font-size: 1.2rem; }
+.action-section { flex: 0 0 auto; gap: 6px; padding: 10px; }
+.action-section:last-child { margin-top: 0; }
+.action-section h3 { color: #29415c; font-size: .69rem; text-transform: uppercase; }
+.action-button { min-height: 38px; border-width: 1px; border-color: #d6e2ec; font-size: .75rem; }
+.action-button .material-icons { font-size: 1.08rem; }
+.action-button span:not(.material-icons) { white-space: normal; }
+.action-button:hover:not(:disabled) { border-color: #a9c6d4; background: #f4fafb; }
+.action-button.danger.action-button--new-charge { grid-template-columns: 26px minmax(0, 1fr); justify-content: stretch; border-color: #aac9fc; color: #1252b9; background: #eef5ff; }
+.action-button.danger.action-button--new-charge .material-icons { color: #2563eb; }
+.action-button.danger.action-button--new-charge:hover:not(:disabled) { border-color: #76a5f6; background: #e3efff; }
+.action-button--checkout { border-color: #f2b5b9; color: #b42332; background: #fff6f6; }
+.action-button--checkout .material-icons { color: #b42332; }
+.action-button--checkout:hover:not(:disabled) { border-color: #e9868e; background: #ffeded; }
+.action-button:disabled { cursor: not-allowed; opacity: .55; }
+.timeline-empty { padding: 12px; color: $muted; font-size: .8rem; }
+.timeline-card { max-height: none; overflow: visible; }
+.actions-only { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.account-summary { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(165px, 1.2fr); }
+.account-summary strong { overflow-wrap: anywhere; white-space: normal; }
+
+.stay-page :is(button, input, textarea, .guest-table):focus-visible { outline: 2px solid $cyan-dark; outline-offset: 2px; }
+
+@container (max-width: 1320px) {
+  .stay-header { grid-template-columns: minmax(0, 1fr); }
+  .header-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(180px, 1.3fr); }
+}
+
+@container (max-width: 1280px) {
+  .dashboard-grid { grid-template-columns: minmax(280px, .9fr) minmax(0, 1.4fr); }
+  .middle-stack { display: grid; grid-column: 2; gap: 10px; min-width: 0; }
+  .charges-shell { grid-column: auto; }
+  .actions-card { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions-card > h2 { grid-column: 1 / -1; }
+  .actions-only { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (max-width: 800px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .left-stack, .middle-stack, .actions-card { grid-column: 1; }
+  .header-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mini-kpi:nth-child(3n) { border-right: 0; }
+  .balance-kpi { grid-column: 1 / -1; }
+  .actions-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-summary__total { grid-column: 1 / -1; }
+  .account-view__header, .account-toolbar { flex-wrap: wrap; }
+}
+
+@container (max-width: 620px) {
+  .header-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mini-kpi:nth-child(3n) { border-right: 1px solid $line; }
+  .mini-kpi:nth-child(even) { border-right: 0; }
+  .balance-kpi { grid-column: 1 / -1; }
+  .room-title { display: flex; align-items: center; flex-wrap: wrap; }
+  .card-head { display: flex; align-items: center; flex-wrap: wrap; }
+  .guest-table, .ledger-table { overflow: visible; }
+  .guest-table .table-head, .ledger-table .table-head { display: none; }
+  .guest-table .table-row:not(.table-head), .ledger-table .table-row:not(.table-head) { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px; padding: 9px; border: 1px solid $line; border-radius: 8px; }
+  .guest-table .table-row:not(.table-head) > span, .ledger-table .table-row:not(.table-head) > span { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .guest-table .table-row:not(.table-head) > span::before, .ledger-table .table-row:not(.table-head) > span::before { content: attr(data-label); color: $muted; font-size: .68rem; font-weight: 650; }
+  .guest-table .table-row:not(.table-head) > .more { display: none; }
+  .ledger-table .ledger-check-cell { justify-content: space-between !important; }
+  .ledger-table .ledger-actions { justify-content: space-between !important; }
+  .room-credit-form { grid-template-columns: minmax(0, 1fr); }
+  .actions-card { grid-template-columns: minmax(0, 1fr); }
+  .actions-card > h2 { grid-column: 1; }
+  .actions-only { grid-template-columns: minmax(0, 1fr); }
+  .account-view__header, .account-toolbar { align-items: stretch; flex-direction: column; }
+}
+
+@container (max-width: 440px) {
+  .account-summary { grid-template-columns: minmax(0, 1fr); }
+  .account-summary__total { grid-column: 1; }
+  .room-title > div { min-width: 0; }
+}
+
+@container (max-width: 460px) {
+  .reservation-main, .reservation-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 310px) {
+  .reservation-main, .reservation-foot { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .stay-page :is(.back-button, .tab-button, .icon-button, .add-button, .room-charge-action-toggle, .action-button, .room-credit-button, .reservation-tags-card__manage, .comments-card__edit) { min-height: 44px; }
+  .stay-page :is(.room-credit-form input, .comments-card__editor textarea) { min-height: 44px; }
+}

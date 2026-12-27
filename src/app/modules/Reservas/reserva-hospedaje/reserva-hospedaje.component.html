@@ -1,19 +1,23 @@
 <form class="reservation-shell" [formGroup]="reservaForm" (ngSubmit)="confirmarReserva()">
   <header class="reservation-topbar">
     <div class="reservation-title">
-      <div class="title-line">
-        <h1>{{ pageTitle() }}</h1>
-        <i class="bi bi-star"></i>
+      <span class="reservation-title__icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+      <div class="reservation-title__copy">
+        <div class="title-line">
+          <h1>{{ pageTitle() }}</h1>
+          <i class="bi bi-star" aria-hidden="true"></i>
+        </div>
+        <p class="reservation-title__subtitle">{{ isEditMode() ? 'Actualización de la reserva en el hotel.' : 'Registro de una nueva reserva en el hotel.' }}</p>
       </div>
     </div>
 
     <div class="topbar-actions">
       <button type="button" class="btn btn-outline-light action-button" (click)="volver()">
-        <i class="bi bi-arrow-left"></i>
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
         Volver
       </button>
       <button type="button" class="btn btn-outline-light action-button" (click)="limpiarFormulario()" [disabled]="saving() || savingContact() || savingTags()">
-        <i class="bi bi-eraser"></i>
+        <i class="bi bi-eraser" aria-hidden="true"></i>
         {{ clearButtonText() }}
       </button>
       <div class="primary-action-group">
@@ -27,7 +31,7 @@
           [disabled]="saving() || savingContact() || savingTags() || loadingDetalle() || loadingContact() || checkingRoomAvailability() || exchangeRateLoading() || reservationLocked()"
         >
           <span class="spinner-border spinner-border-sm" *ngIf="saving() || savingContact() || savingTags() || loadingDetalle()"></span>
-          <i class="bi bi-check-circle" *ngIf="!saving() && !savingContact() && !savingTags() && !loadingDetalle()"></i>
+          <i class="bi bi-check-circle" *ngIf="!saving() && !savingContact() && !savingTags() && !loadingDetalle()" aria-hidden="true"></i>
           {{ submitButtonText() }}
         </button>
       </div>
@@ -363,7 +367,7 @@
           </div>
           <div class="room-header-indicator">
             <span class="room-header-indicator__label">En reserva</span>
-            <strong>{{ habitaciones.length }} habitación{{ habitaciones.length === 1 ? '' : 'es' }}</strong>
+            <strong>{{ habitaciones.length }} {{ habitaciones.length === 1 ? 'grupo' : 'grupos' }}</strong>
           </div>
         </div>
 
@@ -401,9 +405,9 @@
               <label class="field">
                 <span>Cantidad habitaciones <b>*</b></span>
                 <div class="stepper">
-                  <button type="button" (click)="ajustarHabitacionDraft('cantidad', -1)"><i class="bi bi-dash"></i></button>
-                  <input type="number" formControlName="cantidad" min="1">
-                  <button type="button" (click)="ajustarHabitacionDraft('cantidad', 1)"><i class="bi bi-plus"></i></button>
+                  <button type="button" (click)="ajustarHabitacionDraft('cantidad', -1)" aria-label="Disminuir cantidad de habitaciones"><i class="bi bi-dash" aria-hidden="true"></i></button>
+                  <input type="number" formControlName="cantidad" min="1" aria-label="Cantidad de habitaciones">
+                  <button type="button" (click)="ajustarHabitacionDraft('cantidad', 1)" aria-label="Aumentar cantidad de habitaciones"><i class="bi bi-plus" aria-hidden="true"></i></button>
                 </div>
               </label>
             </div>
@@ -416,7 +420,7 @@
             <div class="room-editor-fields room-editor-fields--three">
               <label class="field">
                 <span class="room-price-label">
-                  <em>Editable</em>
+                  <em *ngIf="habitacionForm.controls.precio.enabled">Editable</em>
                 </span>
                 <input
                   type="number"
@@ -431,9 +435,9 @@
               <label class="field">
                 <span>Cantidad niños</span>
                 <div class="stepper">
-                  <button type="button" (click)="ajustarHabitacionDraft('cantidadNinos', -1)" aria-label="Disminuir cantidad de niños"><i class="bi bi-dash"></i></button>
-                  <input type="number" formControlName="cantidadNinos" min="0" step="1">
-                  <button type="button" (click)="ajustarHabitacionDraft('cantidadNinos', 1)" aria-label="Aumentar cantidad de niños"><i class="bi bi-plus"></i></button>
+                  <button type="button" (click)="ajustarHabitacionDraft('cantidadNinos', -1)" aria-label="Disminuir cantidad de niños"><i class="bi bi-dash" aria-hidden="true"></i></button>
+                  <input type="number" formControlName="cantidadNinos" min="0" step="1" aria-label="Cantidad de niños">
+                  <button type="button" (click)="ajustarHabitacionDraft('cantidadNinos', 1)" aria-label="Aumentar cantidad de niños"><i class="bi bi-plus" aria-hidden="true"></i></button>
                 </div>
               </label>
               <label class="field">
@@ -482,10 +486,10 @@
                 <tr *ngFor="let room of habitaciones.controls; let i = index; trackBy: trackByIndex">
                   <td class="room-actions-column">
                     <div class="row-actions row-actions--left">
-                      <button type="button" class="icon-button icon-button--edit" (click)="editarHabitacion(i)" title="Editar">
+                      <button type="button" class="icon-button icon-button--edit" (click)="editarHabitacion(i)" title="Editar" [attr.aria-label]="'Editar grupo de habitaciones ' + (i + 1)">
                         <i class="bi bi-pencil"></i>
                       </button>
-                      <button type="button" class="icon-button icon-button--delete" (click)="eliminarHabitacion(i)" title="Eliminar">
+                      <button type="button" class="icon-button icon-button--delete" (click)="eliminarHabitacion(i)" title="Eliminar" [attr.aria-label]="'Eliminar grupo de habitaciones ' + (i + 1)">
                         <i class="bi bi-trash"></i>
                       </button>
                     </div>
@@ -505,7 +509,11 @@
                 </tr>
               </tbody>
             </table>
-            <div class="empty-row" *ngIf="habitaciones.length === 0">Agregue habitaciones para calcular la reserva.</div>
+            <div class="empty-row empty-row--rooms" *ngIf="habitaciones.length === 0">
+              <i class="bi bi-building" aria-hidden="true"></i>
+              <strong>Aún no hay habitaciones agregadas.</strong>
+              <span>Configure una habitación y agréguela a la reserva.</span>
+            </div>
           </div>
           <div class="section-total">
             <span>Total habitaciones</span>
@@ -515,7 +523,7 @@
       </section>
 
       <section class="module-card plan-card">
-        <div class="card-title-row collapsible-title" role="button" tabindex="0" (click)="togglePlan()" (keydown.enter)="togglePlan()" (keydown.space)="togglePlan()">
+        <div class="card-title-row collapsible-title" role="button" tabindex="0" [attr.aria-expanded]="planExpanded()" (click)="togglePlan()" (keydown.enter)="togglePlan()" (keydown.space)="togglePlan()">
           <div class="step-title">
             <span class="step-badge step-badge--green"><i class="bi bi-fork-knife"></i></span>
             <div>
@@ -571,7 +579,7 @@
       </section>
 
       <section class="module-card services-card">
-        <div class="card-title-row collapsible-title" role="button" tabindex="0" (click)="toggleServices()" (keydown.enter)="toggleServices()" (keydown.space)="toggleServices()">
+        <div class="card-title-row collapsible-title" role="button" tabindex="0" [attr.aria-expanded]="servicesExpanded()" (click)="toggleServices()" (keydown.enter)="toggleServices()" (keydown.space)="toggleServices()">
           <div class="step-title">
             <span class="step-badge step-badge--purple"><i class="bi bi-bag"></i></span>
             <div>
@@ -654,7 +662,7 @@
     <aside class="right-column">
       <section class="summary-card">
         <div class="summary-header">
-          <i class="bi bi-clipboard-data"></i>
+          <i class="bi bi-layers" aria-hidden="true"></i>
           <h2>Resumen de la Reserva</h2>
         </div>
         <div class="summary-body">
@@ -681,7 +689,7 @@
             <button type="button" class="btn btn-link btn-sm" (click)="retryRoomTaxRate()" [disabled]="roomTaxLoading()">Reintentar</button>
           </div>
           <div class="grand-total">
-            <span>Total</span>
+            <span>Total reserva</span>
             <strong>{{ reservaForm.controls.moneda.value }} {{ resumenTotalVisual() | number: '1.2-2' }}</strong>
           </div>
         </div>
@@ -717,6 +725,7 @@
 
         <ng-container *ngIf="!loadingAssignedTags() && !assignedTagsError()">
           <div class="reservation-tags-empty" *ngIf="allReservationTags.length === 0">
+            <i class="bi bi-tag" aria-hidden="true"></i>
             <strong>Sin etiquetas seleccionadas</strong>
             <span>Agregue información especial para facilitar la atención y coordinación de la reserva.</span>
           </div>
