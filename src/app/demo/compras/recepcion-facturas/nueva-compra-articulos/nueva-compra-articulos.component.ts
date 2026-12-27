@@ -3,15 +3,17 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { firstValueFrom, forkJoin, merge, of } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { firstValueFrom, forkJoin, merge, of, Subject } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Swal from 'sweetalert2';
 
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { toPmsDateInputValue } from 'src/app/core/utils/pms-date.util';
 import { ProveedorService, ProveedorUI } from 'src/app/demo/compras/proveedores/proveedor.service';
 import { MonedaService, MonedaUI } from 'src/app/demo/administracion/monedas/moneda.service';
+import { TipoCambioService } from 'src/app/demo/administracion/tipo-cambio/tipo-cambio.service';
 import { FormaPagoService } from 'src/app/demo/administracion/forma-pago/forma-pago.service';
 import { FormaPago } from 'src/app/demo/administracion/forma-pago/forma-pago.models';
 import { ProductoService } from 'src/app/demo/compras/producto-list/producto.service';
@@ -27,6 +29,7 @@ import { CompraArticuloDetalleData } from '../interfaces/compra-articulo-detalle
 import { CompraImportadaDraft } from '../../importacion-facturas/importacion.models';
 import { CompraImportadaTransferService } from '../../importacion-facturas/compra-importada-transfer.service';
 import { Decimal, sum } from '../../importacion-facturas/decimal';
+import { fechaTipoCambioCompra, valorTipoCambioCompraUsd } from '../compra-tipo-cambio';
 
 type OrigenCompra = 'MANUAL' | 'XML';
 
@@ -117,13 +120,14 @@ interface CompraArticuloForm {
   styleUrls: ['./nueva-compra-articulos.component.scss']
 })
 export class NuevaCompraArticulosComponent implements OnInit {
-  private static readonly TIPO_DOCUMENTO_COMPRA = 'CMP';
+  private static readonly TIPO_DOCUMENTO_COMPRA = 'COM';
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly proveedorService = inject(ProveedorService);
   private readonly monedaService = inject(MonedaService);
+  private readonly tipoCambioService = inject(TipoCambioService);
   private readonly formaPagoService = inject(FormaPagoService);
   private readonly productoService = inject(ProductoService);
   private readonly almacenService = inject(AlmacenService);
@@ -137,7 +141,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
       tipDocu: this.fb.control(NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA, { validators: [Validators.required] }),
       fechaIngreso: this.fb.control(this.todayIso()),
       moneda: this.fb.control('', { validators: [Validators.required] }),
-      tCambio: this.fb.control(1, { validators: [Validators.required, Validators.min(0.0001)] }),
+      tCambio: this.fb.control(0, { validators: [Validators.required, Validators.min(0.0001)] }),
       codProve: this.fb.control('', { validators: [Validators.required] }),
       rucProve: this.fb.control(''),
       nomProve: this.fb.control('', { validators: [Validators.required] }),
@@ -186,6 +190,10 @@ export class NuevaCompraArticulosComponent implements OnInit {
   productos: Producto[] = [];
 
   monedasLoading = false;
+  tipoCambioLoading = false;
+  tipoCambioError = '';
+  private readonly tipoCambioFecha$ = new Subject<{ fecha: string; forzar: boolean }>();
+  private conservarTipoCambio = false;
   formasPagoLoading = false;
   almacenesLoading = false;
   proveedoresLoading = false;
@@ -230,6 +238,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
       const token = history.state?.compraImportadaToken;
       const draft = typeof token === 'string' ? this.importTransfer.consume(token) : null;
       if (draft) this.applyImportedDraft(draft);
+      this.cargarTipoCambio();
     }
   }
 
@@ -238,19 +247,25 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   get canSubmit(): boolean {
-    return this.form.valid && this.detalleArray.length > 0 && !this.isSaving && !this.loadingDocument;
+    return this.form.valid && this.detalleArray.length > 0 && !this.isSaving && !this.loadingDocument && !this.tipoCambioLoading;
+  }
+
+  get diasCreditoSeleccionado(): number | null {
+    const forma = this.formasPago.find((item) => item.codigo === this.form.controls.frmPago.value);
+    const dias = Number(forma?.nDias);
+    return forma?.tipoPago === 'CR' && Number.isInteger(dias) && dias > 0 ? dias : null;
   }
 
   get pageTitle(): string {
-    return this.isEditMode ? 'Editar Compra - Artículos' : 'Nueva Compra - Artículos';
+    return this.isEditMode ? 'Editar compra de artículos' : 'Nueva compra de artículos';
   }
 
   get pageSubtitle(): string {
-    return this.isEditMode ? 'Actualización de factura CMP' : 'Registro de factura CMP';
+    return this.isEditMode ? 'Actualización de factura · COM' : 'Registro de facturas de proveedores · COM';
   }
 
   get submitLabel(): string {
-    return this.isEditMode ? 'Actualizar' : 'Guardar';
+    return this.isEditMode ? 'Actualizar compra' : 'Guardar compra';
   }
 
   openProveedorModal(): void {
@@ -606,12 +621,14 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   isTipoCambioInvalid(): boolean {
-    return !!this.form.errors?.['tipoCambio'] && (this.form.controls.tCambio.dirty || this.form.controls.tCambio.touched);
+    const control = this.form.controls.tCambio;
+    return (control.invalid || !!this.form.errors?.['tipoCambio']) && (control.dirty || control.touched);
   }
 
   getMonedaSimbolo(): string {
     const moneda = this.form.controls.moneda.value;
-    return this.monedas.find((item) => item.codMoneda === moneda)?.simbolo || moneda || '₡';
+    if (moneda === 'COL' || moneda === 'CRC') return '₡';
+    return this.monedas.find((item) => item.codMoneda === moneda)?.simbolo || moneda || '—';
   }
 
   trackByDetalle(index: number): number {
@@ -670,13 +687,14 @@ export class NuevaCompraArticulosComponent implements OnInit {
     this.origenCompra = 'MANUAL';
     this.importedDraft = null;
     this.xmlEconomicChanged = false;
+    this.conservarTipoCambio = false;
     const tipDocu = this.resolveTipoDocumentoCode(NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA);
     this.form.reset(
       {
         tipDocu: tipDocu,
         fechaIngreso: this.todayIso(),
         moneda: this.baseMoneda,
-        tCambio: 1,
+        tCambio: 0,
         codProve: '',
         rucProve: '',
         nomProve: '',
@@ -703,11 +721,13 @@ export class NuevaCompraArticulosComponent implements OnInit {
       { emitEvent: false }
     );
     this.detalleArray.clear();
+    this.cargarTipoCambio(true);
   }
 
   private applyImportedDraft(draft: CompraImportadaDraft): void {
     this.importedDraft = draft;
     this.origenCompra = 'XML';
+    this.conservarTipoCambio = this.toNumber(draft.header.exchangeRate) > 0;
     const fechaFactura = draft.header.issuedAt.slice(0, 10);
     const diasCredito = Number(draft.header.creditDays);
     const fechaVenci = draft.header.saleCondition === '01'
@@ -765,6 +785,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
     this.updateTipoCambioValidators();
     this.recalculateTotals();
     this.form.updateValueAndValidity({ emitEvent: false });
+    this.cargarTipoCambio();
   }
 
   private applyImportedPayment(draft: CompraImportadaDraft): void {
@@ -807,7 +828,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
 
     return {
       proceso: 1,
-      tipDocu: 'CMP',
+      tipDocu: NuevaCompraArticulosComponent.TIPO_DOCUMENTO_COMPRA,
       fechaIngreso: this.formatDateForApi(raw.fechaIngreso),
       moneda: this.sanitizeString(raw.moneda),
       tCambio,
@@ -845,12 +866,14 @@ export class NuevaCompraArticulosComponent implements OnInit {
       const data = await firstValueFrom(this.comprasService.getCompraArticuloDetalle(tipDocu, numDocu));
       if (!data?.encabezado) {
         this.errorMessage = 'No se encontró información de la compra seleccionada.';
+        this.cargarTipoCambio();
         return;
       }
       this.applyCompraArticuloData(data);
     } catch (error) {
       console.error('No se pudo cargar la compra de artículos para edición.', error);
       this.errorMessage = 'No se pudo cargar la compra de artículos para edición.';
+      this.cargarTipoCambio();
     } finally {
       this.loadingDocument = false;
     }
@@ -859,13 +882,16 @@ export class NuevaCompraArticulosComponent implements OnInit {
   private applyCompraArticuloData(data: CompraArticuloDetalleData): void {
     const header = data.encabezado;
     const tipDocu = this.resolveTipoDocumentoCode(header.tipDocu);
+    const moneda = this.sanitizeString(header.moneda);
+    const tCambio = this.toNumber(header.tipoCambio);
+    this.conservarTipoCambio = tCambio > 0 && (!this.isMonedaBase(moneda) || tCambio !== 1);
 
     this.form.patchValue(
       {
         tipDocu,
         fechaIngreso: this.formatDateToInput(header.fechaIngreso),
-        moneda: this.sanitizeString(header.moneda),
-        tCambio: this.toNumber(header.tipoCambio),
+        moneda,
+        tCambio,
         codProve: this.sanitizeString(header.codProveedor),
         rucProve: this.sanitizeString(header.rucProveedor),
         nomProve: this.sanitizeString(header.proveedor),
@@ -933,6 +959,8 @@ export class NuevaCompraArticulosComponent implements OnInit {
 
     this.updateOrdenes();
     this.recalculateTotals();
+    this.updateTipoCambioValidators();
+    this.cargarTipoCambio();
   }
 
   private mapDetalle(item: CompraArticuloDetalleFormModel, orden: number): CompraArticuloDetalle {
@@ -1012,17 +1040,61 @@ export class NuevaCompraArticulosComponent implements OnInit {
   private registerHeaderSubscriptions(): void {
     this.form.controls.moneda.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
+      this.conservarTipoCambio = false;
       this.updateTipoCambioValidators();
       this.syncDetalleMoneda();
+      this.cargarTipoCambio(true);
     });
 
     this.form.controls.tipDocu.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       this.form.controls.tipDocProve.setValue(this.resolveTipoDocumentoCode(value), { emitEvent: false });
     });
 
+    this.form.controls.frmPago.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.updateFechaVencimientoCredito();
+    });
+
+    this.form.controls.fechaFactura.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.updateFechaVencimientoCredito();
+      this.cargarTipoCambio();
+    });
+
+    this.form.controls.fechaIngreso.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.form.controls.fechaFactura.value) this.cargarTipoCambio();
+    });
+
     this.form.controls.tCambio.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
+      if (this.form.controls.tCambio.dirty && this.form.controls.tCambio.valid) this.tipoCambioError = '';
       this.syncDetalleMoneda();
+    });
+
+    this.tipoCambioFecha$.pipe(
+      distinctUntilChanged((previous, current) => previous.fecha === current.fecha && !current.forzar),
+      switchMap(({ fecha }) => {
+        this.tipoCambioLoading = true;
+        this.tipoCambioError = '';
+        return this.tipoCambioService.fetchTipoCambio(fecha, 'usd').pipe(
+          catchError((error: unknown) => {
+            console.error('No se pudo cargar el tipo de cambio USD de la compra.', error);
+            if (!this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+              this.tipoCambioError = 'No se pudo consultar el tipo de cambio USD. Ingrese el valor manualmente.';
+            }
+            return of([]);
+          }),
+          finalize(() => { this.tipoCambioLoading = false; })
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((items) => {
+      const valor = valorTipoCambioCompraUsd(items);
+      if (valor === null && !this.tipoCambioError && !this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+        this.tipoCambioError = 'No hay tipo de cambio USD para esta fecha. Ingrese el valor manualmente.';
+      }
+      if (!this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+        this.form.controls.tCambio.setValue(valor ?? 0, { emitEvent: false });
+        this.syncDetalleMoneda();
+      }
     });
 
     merge(this.form.controls.montoFlete.valueChanges, this.form.controls.montoPercep.valueChanges)
@@ -1031,6 +1103,23 @@ export class NuevaCompraArticulosComponent implements OnInit {
         if (this.origenCompra === 'XML') this.xmlEconomicChanged = true;
         this.recalculateTotals();
       });
+  }
+
+  private cargarTipoCambio(forzar = false): void {
+    const fecha = fechaTipoCambioCompra(this.form.controls.fechaFactura.value, this.form.controls.fechaIngreso.value);
+    this.tipoCambioFecha$.next({ fecha, forzar });
+  }
+
+  private updateFechaVencimientoCredito(): void {
+    const dias = this.diasCreditoSeleccionado;
+    const fechaFactura = this.form.controls.fechaFactura.value;
+    if (dias === null || !/^\d{4}-\d{2}-\d{2}$/.test(fechaFactura)) return;
+
+    const fecha = new Date(`${fechaFactura}T00:00:00Z`);
+    if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== fechaFactura) return;
+    fecha.setUTCDate(fecha.getUTCDate() + dias);
+    if (Number.isNaN(fecha.getTime())) return;
+    this.form.controls.fechaVenci.setValue(fecha.toISOString().slice(0, 10));
   }
 
   private registerRowSubscriptions(group: FormGroup<CompraArticuloDetalleForm>): void {
@@ -1095,15 +1184,9 @@ export class NuevaCompraArticulosComponent implements OnInit {
 
   private updateTipoCambioValidators(): void {
     const control = this.form.controls.tCambio;
-    const moneda = this.form.controls.moneda.value;
     const validators = [Validators.required, Validators.min(0.0001)];
     if (this.origenCompra === 'XML') validators.push(this.decimalScale(6));
-    if (this.isMonedaBase(moneda)) {
-      control.setValidators(validators);
-      if (this.origenCompra === 'MANUAL') control.setValue(1, { emitEvent: false });
-    } else {
-      control.setValidators(validators);
-    }
+    control.setValidators(validators);
     control.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -1198,6 +1281,8 @@ export class NuevaCompraArticulosComponent implements OnInit {
     if (!trimmed) {
       return '';
     }
+    const inputDate = toPmsDateInputValue(trimmed);
+    if (inputDate) return inputDate;
     const date = new Date(trimmed);
     if (!Number.isNaN(date.getTime())) {
       const year = date.getFullYear();
@@ -1216,7 +1301,7 @@ export class NuevaCompraArticulosComponent implements OnInit {
   }
 
   private todayIso(): string {
-    return new Date().toISOString().split('T')[0];
+    return toPmsDateInputValue(new Date());
   }
 
   private minArrayLength(min: number): ValidatorFn {

@@ -3,7 +3,7 @@ import { Component, DestroyRef, ElementRef, HostListener, Input, Output, EventEm
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, of, switchMap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap, takeUntil, tap } from 'rxjs';
 import Swal from 'sweetalert2';
 import { OperationalDateService } from 'src/app/core/services/operational-date.service';
 import { ToastService } from 'src/app/core/services/toast.service';
@@ -12,6 +12,7 @@ import { PmsDateInputComponent } from 'src/app/theme/shared/components/pms-date-
 import { Almacen } from '../../almacen/interfaces/Almacen.interface';
 import { AlmacenService } from '../../almacen/almacen.service';
 import { Producto } from '../../producto-list/interfaces/Producto.interface';
+import { ProductoResponse } from '../../producto-list/interfaces/ProductoResponse.interface';
 import { LineaProducto } from '../../producto-list/interfaces/LineaProducto.interface';
 import { CategoriaProducto } from '../../producto-list/interfaces/CategoriaProducto.interface';
 import { ProductoService } from '../../producto-list/producto.service';
@@ -20,16 +21,27 @@ import { EmpresaContextService } from 'src/app/core/services/empresa-context.ser
 import { MovimientoAlmacenDetalle, MovimientoAlmacenRequest, TIPOS_DOCUMENTO_MOVIMIENTO } from '../movimientos-almacen.model';
 import { MovimientosAlmacenService } from '../movimientos-almacen.service';
 import { MovimientoAlmacenPdfService } from '../movimiento-almacen-pdf.service';
+import { AnalisisInventarioService } from '../../reportes/analisis-inventario/services/analisis-inventario.service';
 
 interface Linea {
-  tipoProducto: string;
-  codigoProducto: string;
-  nombreProducto: string;
-  unidadMedida: string;
-  almacenOrigen: string;
-  almacenDestino: string;
-  cantidad: number | null;
-  costoUnitario: number | null;
+  tipoProducto          : string;
+  codigoProducto        : string;
+  nombreProducto        : string;
+  unidadMedida          : string;
+  almacenOrigen         : string;
+  almacenDestino        : string;
+  cantidad              : number | null;
+  costoUnitario         : number | null;
+  stockReferencia       : number | null;
+}
+
+interface DetailedFilters {
+  codigo: string;
+  nombre: string;
+  linea: string;
+  categoria: string;
+  almacen: string;
+  page: number;
 }
 
 @Component({
@@ -91,13 +103,15 @@ export class MovimientoAlmacenFormComponent implements OnInit {
   private readonly pdf = inject(MovimientoAlmacenPdfService);
   private readonly warehouseService = inject(AlmacenService);
   private readonly productService = inject(ProductoService);
+  private readonly inventoryService = inject(AnalisisInventarioService);
   private readonly dateService = inject(OperationalDateService);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   private readonly empresa = inject(EmpresaContextService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searches = new Subject<string>();
-  private readonly detailedSearches = new Subject<{ codigo: string; nombre: string; linea: string; categoria: string; page: number }>();
+  private readonly detailedSearches = new Subject<DetailedFilters>();
+  private readonly detailedNameChanges = new Subject<string>();
   @ViewChild('productSearch') productSearch?: ElementRef<HTMLInputElement>;
   @ViewChild('detailedName') detailedName?: ElementRef<HTMLInputElement>;
   @ViewChild('productDialog') productDialog?: ElementRef<HTMLDialogElement>;
@@ -139,14 +153,20 @@ export class MovimientoAlmacenFormComponent implements OnInit {
   detailedLines: LineaProducto[] = [];
   detailedCategories: CategoriaProducto[] = [];
   detailedProducts: Producto[] = [];
+  detailedStock = new Map<string, number | null>();
+  detailedStockError = '';
   detailedLoading = false;
+  detailedSearched = false;
   detailedError = '';
   detailedPage = 1;
   detailedPages = 1;
   detailedTotal = 0;
   lines: Linea[] = [];
-  private saved = false;
-  private leaveConfirmation: Promise<boolean> | null = null;
+  private readonly detailedCatalogCache = new Map<string, ProductoResponse>();
+  private readonly detailedInventoryCache = new Map<string, { stock: Map<string, number | null>; expiresAt: number }>();
+  private readonly stockCacheDurationMs = 60_000;
+  private lastDetailedSearchKey = '';
+  private pendingDetailedSearchKey = '';
   private initialSnapshot = '';
 
   get readonly(): boolean { return this.mode === 'ver'; }
@@ -161,7 +181,7 @@ export class MovimientoAlmacenFormComponent implements OnInit {
   ngOnInit(): void {
     const params = this.route.snapshot.paramMap;
     this.mode = params.get('modo') === 'ver' ? 'ver' : params.get('modo') === 'editar' ? 'editar' : 'nuevo';
-    this.tipoDocumento = params.get('tipoDocumento') ?? '';
+    this.tipoDocumento = this.mode === 'nuevo' ? 'SAL' : (params.get('tipoDocumento') ?? '');
     this.documentNumber = params.get('numeroDocumento') ?? '';
     try { this.recent = this.recentKey ? JSON.parse(localStorage.getItem(this.recentKey) || '[]') as string[] : []; } catch { this.recent = []; }
     this.searches.pipe(
@@ -179,16 +199,50 @@ export class MovimientoAlmacenFormComponent implements OnInit {
       }), takeUntilDestroyed(this.destroyRef)
     ).subscribe((items) => { this.products = items; this.activeProductIndex = 0; this.searching = false; this.searched = true; });
 
+    this.detailedNameChanges.pipe(debounceTime(2000), takeUntilDestroyed(this.destroyRef)).subscribe((name) => {
+      if (this.showProductModal && name && name === this.detailedNameQuery.trim()) this.searchDetailed(1);
+    });
+
     this.detailedSearches.pipe(
       switchMap((filters) => {
         this.detailedLoading = true;
         this.detailedError = '';
-        return this.productService.getProductos({ codProducto: filters.codigo, nomProducto: filters.nombre, linea: filters.linea, categoria: filters.categoria, pageNumber: filters.page, pageSize: 20 }).pipe(
-          catchError(() => { this.detailedError = 'No se pudieron consultar los productos.'; return of({ datos: [] as Producto[], paginacion: [] }); })
+        this.detailedStockError = '';
+        this.detailedStock = new Map();
+        const catalogKey = this.catalogCacheKey(filters);
+        const inventoryKey = this.inventoryCacheKey(filters);
+        const cachedCatalog = this.detailedCatalogCache.get(catalogKey);
+        const catalog$ = cachedCatalog ? of(cachedCatalog) : this.productService.getProductos({ codProducto: filters.codigo, nomProducto: filters.nombre, linea: filters.linea, categoria: filters.categoria, pageNumber: filters.page, pageSize: 20 }).pipe(
+          tap((response) => {
+            if (this.detailedCatalogCache.size >= 30) this.detailedCatalogCache.delete(this.detailedCatalogCache.keys().next().value!);
+            this.detailedCatalogCache.set(catalogKey, response);
+          })
+        );
+        return catalog$.pipe(
+          switchMap((response) => {
+            if (!filters.almacen || !response.datos?.length) return of({ response, stock: new Map<string, number | null>(), key: this.detailedSearchKey(filters) });
+            const cachedInventory = this.detailedInventoryCache.get(inventoryKey);
+            if (cachedInventory && cachedInventory.expiresAt > Date.now()) return of({ response, stock: cachedInventory.stock, key: this.detailedSearchKey(filters) });
+            return this.inventoryService.consultarInventario({ almacen: filters.almacen, codProducto: filters.codigo, busqueda: filters.nombre, linea: filters.linea, categoria: filters.categoria, soloConExistencia: false }).pipe(
+              map((items) => new Map<string, number | null>(items.filter((item) => item.codAlmacen === filters.almacen && item.codProducto != null).map((item): [string, number | null] => [item.codProducto!, this.normalizeStock(item.stock)]))),
+              tap((stock) => {
+                if (this.detailedInventoryCache.size >= 12) this.detailedInventoryCache.delete(this.detailedInventoryCache.keys().next().value!);
+                this.detailedInventoryCache.set(inventoryKey, { stock, expiresAt: Date.now() + this.stockCacheDurationMs });
+              }),
+              map((stock) => ({ response, stock, key: this.detailedSearchKey(filters) })),
+              catchError(() => { this.detailedStockError = 'No se pudo consultar el stock del almacén de origen.'; return of({ response, stock: new Map<string, number | null>(), key: '' }); })
+            );
+          }),
+          catchError(() => { this.detailedError = 'No se pudieron consultar los productos.'; return of({ response: { datos: [] as Producto[], paginacion: [] }, stock: new Map<string, number | null>(), key: '' }); }),
+          takeUntil(this.detailedNameChanges)
         );
       }), takeUntilDestroyed(this.destroyRef)
-    ).subscribe((response) => {
+    ).subscribe(({ response, stock, key }) => {
       this.detailedProducts = response.datos ?? [];
+      this.detailedStock = stock;
+      this.lastDetailedSearchKey = key;
+      this.pendingDetailedSearchKey = '';
+      this.detailedSearched = true;
       const pagination = response.paginacion?.[0];
       this.detailedTotal = pagination?.TotalRegistros ?? this.detailedProducts.length;
       this.detailedPages = Math.max(1, pagination?.TotalPaginas ?? 1);
@@ -217,6 +271,7 @@ export class MovimientoAlmacenFormComponent implements OnInit {
           this.personaRecibe = header.personaRecibe ?? '';
           this.descripcion = header.descripcion ?? '';
           this.lines = detail.map((item) => this.mapLine(item));
+          this.lines.forEach((line) => this.refreshLineStock(line));
           this.loading = false; this.capture();
         },
         error: (error: unknown) => { this.loading = false; this.error = error instanceof Error ? error.message : 'No se pudo cargar el movimiento.'; }
@@ -224,15 +279,17 @@ export class MovimientoAlmacenFormComponent implements OnInit {
   }
 
   private mapLine(item: MovimientoAlmacenDetalle): Linea {
-    return { tipoProducto: item.tipoProducto ?? '', codigoProducto: item.codigoProducto ?? '', nombreProducto: item.nombreProducto ?? '', unidadMedida: item.unidadMedida ?? '', almacenOrigen: item.almacenOrigen ?? '', almacenDestino: item.almacenDestino ?? '', cantidad: item.cantidad, costoUnitario: item.costoUnitario };
+    return { tipoProducto: item.tipoProducto ?? '', codigoProducto: item.codigoProducto ?? '', nombreProducto: item.nombreProducto ?? '', unidadMedida: item.unidadMedida ?? '', almacenOrigen: item.almacenOrigen ?? '', almacenDestino: item.almacenDestino ?? '', cantidad: item.cantidad, costoUnitario: item.costoUnitario, stockReferencia: null };
   }
 
   searchProducts(): void { if (!this.readonly) { this.products = []; this.activeProductIndex = 0; this.searches.next(this.query); } }
   openProductModal(): void {
     if (this.readonly) return;
     this.products = [];
-    this.detailedCode = /^\d+$/.test(this.query.trim()) ? this.query.trim() : '';
-    this.detailedNameQuery = this.detailedCode ? '' : this.query.trim();
+    this.detailedNameChanges.next('');
+    this.detailedCode = '';
+    this.detailedNameQuery = '';
+    this.resetDetailedResults();
     this.productDialog?.nativeElement.showModal();
     this.showProductModal = true;
     if (!this.detailedLines.length) {
@@ -241,14 +298,47 @@ export class MovimientoAlmacenFormComponent implements OnInit {
         error: () => { this.detailedError = 'No se pudieron cargar las líneas de productos.'; }
       });
     }
-    this.searchDetailed(1);
     setTimeout(() => this.detailedName?.nativeElement.focus());
   }
   closeProductModal(): void {
+    this.detailedNameChanges.next('');
+    this.detailedLoading = false;
+    this.pendingDetailedSearchKey = '';
     this.productDialog?.nativeElement.close();
     this.showProductModal = false;
   }
-  chooseDetailedProduct(product: Producto): void { this.closeProductModal(); this.addProduct(product); }
+  private resetDetailedResults(): void {
+    this.detailedProducts = [];
+    this.detailedStock = new Map();
+    this.detailedTotal = 0;
+    this.detailedPage = 1;
+    this.detailedPages = 1;
+    this.detailedLoading = false;
+    this.detailedSearched = false;
+    this.detailedError = '';
+    this.detailedStockError = '';
+    this.lastDetailedSearchKey = '';
+    this.pendingDetailedSearchKey = '';
+  }
+  onDetailedNameChange(value: string): void {
+    if (value.trim()) this.detailedCode = '';
+    this.resetDetailedResults();
+    this.detailedNameChanges.next(value.trim());
+  }
+  onDetailedCodeChange(value: string): void {
+    if (value.trim()) this.detailedNameQuery = '';
+    this.detailedNameChanges.next('');
+    this.resetDetailedResults();
+  }
+  runDetailedSearch(): void {
+    this.detailedNameChanges.next('');
+    this.searchDetailed(1, true);
+  }
+  chooseDetailedProduct(product: Producto): void {
+    const stock = this.inheritWarehouses && this.detailedStock.has(product.MAC02_CodProducto) ? this.modalStock(product) : undefined;
+    this.closeProductModal();
+    this.addProduct(product, stock);
+  }
   changeDetailedLine(): void {
     this.detailedCategory = '';
     this.detailedCategories = [];
@@ -260,9 +350,30 @@ export class MovimientoAlmacenFormComponent implements OnInit {
     }
     this.searchDetailed(1);
   }
-  searchDetailed(page = 1): void {
+  private catalogCacheKey(filters: DetailedFilters): string {
+    return JSON.stringify([this.empresa.getSnapshot()?.MA04_Unidad, filters.codigo, filters.nombre, filters.linea, filters.categoria, filters.page]);
+  }
+  private inventoryCacheKey(filters: DetailedFilters): string {
+    return JSON.stringify([this.empresa.getSnapshot()?.MA04_Unidad, filters.almacen, filters.codigo, filters.nombre, filters.linea, filters.categoria]);
+  }
+  private detailedSearchKey(filters: DetailedFilters): string {
+    return JSON.stringify([this.catalogCacheKey(filters), filters.almacen]);
+  }
+  searchDetailed(page = 1, refresh = false): void {
     this.detailedPage = page;
-    this.detailedSearches.next({ codigo: this.detailedCode.trim(), nombre: this.detailedNameQuery.trim(), linea: this.detailedLine, categoria: this.detailedCategory, page });
+    const filters: DetailedFilters = { codigo: this.detailedCode.trim(), nombre: this.detailedNameQuery.trim(), linea: this.detailedLine, categoria: this.detailedCategory, almacen: this.origen, page };
+    const inventoryKey = this.inventoryCacheKey(filters);
+    if (refresh) {
+      this.detailedCatalogCache.clear();
+      this.detailedInventoryCache.delete(inventoryKey);
+      this.lastDetailedSearchKey = '';
+    }
+    const cachedStock = this.detailedInventoryCache.get(inventoryKey);
+    const searchKey = this.detailedSearchKey(filters);
+    if (!refresh && this.detailedLoading && this.pendingDetailedSearchKey === searchKey) return;
+    if (!refresh && this.lastDetailedSearchKey === searchKey && (!filters.almacen || !this.detailedProducts.length || (cachedStock && cachedStock.expiresAt > Date.now()))) return;
+    this.pendingDetailedSearchKey = searchKey;
+    this.detailedSearches.next(filters);
   }
   productKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') { event.preventDefault(); this.activeProductIndex = Math.min(this.activeProductIndex + 1, this.products.length - 1); }
@@ -270,19 +381,45 @@ export class MovimientoAlmacenFormComponent implements OnInit {
     if (event.key === 'Enter') { event.preventDefault(); const item = this.products[this.activeProductIndex]; if (item) this.addProduct(item); }
     if (event.key === 'Escape') this.products = [];
   }
-  addProduct(product: Producto): void {
+  addProduct(product: Producto, stockFromModal?: number | null): void {
     if (this.readonly) return;
     const ultimoCosto = product.MAC02_UltimoCto == null ? null : Number(product.MAC02_UltimoCto);
-    this.lines.push({ tipoProducto: 'P', codigoProducto: product.MAC02_CodProducto, nombreProducto: product.MAC02_NomProducto, unidadMedida: product.MAC02_UnmProdu ?? '', almacenOrigen: this.inheritWarehouses ? this.origen : '', almacenDestino: this.inheritWarehouses ? this.destino : '', cantidad: null, costoUnitario: ultimoCosto != null && Number.isFinite(ultimoCosto) && ultimoCosto >= 0 ? ultimoCosto : null });
+    const line: Linea = { tipoProducto: 'P', codigoProducto: product.MAC02_CodProducto, nombreProducto: product.MAC02_NomProducto, unidadMedida: product.MAC02_UnmProdu ?? '', almacenOrigen: this.inheritWarehouses ? this.origen : '', almacenDestino: this.inheritWarehouses ? this.destino : '', cantidad: null, costoUnitario: ultimoCosto != null && Number.isFinite(ultimoCosto) && ultimoCosto >= 0 ? ultimoCosto : null, stockReferencia: stockFromModal ?? null };
+    this.lines.push(line);
+    if (stockFromModal === undefined) this.refreshLineStock(line);
     this.products = []; this.query = ''; this.searches.next(''); this.touch();
     setTimeout(() => document.getElementById(`cantidad-${this.lines.length - 1}`)?.focus());
   }
   onQuantityEnter(event: Event): void { event.preventDefault(); this.productSearch?.nativeElement.focus(); }
   removeLine(index: number): void { this.lines.splice(index, 1); this.touch(); }
   importe(line: Linea): number { return Math.round(((Number(line.cantidad) || 0) * (Number(line.costoUnitario) || 0)) * 10000) / 10000; }
+  modalStock(product: Producto): number | null { return this.detailedStock.get(product.MAC02_CodProducto) ?? null; }
+  private normalizeStock(value: number | null | undefined): number | null {
+    if (value == null) return null;
+    const stock = Number(value);
+    return Number.isFinite(stock) ? stock : null;
+  }
+  private refreshLineStock(line: Linea): void {
+    const almacen = line.almacenOrigen;
+    const codigo = line.codigoProducto;
+    line.stockReferencia = null;
+    if (!almacen || !codigo) return;
+    this.inventoryService.consultarInventario({ almacen, codProducto: codigo, soloConExistencia: false })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (items) => {
+          if (line.almacenOrigen !== almacen) return;
+          line.stockReferencia = this.normalizeStock(items.find((item) => item.codAlmacen === almacen && item.codProducto === codigo)?.stock);
+        },
+        error: () => { if (line.almacenOrigen === almacen) line.stockReferencia = null; }
+      });
+  }
   setWarehouse(line: Linea | null, side: 'origen' | 'destino', code: string): void {
     if (line) line[side === 'origen' ? 'almacenOrigen' : 'almacenDestino'] = code;
     else this[side] = code;
+    if (side === 'origen') {
+      if (line) this.refreshLineStock(line);
+      else if (this.showProductModal) this.searchDetailed(this.detailedPage);
+    }
     if (code) { this.recent = [code, ...this.recent.filter((item) => item !== code)].slice(0, 5); if (this.recentKey) localStorage.setItem(this.recentKey, JSON.stringify(this.recent)); }
     this.touch();
   }
@@ -293,7 +430,7 @@ export class MovimientoAlmacenFormComponent implements OnInit {
       const answer = await Swal.fire({ title: 'Aplicar almacenes a todas las líneas', text: 'Se sobrescribirán los almacenes asignados individualmente.', icon: 'question', showCancelButton: true, confirmButtonText: 'Aplicar', cancelButtonText: 'Cancelar' });
       if (!answer.isConfirmed) return;
     }
-    this.lines.forEach((line) => { line.almacenOrigen = this.origen; line.almacenDestino = this.destino; });
+    this.lines.forEach((line) => { line.almacenOrigen = this.origen; line.almacenDestino = this.destino; this.refreshLineStock(line); });
     this.touch();
   }
   touch(): void { this.dirty = this.snapshot() !== this.initialSnapshot; }
@@ -318,7 +455,7 @@ export class MovimientoAlmacenFormComponent implements OnInit {
     };
     this.saving = true; this.error = '';
     this.service.guardar(request, this.mode === 'editar' ? { tipoDocumento: this.tipoDocumento, numeroDocumento: this.documentNumber } : undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => { this.saved = true; this.service.refrescarAlVolver = true; this.toast.success(response.mensaje || 'Movimiento guardado correctamente.'); this.router.navigate(['/compras/movimientos-almacen']); },
+      next: (response) => { this.service.refrescarAlVolver = true; this.toast.success(response.mensaje || 'Movimiento guardado correctamente.'); this.router.navigate(['/compras/movimientos-almacen']); },
       error: (error: unknown) => { this.saving = false; this.error = error instanceof Error ? error.message : 'No se pudo guardar el movimiento.'; }
     });
   }
@@ -335,27 +472,16 @@ export class MovimientoAlmacenFormComponent implements OnInit {
   }
   async cancel(): Promise<void> {
     if (this.leaving) return;
-    const allowed = await this.canLeave();
-    if (!allowed) return;
     this.leaving = true;
     try {
-      if (!(await this.router.navigate(['/compras/movimientos-almacen']))) this.leaving = false;
+      await this.router.navigate(['/compras/movimientos-almacen']);
     } catch (error) {
-      this.leaving = false;
       this.toast.error('No se pudo regresar a movimientos de almacén. Intente nuevamente.');
       console.error('No se pudo salir del formulario de movimiento de almacén.', error);
+    } finally {
+      this.leaving = false;
     }
   }
-  canLeave(): Promise<boolean> | boolean {
-    if (this.leaving || this.saved || this.readonly || !this.dirty) return true;
-    if (!this.leaveConfirmation) {
-      this.leaveConfirmation = Swal.fire({ title: 'Cambios sin guardar', text: '¿Desea salir y descartar los cambios?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Salir', cancelButtonText: 'Continuar editando' })
-        .then((result) => result.isConfirmed)
-        .finally(() => { this.leaveConfirmation = null; });
-    }
-    return this.leaveConfirmation;
-  }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void { if (this.dirty && !this.saved && !this.readonly) event.preventDefault(); }
   @HostListener('window:keydown', ['$event']) onShortcut(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.showProductModal) { this.closeProductModal(); return; }
     if (event.key === 'F2' && !this.readonly) { event.preventDefault(); if (this.showProductModal) this.detailedName?.nativeElement.focus(); else this.productSearch?.nativeElement.focus(); }

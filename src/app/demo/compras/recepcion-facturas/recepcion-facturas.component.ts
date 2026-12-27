@@ -26,7 +26,7 @@ interface RecepcionFacturasFiltroForm {
   tipoDocumento: FormControl<string>;
 }
 
-type TipoDocumento = 'CMP' | 'SRV';
+type TipoDocumento = 'COM' | 'SRV';
 
 @Component({
   selector: 'app-recepcion-facturas',
@@ -72,7 +72,7 @@ export class RecepcionFacturasComponent implements OnInit {
 
   readonly tiposDocumento = [
     { value: '', label: 'Todos' },
-    { value: 'CMP', label: 'Compra Artículos' },
+    { value: 'COM', label: 'Compra Artículos' },
     { value: 'SRV', label: 'Compra Servicios' }
   ];
 
@@ -166,7 +166,7 @@ export class RecepcionFacturasComponent implements OnInit {
   }
 
   nuevaCompra(tipo: TipoDocumento): void {
-    if (tipo === 'CMP') {
+    if (tipo === 'COM') {
       this.router.navigate(['/compras/recepcion-facturas/nueva-compra-articulos']);
       return;
     }
@@ -183,7 +183,7 @@ export class RecepcionFacturasComponent implements OnInit {
       this.router.navigate(['/compras/recepcion-facturas/detalle', tipDocu, factura.numDocu]);
       return;
     }
-    if (tipDocu === 'CMP') {
+    if (tipDocu === 'COM') {
       this.router.navigate(['/compras/recepcion-facturas/detalle-articulo', tipDocu, factura.numDocu]);
       return;
     }
@@ -201,7 +201,7 @@ export class RecepcionFacturasComponent implements OnInit {
       this.router.navigate(['/compras/recepcion-facturas/editar', tipDocu, factura.numDocu]);
       return;
     }
-    if (tipDocu === 'CMP') {
+    if (tipDocu === 'COM') {
       this.router.navigate(['/compras/recepcion-facturas/editar-articulo', tipDocu, factura.numDocu]);
       return;
     }
@@ -228,7 +228,7 @@ export class RecepcionFacturasComponent implements OnInit {
     }
 
     const tipDocu = this.normalizeTipo(factura.tipDocu);
-    if (tipDocu !== 'SRV' && tipDocu !== 'CMP') {
+    if (tipDocu !== 'SRV' && tipDocu !== 'COM') {
       await Swal.fire({
         title: 'Eliminar factura',
         text: `La eliminación para el tipo ${tipDocu || 'N/D'} aún no está implementada.`,
@@ -282,7 +282,7 @@ export class RecepcionFacturasComponent implements OnInit {
 
   getTipoLabel(factura: CompraFactura): string {
     const tipo = this.normalizeTipo(factura.tipDocu);
-    if (tipo === 'COM' || tipo === 'CMP') {
+    if (tipo === 'COM') {
       return 'Compra Artículos';
     }
     if (tipo === 'SRV') {
@@ -293,7 +293,7 @@ export class RecepcionFacturasComponent implements OnInit {
 
   getTipoBadgeClass(factura: CompraFactura): string {
     const tipo = this.normalizeTipo(factura.tipDocu);
-    if (tipo === 'COM' || tipo === 'CMP') {
+    if (tipo === 'COM') {
       return 'badge-tipo badge-tipo-com';
     }
     if (tipo === 'SRV') {
@@ -400,7 +400,8 @@ export class RecepcionFacturasComponent implements OnInit {
       this.filtrosForm.patchValue({
         fechaInicio: value('fechaInicio'), fechaFinal: value('fechaFinal'),
         proveedor: value('proveedor'), codProve: value('codProve'),
-        numeroFactura: value('numeroFactura'), tipoDocumento: value('tipoDocumento')
+        numeroFactura: value('numeroFactura'),
+        tipoDocumento: value('tipoDocumento') === 'CMP' ? 'COM' : value('tipoDocumento')
       }, { emitEvent: false });
       if (this.pageSizeOptions.includes(Number(state['pageSize']))) this.pageSize = Number(state['pageSize']);
       const pageNumber = Number(state['pageNumber']);

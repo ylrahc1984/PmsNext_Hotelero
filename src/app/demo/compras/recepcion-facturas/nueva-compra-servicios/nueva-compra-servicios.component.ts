@@ -3,20 +3,25 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { forkJoin, merge, of, firstValueFrom } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { forkJoin, merge, of, firstValueFrom, Subject } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Swal from 'sweetalert2';
 
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { AuthService } from 'src/app/core/services/auth.service';
+import { toPmsDateInputValue } from 'src/app/core/utils/pms-date.util';
 import { ProveedorService, ProveedorUI } from 'src/app/demo/compras/proveedores/proveedor.service';
 import { MonedaService, MonedaUI } from 'src/app/demo/administracion/monedas/moneda.service';
+import { TipoCambioService } from 'src/app/demo/administracion/tipo-cambio/tipo-cambio.service';
 import { FormaPagoService } from 'src/app/demo/administracion/forma-pago/forma-pago.service';
 import { FormaPago } from 'src/app/demo/administracion/forma-pago/forma-pago.models';
+import { ProductoService } from 'src/app/demo/compras/producto-list/producto.service';
+import { Impuesto } from 'src/app/demo/compras/producto-form/interfaces/Impuesto.interface';
 import { ComprasServiciosService } from './compras-servicios.service';
 import { environment } from 'src/environments/environment';
 import { CompraServicioDetalleData } from '../interfaces/compra-servicio-detalle.interface';
+import { fechaTipoCambioCompra, valorTipoCambioCompraUsd } from '../compra-tipo-cambio';
 
 interface CompraServicioDetalleForm {
   codigo: FormControl<string>;
@@ -163,7 +168,9 @@ export class NuevaCompraServiciosComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly proveedorService = inject(ProveedorService);
   private readonly monedaService = inject(MonedaService);
+  private readonly tipoCambioService = inject(TipoCambioService);
   private readonly formaPagoService = inject(FormaPagoService);
+  private readonly productoService = inject(ProductoService);
   private readonly comprasServiciosService = inject(ComprasServiciosService);
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -173,7 +180,7 @@ export class NuevaCompraServiciosComponent implements OnInit {
       tipDocu: this.fb.control('', { validators: [Validators.required] }),
       fechaIngreso: this.fb.control(this.todayIso(), { validators: [Validators.required] }),
       moneda: this.fb.control('', { validators: [Validators.required] }),
-      tCambio: this.fb.control(1, { validators: [Validators.required, Validators.min(0.0001)] }),
+      tCambio: this.fb.control(0, { validators: [Validators.required, Validators.min(0.0001)] }),
       codProve: this.fb.control('', { validators: [Validators.required] }),
       rucProve: this.fb.control('', { validators: [Validators.required] }),
       nomProve: this.fb.control('', { validators: [Validators.required] }),
@@ -217,11 +224,18 @@ export class NuevaCompraServiciosComponent implements OnInit {
   proveedores: ProveedorUI[] = [];
   monedas: MonedaUI[] = [];
   formasPago: FormaPago[] = [];
+  ivas: Impuesto[] = [];
+  ivasLoading = false;
+  ivaError = '';
   servicios: ServicioDto[] = [];
   serviciosFiltered: ServicioDto[] = [];
 
   proveedoresLoading = false;
   monedasLoading = false;
+  tipoCambioLoading = false;
+  tipoCambioError = '';
+  private readonly tipoCambioFecha$ = new Subject<{ fecha: string; forzar: boolean }>();
+  private conservarTipoCambio = false;
   formasPagoLoading = false;
   serviciosLoading = false;
   isSaving = false;
@@ -253,10 +267,13 @@ export class NuevaCompraServiciosComponent implements OnInit {
     this.editingNumDocu = this.sanitizeString(this.route.snapshot.paramMap.get('numDocu'));
     this.isEditMode = this.editingTipDocu === NuevaCompraServiciosComponent.TIPO_DOCUMENTO_SERVICIO && !!this.editingNumDocu;
     this.loadCatalogs();
+    this.loadIvas();
     this.loadDocumentosCompra();
     this.registerHeaderSubscriptions();
     if (this.isEditMode) {
       void this.loadCompraServicioForEdit(this.editingTipDocu, this.editingNumDocu);
+    } else {
+      this.cargarTipoCambio();
     }
   }
 
@@ -265,19 +282,31 @@ export class NuevaCompraServiciosComponent implements OnInit {
   }
 
   get canSubmit(): boolean {
-    return this.form.valid && this.detalleArray.length > 0 && !this.isSaving && !this.loadingDocument;
+    return this.form.valid && this.detalleArray.length > 0 && !this.isSaving && !this.loadingDocument && !this.tipoCambioLoading;
   }
 
   get pageTitle(): string {
-    return this.isEditMode ? 'Editar Compra de Servicios' : 'Nueva Compra de Servicios';
+    return this.isEditMode ? 'Editar compra de servicios' : 'Nueva compra de servicios';
   }
 
   get pageSubtitle(): string {
-    return this.isEditMode ? 'Actualiza la factura de servicios registrada.' : 'Registro de factura de servicios';
+    return this.isEditMode ? 'Actualiza la factura de servicios registrada.' : 'Registro de facturas y gastos de proveedores.';
   }
 
   get submitLabel(): string {
-    return this.isEditMode ? 'Actualizar' : 'Guardar';
+    return this.isEditMode ? 'Actualizar compra' : 'Guardar compra';
+  }
+
+  get proveedorDisplay(): string {
+    const codigo = this.form.controls.codProve.value;
+    const nombre = this.form.controls.nomProve.value;
+    return codigo && nombre ? `${codigo} — ${nombre}` : codigo || nombre;
+  }
+
+  get diasCreditoSeleccionado(): number | null {
+    const forma = this.formasPago.find((item) => item.codigo === this.form.controls.frmPago.value);
+    const dias = Number(forma?.nDias);
+    return forma?.tipoPago === 'CR' && Number.isInteger(dias) && dias > 0 ? dias : null;
   }
 
   addDetalle(): void {
@@ -478,16 +507,22 @@ export class NuevaCompraServiciosComponent implements OnInit {
     return !!control && control.invalid && (control.dirty || control.touched);
   }
 
+  hasIvaRate(value: number): boolean {
+    return this.ivas.some((iva) => Number(iva.CA14_Valor) === Number(value));
+  }
+
   hasFechaRangoError(): boolean {
     return !!this.form.errors?.['fechaRango'] && (this.form.controls.fechaVenci.dirty || this.form.controls.fechaVenci.touched);
   }
 
   isTipoCambioInvalid(): boolean {
-    return !!this.form.errors?.['tipoCambio'] && (this.form.controls.tCambio.dirty || this.form.controls.tCambio.touched);
+    const control = this.form.controls.tCambio;
+    return (control.invalid || !!this.form.errors?.['tipoCambio']) && (control.dirty || control.touched);
   }
 
   getMonedaSimbolo(): string {
     const moneda = this.form.controls.moneda.value;
+    if (moneda === 'CRC') return '₡';
     return this.monedas.find((item) => item.codMoneda === moneda)?.simbolo || moneda || '₡';
   }
 
@@ -579,11 +614,13 @@ export class NuevaCompraServiciosComponent implements OnInit {
       const data = await firstValueFrom(this.comprasServiciosService.getCompraServicioDetalle(tipDocu, numDocu));
       if (!data?.encabezado) {
         this.errorMessage = 'No se encontró la compra de servicios solicitada para edición.';
+        this.cargarTipoCambio();
         return;
       }
       this.applyCompraServicioData(data);
     } catch (error) {
       this.handleError('No se pudo cargar la compra de servicios para edición.', error);
+      this.cargarTipoCambio();
     } finally {
       this.loadingDocument = false;
     }
@@ -591,13 +628,16 @@ export class NuevaCompraServiciosComponent implements OnInit {
 
   private applyCompraServicioData(data: CompraServicioDetalleData): void {
     const header = data.encabezado;
+    const moneda = this.sanitizeString(header.PAC00_Moneda);
+    const tCambio = this.toNumber(header.PAC00_TCambio);
+    this.conservarTipoCambio = tCambio > 0 && (!this.isMonedaBase(moneda) || tCambio !== 1);
 
     this.form.patchValue(
       {
         tipDocu: this.resolveTipoDocumentoCode(header.PAC00_TipDocu),
         fechaIngreso: this.formatDateToInput(header.PAC00_Fecha),
-        moneda: this.sanitizeString(header.PAC00_Moneda),
-        tCambio: this.toNumber(header.PAC00_TCambio),
+        moneda,
+        tCambio,
         codProve: this.sanitizeString(header.PAC00_CodProve),
         rucProve: this.sanitizeString(header.PAC00_RucProve),
         nomProve: this.sanitizeString(header.PAC00_NomProve),
@@ -648,6 +688,8 @@ export class NuevaCompraServiciosComponent implements OnInit {
 
     this.updateOrdenes();
     this.recalcularTotales();
+    this.updateTipoCambioValidators();
+    this.cargarTipoCambio();
   }
 
   private loadCatalogs(): void {
@@ -684,15 +726,94 @@ export class NuevaCompraServiciosComponent implements OnInit {
       });
   }
 
+  loadIvas(): void {
+    this.ivasLoading = true;
+    this.ivaError = '';
+    this.productoService.getImpuestosFe().pipe(
+      finalize(() => { this.ivasLoading = false; }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (ivas) => {
+        this.ivas = ivas
+          .filter((iva) => Number.isFinite(Number(iva.CA14_Valor)))
+          .map((iva) => ({ ...iva, CA14_Valor: Number(iva.CA14_Valor) }));
+      },
+      error: () => { this.ivas = []; this.ivaError = 'No se pudieron cargar las tarifas de IVA.'; }
+    });
+  }
+
   private registerHeaderSubscriptions(): void {
     this.form.controls.moneda.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.conservarTipoCambio = false;
       this.updateTipoCambioValidators();
+      this.cargarTipoCambio(true);
+    });
+
+    this.form.controls.frmPago.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.updateFechaVencimientoCredito();
+    });
+
+    this.form.controls.fechaFactura.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.updateFechaVencimientoCredito();
+      this.cargarTipoCambio();
+    });
+
+    this.form.controls.fechaIngreso.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.form.controls.fechaFactura.value) this.cargarTipoCambio();
+    });
+
+    this.form.controls.tCambio.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.form.controls.tCambio.dirty && this.form.controls.tCambio.valid) this.tipoCambioError = '';
     });
 
     this.form.controls.tipDocu.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
       const tipDocu = this.resolveTipoDocumentoCode(value);
       this.form.controls.tipDocProve.setValue(tipDocu, { emitEvent: false });
     });
+
+    this.tipoCambioFecha$.pipe(
+      distinctUntilChanged((previous, current) => previous.fecha === current.fecha && !current.forzar),
+      switchMap(({ fecha }) => {
+        this.tipoCambioLoading = true;
+        this.tipoCambioError = '';
+        return this.tipoCambioService.fetchTipoCambio(fecha, 'usd').pipe(
+          catchError((error: unknown) => {
+            console.error('No se pudo cargar el tipo de cambio USD de la compra.', error);
+            if (!this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+              this.tipoCambioError = 'No se pudo consultar el tipo de cambio USD. Ingrese el valor manualmente.';
+            }
+            return of([]);
+          }),
+          finalize(() => { this.tipoCambioLoading = false; })
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((items) => {
+      const valor = valorTipoCambioCompraUsd(items);
+      if (valor === null && !this.tipoCambioError && !this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+        this.tipoCambioError = 'No hay tipo de cambio USD para esta fecha. Ingrese el valor manualmente.';
+      }
+      if (!this.conservarTipoCambio && !this.form.controls.tCambio.dirty) {
+        this.form.controls.tCambio.setValue(valor ?? 0, { emitEvent: false });
+      }
+    });
+  }
+
+  private cargarTipoCambio(forzar = false): void {
+    const fecha = fechaTipoCambioCompra(this.form.controls.fechaFactura.value, this.form.controls.fechaIngreso.value);
+    this.tipoCambioFecha$.next({ fecha, forzar });
+  }
+
+  private updateFechaVencimientoCredito(): void {
+    const dias = this.diasCreditoSeleccionado;
+    const fechaFactura = this.form.controls.fechaFactura.value;
+    if (dias === null || !/^\d{4}-\d{2}-\d{2}$/.test(fechaFactura)) return;
+
+    const fecha = new Date(`${fechaFactura}T00:00:00Z`);
+    if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== fechaFactura) return;
+    fecha.setUTCDate(fecha.getUTCDate() + dias);
+    if (Number.isNaN(fecha.getTime())) return;
+    this.form.controls.fechaVenci.setValue(fecha.toISOString().slice(0, 10));
   }
 
   private loadDocumentosCompra(): void {
@@ -780,13 +901,7 @@ export class NuevaCompraServiciosComponent implements OnInit {
 
   private updateTipoCambioValidators(): void {
     const control = this.form.controls.tCambio;
-    const moneda = this.form.controls.moneda.value;
-    if (this.isMonedaBase(moneda)) {
-      control.setValidators([Validators.required, Validators.min(0.0001)]);
-      control.setValue(1, { emitEvent: false });
-    } else {
-      control.setValidators([Validators.required, Validators.min(0.0001)]);
-    }
+    control.setValidators([Validators.required, Validators.min(0.0001)]);
     control.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -935,6 +1050,8 @@ export class NuevaCompraServiciosComponent implements OnInit {
     if (!trimmed) {
       return '';
     }
+    const inputDate = toPmsDateInputValue(trimmed);
+    if (inputDate) return inputDate;
     const date = new Date(trimmed);
     if (!Number.isNaN(date.getTime())) {
       const year = date.getFullYear();
@@ -955,7 +1072,7 @@ export class NuevaCompraServiciosComponent implements OnInit {
   }
 
   private todayIso(): string {
-    return new Date().toISOString().split('T')[0];
+    return toPmsDateInputValue(new Date());
   }
 
   private minArrayLength(min: number): ValidatorFn {

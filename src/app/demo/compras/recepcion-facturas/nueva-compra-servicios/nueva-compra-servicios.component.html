@@ -2,18 +2,20 @@
   <div class="col-12">
     <app-card [customHeader]="true">
       <div class="app-card-header header-hero">
-        <div>
-          <h5 class="header-hero__main">{{ pageTitle }}</h5>
-          <p class="header-hero__subtitle">{{ pageSubtitle }}</p>
+        <div class="header-hero__identity">
+          <span class="header-hero__icon" aria-hidden="true"><i class="feather icon-file-text"></i></span>
+          <div>
+            <h1 class="header-hero__main">{{ pageTitle }}</h1>
+            <p class="header-hero__subtitle">{{ pageSubtitle }}</p>
+          </div>
         </div>
         <div class="header-hero__actions">
           <button class="btn btn-sm btn-outline-secondary" type="button" (click)="cancel()" [disabled]="isSaving">
-            <i class="feather icon-arrow-left me-1"></i>
             Cancelar
           </button>
           <button class="btn btn-sm btn-primary nf-btn-primary" type="button" (click)="submit()" [disabled]="!canSubmit">
             <span *ngIf="isSaving" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-            <i class="feather icon-check me-1" *ngIf="!isSaving"></i>
+            <i class="feather icon-save me-1" *ngIf="!isSaving" aria-hidden="true"></i>
             {{ submitLabel }}
           </button>
         </div>
@@ -27,130 +29,131 @@
       <form class="nueva-servicio" [formGroup]="form">
         <div class="card section-card info-card">
           <div class="card-body section-card__body">
-            <div class="row g-4">
-              <div class="col-lg-8">
-                <div class="info-card__header">
-                  <div class="section-card__title mb-0">Proveedor</div>
+            <h2 class="section-card__title">Información del documento</h2>
+            <div class="document-grid">
+              <section class="document-group document-group--supplier" aria-labelledby="supplier-title">
+                <h3 id="supplier-title" class="document-group__title">Proveedor</h3>
+                <div class="document-field">
+                  <label class="nf-label" for="supplier-display">Proveedor <span class="required-mark">*</span></label>
+                  <div class="input-group nf-input-group supplier-control">
+                    <input id="supplier-display" class="form-control supplier-control__value" type="text"
+                      [value]="proveedorDisplay" [title]="proveedorDisplay" placeholder="Seleccione un proveedor"
+                      [class.is-invalid]="isFieldInvalid('codProve') || isFieldInvalid('nomProve') || isFieldInvalid('rucProve')"
+                      aria-describedby="supplier-help" readonly>
+                    <button class="btn btn-outline-primary nf-icon-btn" type="button" aria-label="Buscar o cambiar proveedor"
+                      (click)="openProveedorModal()">
+                      <i class="feather icon-search" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                  <small id="supplier-help" class="field-help">Código y razón social del proveedor.</small>
+                  <div class="field-error" *ngIf="isFieldInvalid('codProve') || isFieldInvalid('nomProve') || isFieldInvalid('rucProve')">Seleccione un proveedor con código, nombre y RUC válidos.</div>
                 </div>
+              </section>
 
-                <div class="row g-3">
-                  <div class="col-lg-4 col-md-6">
-                    <label class="form-label nf-label">Codigo proveedor <span class="text-danger">*</span></label>
-                    <div class="input-group input-group-sm nf-input-group">
-                      <input class="form-control form-control-sm" formControlName="codProve" [class.is-invalid]="isFieldInvalid('codProve')">
-                      <button class="btn btn-outline-primary nf-icon-btn" type="button" aria-label="Buscar proveedor" (click)="openProveedorModal()">
-                        <i class="feather icon-search"></i>
-                      </button>
-                    </div>
-                    <div class="invalid-feedback">Codigo requerido.</div>
-                  </div>
-                  <div class="col-lg-8 col-md-6">
-                    <label class="form-label nf-label">Nombre proveedor <span class="text-danger">*</span></label>
-                    <input class="form-control form-control-sm" formControlName="nomProve" [class.is-invalid]="isFieldInvalid('nomProve')">
-                    <div class="invalid-feedback">Nombre requerido.</div>
-                  </div>
-                  <div class="col-xl-4 col-lg-5 col-md-6">
-                    <label class="form-label nf-label">Tipo documento <span class="text-danger">*</span></label>
-                    <select class="form-control form-control-sm" formControlName="tipDocu" [class.is-invalid]="isFieldInvalid('tipDocu')" [disabled]="true">
+              <section class="document-group document-group--document" aria-labelledby="document-title">
+                <h3 id="document-title" class="document-group__title">Documento</h3>
+                <div class="document-fields document-fields--document">
+                  <div class="document-field">
+                    <label class="nf-label" for="service-doc-type">Tipo documento <span class="required-mark">*</span></label>
+                    <select id="service-doc-type" class="form-select" formControlName="tipDocu"
+                      [class.is-invalid]="isFieldInvalid('tipDocu')" [disabled]="true">
                       <option *ngFor="let tipo of tiposDocumento" [value]="tipo.value">{{ tipo.label }}</option>
                     </select>
-                    <div class="invalid-feedback">Seleccione un tipo de documento.</div>
+                    <div class="field-error" *ngIf="isFieldInvalid('tipDocu')">Seleccione un tipo de documento.</div>
                   </div>
-                  <div class="col-xl-4 col-lg-5 col-md-6">
-                    <label class="form-label nf-label">Numero de documento <span class="text-danger">*</span></label>
-                    <input class="form-control form-control-sm" formControlName="numFactura" [class.is-invalid]="isFieldInvalid('numFactura')" placeholder="Numero">
-                    <div class="invalid-feedback">Numero requerido.</div>
+                  <div class="document-field">
+                    <label class="nf-label" for="service-doc-number">Número de documento <span class="required-mark">*</span></label>
+                    <input id="service-doc-number" class="form-control" formControlName="numFactura"
+                      [class.is-invalid]="isFieldInvalid('numFactura')" placeholder="Número">
+                    <div class="field-error" *ngIf="isFieldInvalid('numFactura')">Número requerido.</div>
                   </div>
-                  <div class="w-100"></div>
-                  <div class="col-lg-4 col-md-6">
-                    <label class="form-label nf-label">Forma de pago <span class="text-danger">*</span></label>
-                    <select class="form-control form-control-sm" formControlName="frmPago" [class.is-invalid]="isFieldInvalid('frmPago')">
+                  <div class="document-field">
+                    <label class="nf-label" for="service-entry-date">Fecha ingreso <span class="required-mark">*</span></label>
+                    <input id="service-entry-date" type="date" class="form-control" formControlName="fechaIngreso"
+                      [class.is-invalid]="isFieldInvalid('fechaIngreso')">
+                    <div class="field-error" *ngIf="isFieldInvalid('fechaIngreso')">Fecha requerida.</div>
+                  </div>
+                  <div class="document-field">
+                    <label class="nf-label" for="service-invoice-date">Fecha factura <span class="required-mark">*</span></label>
+                    <input id="service-invoice-date" type="date" class="form-control" formControlName="fechaFactura"
+                      [class.is-invalid]="isFieldInvalid('fechaFactura')">
+                    <div class="field-error" *ngIf="isFieldInvalid('fechaFactura')">Fecha requerida.</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="document-group document-group--payment" aria-labelledby="payment-title">
+                <h3 id="payment-title" class="document-group__title">Condiciones de pago</h3>
+                <div class="document-fields document-fields--payment">
+                  <div class="document-field document-field--wide">
+                    <label class="nf-label" for="service-payment-method">Forma de pago <span class="required-mark">*</span></label>
+                    <select id="service-payment-method" class="form-select" formControlName="frmPago"
+                      [class.is-invalid]="isFieldInvalid('frmPago')">
                       <option *ngIf="formasPagoLoading" value="" disabled>Cargando formas de pago...</option>
                       <option *ngFor="let forma of formasPago" [value]="forma.codigo">{{ forma.codigo }} - {{ forma.descripcion }}</option>
                     </select>
-                    <div class="invalid-feedback">Seleccione forma de pago.</div>
+                    <small class="field-help" *ngIf="diasCreditoSeleccionado as dias">Crédito a {{ dias }} días desde la fecha de factura.</small>
+                    <div class="field-error" *ngIf="isFieldInvalid('frmPago')">Seleccione forma de pago.</div>
                   </div>
-                  <div class="col-lg-4 col-md-6">
-                    <label class="form-label nf-label">Moneda <span class="text-danger">*</span></label>
-                    <select class="form-control form-control-sm" formControlName="moneda" [class.is-invalid]="isFieldInvalid('moneda')">
+                  <div class="document-field">
+                    <label class="nf-label" for="service-currency">Moneda <span class="required-mark">*</span></label>
+                    <select id="service-currency" class="form-select" formControlName="moneda"
+                      [class.is-invalid]="isFieldInvalid('moneda')">
                       <option *ngIf="monedasLoading" value="" disabled>Cargando monedas...</option>
                       <option *ngFor="let moneda of monedas" [value]="moneda.codMoneda">{{ moneda.codMoneda }} - {{ moneda.moneda }}</option>
                     </select>
-                    <div class="invalid-feedback">Seleccione moneda.</div>
+                    <div class="field-error" *ngIf="isFieldInvalid('moneda')">Seleccione moneda.</div>
+                  </div>
+                  <div class="document-field">
+                    <label class="nf-label" for="service-exchange-rate">Tipo de cambio <span class="required-mark">*</span></label>
+                    <input id="service-exchange-rate" type="number" class="form-control" formControlName="tCambio"
+                      min="0.0001" step="0.0001" [class.is-invalid]="isTipoCambioInvalid()" aria-describedby="service-exchange-rate-help">
+                    <div class="field-error" *ngIf="isTipoCambioInvalid()">Tipo de cambio requerido.</div>
+                    <small id="service-exchange-rate-help" class="field-help" [class.text-danger]="!!tipoCambioError" aria-live="polite">
+                      <span *ngIf="tipoCambioLoading">Consultando tipo de cambio USD...</span>
+                      <span *ngIf="!tipoCambioLoading && tipoCambioError">{{ tipoCambioError }}</span>
+                      <span *ngIf="!tipoCambioLoading && !tipoCambioError">Referencia USD.</span>
+                    </small>
+                  </div>
+                  <div class="document-field">
+                    <label class="nf-label" for="service-due-date">Fecha vencimiento <span class="required-mark">*</span></label>
+                    <input id="service-due-date" type="date" class="form-control" formControlName="fechaVenci"
+                      [class.is-invalid]="isFieldInvalid('fechaVenci') || hasFechaRangoError()">
+                    <div class="field-error" *ngIf="isFieldInvalid('fechaVenci') || hasFechaRangoError()">Verifique la fecha de vencimiento.</div>
                   </div>
                 </div>
-              </div>
-
-              <div class="col-lg-4">
-                <div class="info-card__aside">
-                  <div class="section-card__title">Fechas</div>
-                  <div class="row g-3">
-                    <div class="col-md-6 col-12">
-                      <label class="form-label nf-label">Fecha ingreso <span class="text-danger">*</span></label>
-                      <input type="date" class="form-control form-control-sm" formControlName="fechaIngreso" [class.is-invalid]="isFieldInvalid('fechaIngreso')">
-                      <div class="invalid-feedback">Fecha requerida.</div>
-                    </div>
-                    <div class="w-100"></div>
-                    <div class="col-md-6 col-12">
-                      <label class="form-label nf-label">Fecha factura <span class="text-danger">*</span></label>
-                      <input type="date" class="form-control form-control-sm" formControlName="fechaFactura" [class.is-invalid]="isFieldInvalid('fechaFactura')">
-                      <div class="invalid-feedback">Fecha requerida.</div>
-                    </div>
-                    <div class="col-md-6 col-12">
-                      <label class="form-label nf-label">Fecha vencimiento <span class="text-danger">*</span></label>
-                      <input
-                        type="date"
-                        class="form-control form-control-sm"
-                        formControlName="fechaVenci"
-                        [class.is-invalid]="isFieldInvalid('fechaVenci') || hasFechaRangoError()"
-                      >
-                      <div class="invalid-feedback">Verifique la fecha de vencimiento.</div>
-                    </div>
-                    <div class="w-100"></div>
-                    <div class="col-12 col-md-6">
-                      <label class="form-label nf-label">Tipo cambio <span class="text-danger">*</span></label>
-                      <input
-                        type="number"
-                        class="form-control form-control-sm"
-                        formControlName="tCambio"
-                        min="0.0001"
-                        step="0.0001"
-                        [class.is-invalid]="isTipoCambioInvalid()"
-                      >
-                      <div class="invalid-feedback">Tipo de cambio requerido.</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </section>
             </div>
           </div>
         </div>
-
         <div class="card section-card detail-card">
           <div class="card-body section-card__body">
             <div class="detail-card__header">
               <div class="detail-card__title">
-                <i class="feather icon-grid text-muted me-2"></i>
-                <div>
-                  <h6 class="mb-0">Detalle de servicios</h6>
-                  <div class="detail-card__meta">Agrega cada servicio con su impuesto correspondiente.</div>
-                </div>
+                <span class="section-icon" aria-hidden="true"><i class="feather icon-list"></i></span>
+                <h2 class="section-card__title">Detalle de servicios</h2>
+                <span class="detail-card__count">{{ detalleArray.length }} {{ detalleArray.length === 1 ? 'línea' : 'líneas' }}</span>
               </div>
-              <button class="btn btn-primary detail-card__action" type="button" (click)="addDetalle()">
-                <i class="feather icon-plus me-1"></i>
-                Agregar linea
+              <button class="btn btn-outline-primary detail-card__action" type="button" (click)="addDetalle()">
+                <i class="feather icon-plus me-1" aria-hidden="true"></i>
+                Agregar línea
               </button>
             </div>
 
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered align-middle detail-table table-compact">
-                <thead class="table-light">
+            <div *ngIf="ivaError" class="alert alert-warning detail-tax-error" role="alert">
+              <span>{{ ivaError }}</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadIvas()">Reintentar</button>
+            </div>
+
+            <div class="table-responsive detail-table-wrap">
+              <table class="table table-sm align-middle detail-table">
+                <thead>
                   <tr>
-                    <th>Codigo</th>
+                    <th>Código</th>
                     <th>Servicio</th>
                     <th class="text-end">Cantidad</th>
-                    <th class="text-end">SubTotal</th>
-                    <th class="text-end">% Imp</th>
+                    <th class="text-end">Subtotal</th>
+                    <th class="text-end">% Impuesto</th>
                     <th class="text-end">Impuesto</th>
                     <th class="text-end total-col">Total</th>
                     <th class="text-center">Acciones</th>
@@ -159,21 +162,31 @@
                 <tbody formArrayName="detalle">
                   <tr *ngFor="let group of detalleArray.controls; let i = index; trackBy: trackByDetalle" [formGroupName]="i">
                     <td>
-                      <input class="form-control form-control-sm" formControlName="codigo" [class.is-invalid]="isDetalleInvalid(i, 'codigo')">
+                      <input class="form-control form-control-sm" formControlName="codigo" [class.is-invalid]="isDetalleInvalid(i, 'codigo')" [attr.aria-label]="'Código del servicio línea ' + (i + 1)">
                       <div class="text-danger small mt-1" *ngIf="isDetalleInvalid(i, 'codigo')">Requerido</div>
                     </td>
                     <td>
-                      <input class="form-control form-control-sm" formControlName="servicio" [class.is-invalid]="isDetalleInvalid(i, 'servicio')">
+                      <input class="form-control form-control-sm" formControlName="servicio" [class.is-invalid]="isDetalleInvalid(i, 'servicio')" [attr.aria-label]="'Descripción del servicio línea ' + (i + 1)">
                       <div class="text-danger small mt-1" *ngIf="isDetalleInvalid(i, 'servicio')">Requerido</div>
                     </td>
                     <td>
-                      <input type="number" class="form-control form-control-sm text-end" formControlName="cantidad" min="0.01" step="0.01">
+                      <input type="number" class="form-control form-control-sm text-end" formControlName="cantidad" min="0.01" step="0.01" [class.is-invalid]="isDetalleInvalid(i, 'cantidad')" [attr.aria-label]="'Cantidad línea ' + (i + 1)">
+                      <div class="field-error" *ngIf="isDetalleInvalid(i, 'cantidad')">Cantidad inválida.</div>
                     </td>
                     <td>
-                      <input type="number" class="form-control form-control-sm text-end" formControlName="subTotal" min="0" step="0.01">
+                      <input type="number" class="form-control form-control-sm text-end" formControlName="subTotal" min="0" step="0.01" [class.is-invalid]="isDetalleInvalid(i, 'subTotal')" [attr.aria-label]="'Subtotal línea ' + (i + 1)">
+                      <div class="field-error" *ngIf="isDetalleInvalid(i, 'subTotal')">Subtotal inválido.</div>
                     </td>
                     <td>
-                      <input type="number" class="form-control form-control-sm text-end" formControlName="porImp" min="0" max="100" step="0.01">
+                      <select class="form-select form-select-sm detail-tax-select" formControlName="porImp"
+                        [class.is-invalid]="isDetalleInvalid(i, 'porImp')" [attr.aria-label]="'Porcentaje de impuesto línea ' + (i + 1)">
+                        <option *ngIf="ivasLoading" disabled>Cargando IVA...</option>
+                        <option *ngIf="!hasIvaRate(group.controls.porImp.value)" [ngValue]="group.controls.porImp.value">
+                          {{ group.controls.porImp.value === 0 ? '0% · Sin seleccionar' : (group.controls.porImp.value + '% · Tarifa registrada') }}
+                        </option>
+                        <option *ngFor="let iva of ivas" [ngValue]="iva.CA14_Valor">{{ iva.CA14_Valor }}% · {{ iva.CA14_Descripcion }}</option>
+                      </select>
+                      <div class="field-error" *ngIf="isDetalleInvalid(i, 'porImp')">Porcentaje inválido.</div>
                     </td>
                     <td class="text-end">
                       {{ group.controls.impuesto.value | number:'1.2-2' }}
@@ -182,38 +195,40 @@
                       {{ group.controls.total.value | number:'1.2-2' }}
                     </td>
                     <td class="text-center">
-                      <button class="btn btn-sm btn-outline-danger" type="button" (click)="removeDetalle(i)" [disabled]="detalleArray.length === 1">
-                        <i class="feather icon-trash-2"></i>
+                      <button class="btn btn-sm btn-outline-danger detail-remove" type="button" (click)="removeDetalle(i)" [disabled]="detalleArray.length === 1" [attr.aria-label]="'Eliminar servicio de la línea ' + (i + 1)" title="Eliminar línea">
+                        <i class="feather icon-trash-2" aria-hidden="true"></i>
                       </button>
                     </td>
                   </tr>
                   <tr *ngIf="detalleArray.length === 0">
-                    <td colspan="10" class="text-center text-muted">Agrega al menos una linea.</td>
+                    <td colspan="8" class="text-center text-muted">Agrega al menos una línea.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
             <div class="text-danger small mt-2" *ngIf="detalleArray.length === 0">
-              Debe agregar al menos una linea.
+              Debe agregar al menos una línea.
             </div>
           </div>
         </div>
 
         <div class="row totals-row">
-          <div class="col-12 col-lg-8">
+          <div class="col-12 col-lg-7">
             <div class="card section-card observaciones-card">
               <div class="card-body section-card__body observaciones-card__body">
-                <div class="section-card__title">Observaciones</div>
-                <textarea class="form-control observaciones-card__input" formControlName="observaciones" rows="4" placeholder="Notas adicionales"></textarea>
+                <h2 class="section-card__title"><span class="section-icon" aria-hidden="true"><i class="feather icon-edit-3"></i></span>Observaciones</h2>
+                <label class="visually-hidden" for="service-observations">Observaciones</label>
+                <textarea id="service-observations" class="form-control observaciones-card__input" formControlName="observaciones" rows="4" placeholder="Notas adicionales"></textarea>
               </div>
             </div>
           </div>
-          <div class="col-12 col-lg-4">
+          <div class="col-12 col-lg-5">
             <div class="card section-card totals-card">
               <div class="card-body section-card__body totals-card__body">
+                <div class="totals-card__heading"><h2 class="section-card__title">Resumen del documento</h2><span class="currency-badge">{{ form.controls.moneda.value || 'Sin moneda' }}</span></div>
                 <div class="totals-row__item">
-                  <span>SubTotal</span>
+                  <span>Subtotal</span>
                   <strong>{{ getMonedaSimbolo() }} {{ form.controls.totDeta.value | number:'1.2-2' }}</strong>
                 </div>
                 <div class="totals-row__item">

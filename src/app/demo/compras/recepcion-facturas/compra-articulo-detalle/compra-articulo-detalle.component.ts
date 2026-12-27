@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { RecepcionFacturasService } from '../recepcion-facturas.service';
+import { MonedaService, MonedaUI } from 'src/app/demo/administracion/monedas/moneda.service';
 import {
   CompraArticuloDetalleData,
   CompraArticuloDetalleEncabezado,
@@ -23,10 +25,13 @@ export class CompraArticuloDetalleComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recepcionFacturasService = inject(RecepcionFacturasService);
+  private readonly monedaService = inject(MonedaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   loading = false;
   errorMessage = '';
   detalle: CompraArticuloDetalleData | null = null;
+  monedas: MonedaUI[] = [];
 
   get encabezado(): CompraArticuloDetalleEncabezado | null {
     return this.detalle?.encabezado ?? null;
@@ -41,6 +46,11 @@ export class CompraArticuloDetalleComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.monedaService.getAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (monedas) => { this.monedas = monedas; },
+      error: () => { this.monedas = []; }
+    });
+
     const tipDocu = this.normalize(this.route.snapshot.paramMap.get('tipDocu'));
     const numDocu = this.normalize(this.route.snapshot.paramMap.get('numDocu'));
 
@@ -49,7 +59,7 @@ export class CompraArticuloDetalleComponent implements OnInit {
       return;
     }
 
-    if (tipDocu !== 'CMP') {
+    if (tipDocu !== 'COM') {
       this.errorMessage = `El detalle para el tipo ${tipDocu} aún no está implementado.`;
       return;
     }
@@ -100,6 +110,20 @@ export class CompraArticuloDetalleComponent implements OnInit {
     }).format(this.toNumber(value));
   }
 
+  formatQuantity(value?: number): string {
+    return this.formatDecimal(value, 4);
+  }
+
+  formatUnitCost(value?: number): string {
+    return this.formatDecimal(value, 6);
+  }
+
+  monedaSimbolo(codigo?: string): string {
+    const moneda = this.normalize(codigo);
+    if (moneda === 'COL' || moneda === 'CRC') return '₡';
+    return this.monedas.find((item) => item.codMoneda === moneda)?.simbolo || moneda || '—';
+  }
+
   estadoBadgeClass(estado?: string): string {
     const normalized = this.normalize(estado).toUpperCase();
     switch (normalized) {
@@ -133,6 +157,13 @@ export class CompraArticuloDetalleComponent implements OnInit {
 
   private normalize(value?: string | null): string {
     return (value ?? '').toString().trim();
+  }
+
+  private formatDecimal(value: number | undefined, maxFractionDigits: number): string {
+    return new Intl.NumberFormat('es-CR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: maxFractionDigits
+    }).format(this.toNumber(value));
   }
 
   private toNumber(value?: number | null): number {

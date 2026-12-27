@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { SharedModule } from 'src/app/theme/shared/shared.module';
 import { RecepcionFacturasService } from '../recepcion-facturas.service';
+import { MonedaService, MonedaUI } from 'src/app/demo/administracion/monedas/moneda.service';
 import {
   CompraServicioDetalleData,
   CompraServicioDetalleEncabezado,
@@ -23,10 +25,13 @@ export class CompraServicioDetalleComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recepcionFacturasService = inject(RecepcionFacturasService);
+  private readonly monedaService = inject(MonedaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   loading = false;
   errorMessage = '';
   detalle: CompraServicioDetalleData | null = null;
+  monedas: MonedaUI[] = [];
 
   get encabezado(): CompraServicioDetalleEncabezado | null {
     return this.detalle?.encabezado ?? null;
@@ -41,6 +46,11 @@ export class CompraServicioDetalleComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.monedaService.getAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (monedas) => { this.monedas = monedas; },
+      error: () => { this.monedas = []; }
+    });
+
     const tipDocu = this.normalize(this.route.snapshot.paramMap.get('tipDocu'));
     const numDocu = this.normalize(this.route.snapshot.paramMap.get('numDocu'));
 
@@ -98,6 +108,12 @@ export class CompraServicioDetalleComponent implements OnInit {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(this.toNumber(value));
+  }
+
+  monedaSimbolo(codigo?: string): string {
+    const moneda = this.normalize(codigo);
+    if (moneda === 'COL' || moneda === 'CRC') return '₡';
+    return this.monedas.find((item) => item.codMoneda === moneda)?.simbolo || moneda || '—';
   }
 
   estadoBadgeClass(estado?: string): string {

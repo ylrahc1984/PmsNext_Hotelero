@@ -55,6 +55,8 @@ export class MovimientosAlmacenComponent implements OnInit {
   almacenes: Almacen[] = [];
   movimientos: MovimientoAlmacen[] = [];
   visibles: MovimientoAlmacen[] = [];
+  totalConsulta = 0;
+  totalPagina = 0;
   cargandoFecha = true;
   consultando = false;
   anulandoId: string | null = null;
@@ -89,6 +91,7 @@ export class MovimientosAlmacenComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((movimientos) => {
       this.movimientos = movimientos;
+      this.totalConsulta = this.sumarImportes(movimientos);
       this.page = 1;
       this.updateVisible();
     });
@@ -232,5 +235,10 @@ export class MovimientosAlmacenComponent implements OnInit {
       return String(left).localeCompare(String(right), 'es', { numeric: true }) * this.sortDirection;
     });
     this.visibles = sorted.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+    this.totalPagina = this.sumarImportes(this.visibles);
+  }
+
+  private sumarImportes(items: MovimientoAlmacen[]): number {
+    return items.reduce((total, item) => total + (item.total != null && Number.isFinite(item.total) ? item.total : 0), 0);
   }
 }

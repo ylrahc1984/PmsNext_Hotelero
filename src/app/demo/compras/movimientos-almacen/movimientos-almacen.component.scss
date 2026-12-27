@@ -46,5 +46,11 @@ h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.025em; }
 .pager-controls select { width: 4.5rem; }
 .pager-controls button { border-color: #dce3eb; }
 .pager-controls button:disabled { opacity: .4; }
+.money-summary { display: flex; justify-content: flex-end; align-items: center; gap: 2rem; padding: .85rem 1.25rem; border-top: 1px solid #e3eaf0; background: #f7fbfd; font-variant-numeric: tabular-nums; }
+.money-summary > div { display: flex; align-items: baseline; gap: .75rem; }
+.money-summary span { color: #62758a; font-size: .82rem; }
+.money-summary strong { color: #203b53; font-size: 1.05rem; }
+.money-summary-all { padding-left: 1.25rem; border-left: 1px solid #dbe5ed; }
+.money-summary-all strong { color: #176c78; font-size: 1.25rem; }
 @media (max-width: 1100px) { .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .date-range { grid-column: span 2; } .filter-grid > .field:nth-child(2), .filter-grid > .field:nth-child(3), .filter-grid > .field:nth-child(4), .filter-grid > .field:nth-child(5), .filter-actions { grid-column: span 2; } }
-@media (max-width: 680px) { .movimientos-page { padding: .75rem; } .page-heading, .pager { align-items: flex-start; flex-direction: column; } .filter-grid { grid-template-columns: 1fr; } .date-range, .filter-grid > .field:nth-child(n), .filter-actions { grid-column: 1; } .filter-actions { justify-content: flex-start; } .section-heading > span { display: none; } .pager-controls { flex-wrap: wrap; } }
+@media (max-width: 680px) { .movimientos-page { padding: .75rem; } .page-heading, .pager { align-items: flex-start; flex-direction: column; } .filter-grid { grid-template-columns: 1fr; } .date-range, .filter-grid > .field:nth-child(n), .filter-actions { grid-column: 1; } .filter-actions { justify-content: flex-start; } .section-heading > span { display: none; } .pager-controls { flex-wrap: wrap; } .money-summary { align-items: flex-end; flex-direction: column; gap: .5rem; } .money-summary-all { padding-left: 0; border-left: 0; } }

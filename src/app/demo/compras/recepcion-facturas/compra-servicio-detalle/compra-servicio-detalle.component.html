@@ -1,169 +1,128 @@
 <div class="detail-page">
-  <div class="detail-page__header">
-    <div class="detail-page__title-block" *ngIf="encabezado as header">
-      <div class="detail-page__title-row">
-        <h2 class="detail-page__title">Factura</h2>
-        <span class="doc-chip doc-chip--number">#{{ header.PAC00_NumDocu }}</span>
-        <span class="doc-chip doc-chip--type">{{ header.PAC00_TipDocu }}</span>
-        <span class="doc-chip doc-chip--status">{{ header.PAC00_Estado || 'N/D' }}</span>
+  <header class="detail-page__header">
+    <div class="detail-page__identity">
+      <span class="detail-page__icon" aria-hidden="true"><i class="feather icon-file-text"></i></span>
+      <div class="detail-page__heading">
+        <div class="detail-page__title-row">
+          <h1 class="detail-page__title">Compra de servicios</h1>
+          <ng-container *ngIf="encabezado as header">
+            <span class="doc-number">#{{ header.PAC00_NumDocu }}</span>
+            <span class="doc-chip doc-chip--type">{{ header.PAC00_TipDocu || '—' }}</span>
+            <span class="doc-chip" [ngClass]="estadoBadgeClass(header.PAC00_Estado)">{{ header.PAC00_Estado || 'N/D' }}</span>
+          </ng-container>
+        </div>
+        <ng-container *ngIf="encabezado as header">
+          <div class="detail-page__supplier" [title]="header.PAC00_NomProve || ''">{{ header.PAC00_NomProve || '—' }}</div>
+          <div class="detail-page__identification">Identificación: {{ header.PAC00_RucProve || '—' }}</div>
+        </ng-container>
       </div>
-      <div class="detail-page__meta">{{ header.PAC00_NomProve }} · RUC: {{ header.PAC00_RucProve || 'N/D' }}</div>
-      <div class="detail-page__submeta">Resumen, detalle y pagos</div>
     </div>
-
-    <div class="detail-page__actions">
-      <button class="icon-action" type="button" (click)="volver()" aria-label="Volver">
-        <i class="feather icon-chevron-left"></i>
+    <div class="detail-page__actions" aria-label="Acciones del documento">
+      <button class="icon-action" type="button" (click)="volver()" title="Volver a recepción de facturas" aria-label="Volver a recepción de facturas">
+        <i class="feather icon-arrow-left" aria-hidden="true"></i>
       </button>
-      <button class="icon-action" type="button" disabled aria-label="Actualizar">
-        <i class="feather icon-rotate-ccw"></i>
+      <button class="icon-action" type="button" disabled title="Acción no disponible" aria-label="Acción no disponible">
+        <i class="feather icon-rotate-ccw" aria-hidden="true"></i>
       </button>
-      <button class="icon-action icon-action--primary" type="button" disabled aria-label="Imprimir">
-        <i class="feather icon-printer"></i>
+      <button class="icon-action icon-action--primary" type="button" disabled title="Impresión no disponible" aria-label="Impresión no disponible">
+        <i class="feather icon-printer" aria-hidden="true"></i>
       </button>
     </div>
-  </div>
+  </header>
 
-  <div *ngIf="errorMessage" class="alert alert-danger mb-4">
-    <i class="feather icon-alert-triangle me-2"></i>
+  <div *ngIf="errorMessage" class="alert alert-danger detail-alert" role="alert">
+    <i class="feather icon-alert-triangle" aria-hidden="true"></i>
     {{ errorMessage }}
   </div>
 
-  <div *ngIf="loading" class="loading-panel">
-    <span class="spinner-border" aria-hidden="true"></span>
-    <p class="mb-0">Cargando detalle de compra...</p>
+  <div *ngIf="loading" class="loading-panel" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    Cargando detalle de compra...
   </div>
 
   <ng-container *ngIf="!loading && encabezado as header">
-    <div class="detail-top-grid">
-      <section class="panel panel--general">
+    <div class="overview-grid">
+      <section class="panel general-panel" aria-labelledby="general-title">
         <div class="panel__header">
-          <div class="panel__title">
-            <i class="feather icon-file-text"></i>
-            <span>Datos Generales</span>
-          </div>
+          <h2 id="general-title" class="panel__title"><span class="section-icon" aria-hidden="true"><i class="feather icon-file-text"></i></span>Datos generales</h2>
         </div>
+        <div class="general-groups">
+          <section class="general-group" aria-labelledby="document-group-title">
+            <h3 id="document-group-title">Documento</h3>
+            <dl class="info-list">
+              <div class="info-item"><dt>Tipo documento</dt><dd>{{ header.PAC00_TipDocu || '—' }}</dd></div>
+              <div class="info-item"><dt>Serie / Número</dt><dd>{{ header.PAC00_Serie || '—' }} / {{ header.PAC00_NumFactura || '—' }}</dd></div>
+              <div class="info-item"><dt>Fecha documento</dt><dd>{{ formatDate(header.PAC00_FecFactu) }}</dd></div>
+              <div class="info-item"><dt>Fecha ingreso</dt><dd>{{ formatDate(header.PAC00_Fecha) }}</dd></div>
+              <div class="info-item"><dt>Fecha vencimiento</dt><dd>{{ formatDate(header.PAC00_FecVen) }}</dd></div>
+              <div class="info-item"><dt>Moneda</dt><dd>{{ header.PAC00_Moneda || '—' }}</dd></div>
+              <div class="info-item"><dt>Tipo cambio</dt><dd class="numeric">{{ formatMoney(header.PAC00_TCambio) }}</dd></div>
+            </dl>
+          </section>
 
-        <div class="general-grid">
-          <div class="general-field">
-            <span class="general-field__label">Tipo documento</span>
-            <strong>{{ header.PAC00_TipDocu }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Serie / Número</span>
-            <strong>{{ header.PAC00_Serie }}-{{ header.PAC00_NumFactura }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Fecha documento</span>
-            <strong>{{ formatDate(header.PAC00_FecFactu) }}</strong>
-          </div>
+          <section class="general-group" aria-labelledby="supplier-group-title">
+            <h3 id="supplier-group-title">Proveedor</h3>
+            <dl class="info-list">
+              <div class="info-item"><dt>Nombre</dt><dd class="long-value">{{ header.PAC00_NomProve || '—' }}</dd></div>
+              <div class="info-item"><dt>Código</dt><dd>{{ header.PAC00_CodProve || '—' }}</dd></div>
+              <div class="info-item"><dt>Identificación</dt><dd>{{ header.PAC00_RucProve || '—' }}</dd></div>
+              <div class="info-item"><dt>Tipo documento proveedor</dt><dd>{{ header.PAC00_TipDocPrv || '—' }}</dd></div>
+            </dl>
+          </section>
 
-          <div class="general-field general-field--wide">
-            <span class="general-field__label">Cliente</span>
-            <strong>{{ header.PAC00_NomProve }}</strong>
-            <small>{{ header.PAC00_CodProve }} · {{ header.PAC00_RucProve || 'N/D' }}</small>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Condición venta</span>
-            <strong>{{ header.PAC00_FrmPago || '—' }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Punto de venta</span>
-            <strong>{{ header.PAC00_Asiento || '—' }}</strong>
-          </div>
-
-          <div class="general-field">
-            <span class="general-field__label">Moneda</span>
-            <strong>{{ header.PAC00_Moneda }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Tipo cambio</span>
-            <strong>{{ formatMoney(header.PAC00_TCambio) }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Vendedor</span>
-            <strong>{{ header.PAC00_Operador || 'N/D' }}</strong>
-          </div>
-          <div class="general-field">
-            <span class="general-field__label">Actividad</span>
-            <strong>{{ header.PAC00_NumOrden || '—' }}</strong>
-          </div>
-
-          <div class="general-field">
-            <span class="general-field__label">Mesa / Pax</span>
-            <strong>— · 0</strong>
-          </div>
+          <section class="general-group" aria-labelledby="commercial-group-title">
+            <h3 id="commercial-group-title">Información comercial</h3>
+            <dl class="info-list">
+              <div class="info-item"><dt>Forma de pago</dt><dd>{{ header.PAC00_FrmPago || '—' }}</dd></div>
+              <div class="info-item"><dt>Orden de compra</dt><dd>{{ header.PAC00_NumOrden || '—' }}</dd></div>
+              <div class="info-item"><dt>Asiento contable</dt><dd>{{ header.PAC00_Asiento || '—' }}</dd></div>
+              <div class="info-item"><dt>Operador</dt><dd>{{ header.PAC00_Operador || '—' }}</dd></div>
+              <div class="info-item"><dt>Concepto</dt><dd class="long-value">{{ header.PAC00_Concepto || '—' }}</dd></div>
+            </dl>
+          </section>
         </div>
       </section>
 
-      <aside class="summary-stack">
-        <section class="summary-card">
-          <div class="summary-card__head">
+      <aside class="panel financial-panel" aria-labelledby="financial-title">
+        <div class="panel__header financial-panel__header">
+          <h2 id="financial-title" class="panel__title"><span class="section-icon" aria-hidden="true"><i class="feather icon-credit-card"></i></span>Resumen financiero</h2>
+          <span class="currency-badge">{{ header.PAC00_Moneda || '—' }}</span>
+        </div>
+        <div class="financial-panel__body">
+          <div class="financial-total">
             <span>Total documento</span>
+            <strong><small>{{ monedaSimbolo(header.PAC00_Moneda) }}</small> {{ formatMoney(header.PAC00_TotalDocu) }}</strong>
           </div>
-          <div class="summary-card__body">
-            <div class="summary-card__amount">
-              {{ formatMoney(header.PAC00_TotalDocu) }}
-              <span class="summary-card__currency">{{ header.PAC00_Moneda }}</span>
-            </div>
-            <button class="summary-card__icon" type="button" disabled aria-label="Documento">
-              <i class="feather icon-credit-card"></i>
-            </button>
+          <div class="financial-rows">
+            <div class="financial-row"><span>Subtotal</span><strong>{{ formatMoney(header.PAC00_SubTotal) }}</strong></div>
+            <div class="financial-row"><span>Descuento</span><strong title="El detalle recibido no informa un descuento separado">—</strong></div>
+            <div class="financial-row"><span>Impuestos</span><strong>{{ formatMoney(header.PAC00_Impuesto) }}</strong></div>
+            <div class="financial-divider"></div>
+            <div class="financial-row"><span>Total pagos</span><strong>{{ formatMoney(header.PAC00_TotPagado) }}</strong></div>
+            <div class="financial-row financial-row--difference"><span>Diferencia</span><strong>{{ formatMoney(header.PAC00_TotPagado - header.PAC00_TotalDocu) }}</strong></div>
           </div>
-          <div class="summary-card__foot">Líneas: {{ detalleLineas.length }} · Pagos: {{ pagosProveedor.length }}</div>
-        </section>
-
-        <section class="panel panel--totals">
-          <div class="totals-list">
-            <div class="totals-row">
-              <span>Subtotal</span>
-              <strong>{{ formatMoney(header.PAC00_SubTotal) }}</strong>
-            </div>
-            <div class="totals-row">
-              <span>Descuento</span>
-              <strong>{{ formatMoney(0) }}</strong>
-            </div>
-            <div class="totals-row">
-              <span>Impuestos</span>
-              <strong>{{ formatMoney(header.PAC00_Impuesto) }}</strong>
-            </div>
-            <div class="totals-divider"></div>
-            <div class="totals-row totals-row--strong">
-              <span>Total</span>
-              <strong>{{ formatMoney(header.PAC00_TotalDocu) }}</strong>
-            </div>
-            <div class="totals-row">
-              <span>Total Pagos</span>
-              <strong>{{ formatMoney(header.PAC00_TotPagado) }}</strong>
-            </div>
-            <div class="totals-row totals-row--danger">
-              <span>Diferencia</span>
-              <strong>{{ formatMoney(header.PAC00_TotPagado - header.PAC00_TotalDocu) }}</strong>
-            </div>
+          <div class="financial-counts">
+            <span>{{ detalleLineas.length }} {{ detalleLineas.length === 1 ? 'línea' : 'líneas' }}</span>
+            <span>{{ pagosProveedor.length }} {{ pagosProveedor.length === 1 ? 'pago' : 'pagos' }}</span>
           </div>
-        </section>
+        </div>
       </aside>
     </div>
 
-    <section class="panel panel--table mt-4">
+    <section class="panel table-panel" aria-labelledby="lines-title">
       <div class="panel__header">
-        <div class="panel__title">
-          <i class="feather icon-layers"></i>
-          <span>Detalle</span>
-          <span class="count-badge">{{ detalleLineas.length }}</span>
-        </div>
+        <h2 id="lines-title" class="panel__title"><span class="section-icon" aria-hidden="true"><i class="feather icon-list"></i></span>Detalle del documento <span class="count-badge">{{ detalleLineas.length }}</span></h2>
       </div>
-
-      <div class="table-responsive">
-        <table class="table table-compact detail-table mb-0">
+      <div class="table-responsive table-wrap" *ngIf="detalleLineas.length; else noLineas">
+        <table class="table detail-table mb-0">
           <thead>
             <tr>
               <th>Orden</th>
               <th>Código</th>
               <th>Descripción</th>
               <th class="text-end">Cantidad</th>
-              <th class="text-end">Precio</th>
-              <th class="text-end">%Desc</th>
+              <th class="text-end">Subtotal</th>
+              <th class="text-end">% Impuesto</th>
               <th class="text-end">Impuesto</th>
               <th class="text-end">Total</th>
             </tr>
@@ -172,42 +131,37 @@
             <tr *ngFor="let linea of detalleLineas; trackBy: trackByLinea">
               <td>{{ linea.PAC02_Orden }}</td>
               <td class="font-monospace">{{ linea.PAC02_CodProdu }}</td>
-              <td class="detail-table__desc">{{ linea.PAC02_Producto }}</td>
-              <td class="text-end">{{ formatMoney(linea.PAC02_Cantidad) }}</td>
-              <td class="text-end">{{ formatMoney(linea.PAC02_SubTotal) }}</td>
-              <td class="text-end">{{ formatMoney(0) }}</td>
-              <td class="text-end">{{ formatMoney(linea.PAC02_Impuesto) }}</td>
-              <td class="text-end detail-table__total">{{ formatMoney(linea.PAC02_Total) }}</td>
-            </tr>
-            <tr *ngIf="!detalleLineas.length">
-              <td colspan="8" class="text-center text-muted py-4">No hay líneas de detalle para mostrar.</td>
+              <td class="detail-table__desc">{{ linea.PAC02_Producto || '—' }}</td>
+              <td class="text-end numeric">{{ formatMoney(linea.PAC02_Cantidad) }}</td>
+              <td class="text-end numeric">{{ formatMoney(linea.PAC02_SubTotal) }}</td>
+              <td class="text-end numeric">{{ formatMoney(linea.PAC02_PorImp) }}%</td>
+              <td class="text-end numeric">{{ formatMoney(linea.PAC02_Impuesto) }}</td>
+              <td class="text-end numeric detail-table__total">{{ formatMoney(linea.PAC02_Total) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <ng-template #noLineas>
+        <div class="empty-state"><i class="feather icon-list" aria-hidden="true"></i><span>No hay líneas de detalle para mostrar.</span></div>
+      </ng-template>
     </section>
 
-    <section class="panel panel--table mt-4">
+    <section class="panel table-panel" aria-labelledby="payments-title">
       <div class="panel__header">
-        <div class="panel__title">
-          <i class="feather icon-credit-card"></i>
-          <span>Pagos</span>
-          <span class="count-badge">{{ pagosProveedor.length }}</span>
-        </div>
+        <h2 id="payments-title" class="panel__title"><span class="section-icon" aria-hidden="true"><i class="feather icon-credit-card"></i></span>Pagos registrados <span class="count-badge">{{ pagosProveedor.length }}</span></h2>
       </div>
-
-      <div class="table-responsive" *ngIf="pagosProveedor.length; else noPagos">
-        <table class="table table-compact payments-table mb-0">
+      <div class="table-responsive table-wrap" *ngIf="pagosProveedor.length; else noPagos">
+        <table class="table payments-table mb-0">
           <thead>
             <tr>
-              <th>Orden</th>
-              <th>Forma Pago</th>
-              <th>Tipo</th>
+              <th>N.º interno</th>
+              <th>Forma pago</th>
+              <th>Tipo doc. proveedor</th>
               <th>Moneda</th>
               <th class="text-end">Monto</th>
               <th>Referencia</th>
-              <th>Tarjeta</th>
-              <th>Vencimiento</th>
+              <th>Serie doc. proveedor</th>
+              <th>Fecha / hora</th>
             </tr>
           </thead>
           <tbody>
@@ -216,17 +170,16 @@
               <td>{{ pago.PAC05_TipoPago || 'N/D' }}</td>
               <td>{{ pago.PAC05_TipoDocPrv || 'N/D' }}</td>
               <td>{{ pago.PAC05_Moneda || 'N/D' }}</td>
-              <td class="text-end">{{ formatMoney(pago.PAC05_Monto) }}</td>
-              <td>{{ pago.PAC05_NumFacturaPrv || pago.PAC05_Descripcion || 'N/D' }}</td>
+              <td class="text-end numeric">{{ formatMoney(pago.PAC05_Monto) }}</td>
+              <td class="long-value">{{ pago.PAC05_NumFacturaPrv || pago.PAC05_Descripcion || 'N/D' }}</td>
               <td>{{ pago.PAC05_SerieDocPrv || '—' }}</td>
               <td>{{ formatDateTime(pago.PAC05_Fecha, pago.PAC05_Hora) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-
       <ng-template #noPagos>
-        <div class="empty-table-state">No hay pagos registrados.</div>
+        <div class="empty-state"><i class="feather icon-credit-card" aria-hidden="true"></i><span>No hay pagos registrados.</span></div>
       </ng-template>
     </section>
   </ng-container>

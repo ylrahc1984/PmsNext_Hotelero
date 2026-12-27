@@ -1186,13 +1186,11 @@ const routes: Routes = [
         },
         {
           path: 'movimientos-almacen/nuevo',
-          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent),
-          canDeactivate: [(component: import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').MovimientoAlmacenFormComponent) => component.canLeave()]
+          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent)
         },
         {
           path: 'movimientos-almacen/:tipoDocumento/:numeroDocumento/:modo',
-          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent),
-          canDeactivate: [(component: import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').MovimientoAlmacenFormComponent) => component.canLeave()]
+          loadComponent: () => import('./demo/compras/movimientos-almacen/movimiento-almacen-form/movimiento-almacen-form.component').then((c) => c.MovimientoAlmacenFormComponent)
         },
         {
           path: 'ordenes-compra',

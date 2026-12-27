@@ -62,5 +62,9 @@
       </table>
     </div>
     <footer *ngIf="movimientos.length" class="pager"><span>Mostrando {{ start }}–{{ end }} de {{ movimientos.length }} movimientos</span><div class="pager-controls"><label for="page-size">Registros por página</label><select id="page-size" class="form-select form-select-sm" [value]="pageSize" #size (change)="changePageSize(size.value)"><option *ngFor="let option of pageSizes" [value]="option">{{ option }}</option></select><span>Página {{ page }} de {{ totalPages }}</span><button type="button" aria-label="Página anterior" [disabled]="page === 1" (click)="changePage(-1)"><i class="feather icon-chevron-left"></i></button><button type="button" aria-label="Página siguiente" [disabled]="page === totalPages" (click)="changePage(1)"><i class="feather icon-chevron-right"></i></button></div></footer>
+    <div *ngIf="movimientos.length && !consultando && !error" class="money-summary" aria-label="Totales monetarios de los movimientos">
+      <div class="money-summary-page"><span>Total de esta página</span><strong>{{ totalPagina | number:'1.2-2' }}</strong></div>
+      <div class="money-summary-all"><span>Total de la consulta</span><strong>{{ totalConsulta | number:'1.2-2' }}</strong></div>
+    </div>
   </section>
 </section>
