@@ -4468,11 +4468,9 @@ export class RoomStayManagementComponent implements OnInit {
           'Estado de Cuenta'
         );
       } else {
-        const result = await this.roomStatementPdfService.open(roomNumber, reservationNumber);
+        await this.roomStatementPdfService.open(roomNumber, reservationNumber);
         this.toastService.success(
-          result === 'opened'
-            ? 'El Estado de Cuenta se abrió en una nueva pestaña.'
-            : 'El navegador bloqueó la vista previa; el PDF fue descargado.',
+          'El PDF del Estado de Cuenta fue descargado.',
           4500,
           'Estado de Cuenta'
         );

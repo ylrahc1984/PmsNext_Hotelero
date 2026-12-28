@@ -1,18 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import type {
-  Content,
-  TableCell,
-  TCreatedPdf,
-  TDocumentDefinitions
-} from 'pdfmake/interfaces';
+import type { Content, TableCell, TCreatedPdf, TDocumentDefinitions } from 'pdfmake/interfaces';
 
 import { EmpresaContextService } from 'src/app/core/services/empresa-context.service';
 import { formatPmsDateTimeDDMMYYYY } from 'src/app/core/utils/pms-date.util';
-import {
-  RoomStatementCharge,
-  RoomStatementData,
-  RoomStatementTotals
-} from './room-statement.model';
+import { RoomStatementCharge, RoomStatementData, RoomStatementTotals } from './room-statement.model';
 import { RoomStatementDataService } from './room-statement-data.service';
 
 type PdfMakeBrowser = {
@@ -20,7 +11,24 @@ type PdfMakeBrowser = {
   createPdf(documentDefinition: TDocumentDefinitions): TCreatedPdf;
 };
 
-export type RoomStatementPdfOpenResult = 'opened' | 'downloaded';
+export type RoomStatementPdfOpenResult = 'downloaded';
+
+const PDF = {
+  // pdfmake measures pages and margins in points (72 pt per inch).
+  margins: [28.35, 22.68, 28.35, 28.35] as [number, number, number, number],
+  colors: {
+    navy: '#17354A',
+    teal: '#237C85',
+    text: '#243447',
+    muted: '#64748B',
+    group: '#EDF2F6',
+    rule: '#DCE3E9'
+  },
+  // Portrait Letter leaves 555.3 pt between the side margins.
+  columns: [70, 82, 28, 190, 56, 30, 71] as number[],
+  cellPaddingX: 2,
+  cellPaddingY: 1.4
+};
 
 @Injectable({ providedIn: 'root' })
 export class RoomStatementPdfService {
@@ -29,28 +37,11 @@ export class RoomStatementPdfService {
   private pdfMakePromise?: Promise<PdfMakeBrowser>;
 
   async open(roomNumber: string, reservationNumber = ''): Promise<RoomStatementPdfOpenResult> {
-    const previewWindow = this.reservePreviewWindow();
-
-    try {
-      const data = await this.dataService.load(roomNumber, reservationNumber);
-      const pdfMake = await this.getPdfMake();
-      const blob = await pdfMake.createPdf(this.buildDocumentDefinition(data)).getBlob();
-
-      if (previewWindow && !previewWindow.closed) {
-        const objectUrl = URL.createObjectURL(blob);
-        previewWindow.location.replace(objectUrl);
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 300_000);
-        return 'opened';
-      }
-
-      this.downloadBlob(blob, this.filename(data));
-      return 'downloaded';
-    } catch (error) {
-      if (previewWindow && !previewWindow.closed) {
-        previewWindow.close();
-      }
-      throw error;
-    }
+    const data = await this.dataService.load(roomNumber, reservationNumber);
+    const pdfMake = await this.getPdfMake();
+    const blob = await pdfMake.createPdf(this.buildDocumentDefinition(data)).getBlob();
+    this.downloadBlob(blob, this.filename(data));
+    return 'downloaded';
   }
 
   private async getPdfMake(): Promise<PdfMakeBrowser> {
@@ -87,390 +78,246 @@ export class RoomStatementPdfService {
 
     return {
       pageSize: 'LETTER',
-      pageMargins: [44, 42, 44, 58],
+      pageOrientation: 'portrait',
+      pageMargins: PDF.margins,
       info: {
-        title: `Estado de Cuenta - Habitacion ${data.roomNumber}`,
+        title: `Estado de Cuenta - Habitación ${data.roomNumber}`,
         author: companyName,
         subject: 'Estado de Cuenta de la estancia'
       },
-      defaultStyle: {
-        font: 'Roboto',
-        fontSize: 8.5,
-        color: '#26364A',
-        lineHeight: 1.15
-      },
+      defaultStyle: { font: 'Roboto', fontSize: 8, color: PDF.colors.text },
+      header: (currentPage: number): Content => currentPage === 1
+        ? { text: '' }
+        : {
+            columns: [
+              { text: `ESTADO DE CUENTA  ·  Habitación ${data.roomNumber}  ·  Reserva ${data.reservationNumber || '-'}`, bold: true },
+              { text: companyName, alignment: 'right' }
+            ],
+            fontSize: 7,
+            color: PDF.colors.muted,
+            margin: [PDF.margins[0], 8, PDF.margins[2], 0]
+          },
       footer: (currentPage: number, pageCount: number): Content => ({
-        margin: [44, 11, 44, 0],
-        columns: [
+        margin: [PDF.margins[0], 2, PDF.margins[2], 0],
+        stack: [
           {
-            text: `Fecha operativa: ${data.operationalDate}  |  Operador: ${data.operator || '-'}`,
-            color: '#66758A',
-            fontSize: 7.2
+            text: 'Este estado refleja los cargos disponibles al momento de su generación y puede variar si se registran nuevas operaciones.',
+            fontSize: 6.8,
+            color: PDF.colors.muted
           },
           {
-            text: `Pagina ${currentPage} de ${pageCount}`,
-            alignment: 'right',
-            color: '#66758A',
-            fontSize: 7.2
+            columns: [
+              { text: `Fecha operativa: ${data.operationalDate}  |  Operador: ${data.operator || '-'}  |  Emitido: ${this.formatDateTime(data.generatedAt)}` },
+              { text: `Página ${currentPage} de ${pageCount}`, alignment: 'right' }
+            ],
+            fontSize: 7,
+            color: PDF.colors.muted,
+            margin: [0, 2, 0, 0]
           }
         ]
       }),
       content: [
-        { text: companyName, style: 'companyName' },
-        ...(legalName && legalName.toUpperCase() !== companyName.toUpperCase()
-          ? [{ text: legalName, style: 'legalName' } as Content]
-          : []),
-        ...(company?.MA04_Ruc
-          ? [{ text: `Cedula juridica: ${company.MA04_Ruc}`, style: 'companyMeta' } as Content]
-          : []),
-        ...(contact
-          ? [{ text: contact, style: 'companyMeta', margin: [16, 2, 16, 0] } as Content]
-          : []),
-        {
-          canvas: [{
-            type: 'line',
-            x1: 0,
-            y1: 0,
-            x2: 524,
-            y2: 0,
-            lineWidth: 1.6,
-            lineColor: '#167D8D'
-          }],
-          margin: [0, 14, 0, 13]
-        },
-        { text: 'ESTADO DE CUENTA', style: 'documentTitle' },
-        {
-          table: {
-            widths: ['*'],
-            body: [[{
-              text: 'DOCUMENTO INFORMATIVO - NO ES DOCUMENTO FISCAL',
-              alignment: 'center',
-              bold: true,
-              color: '#116878',
-              fillColor: '#E7F5F7',
-              margin: [5, 5, 5, 5]
-            }]]
-          },
-          layout: 'noBorders',
-          margin: [115, 7, 115, 12]
-        },
-        {
-          table: {
-            widths: [74, '*', 74, '*'],
-            body: [
-              this.infoRow('Habitacion', data.roomNumber, 'Reserva', data.reservationNumber),
-              this.infoRow('Folio master', data.masterFolio, 'Plan', data.plan),
-              this.infoRow('Entrada', data.checkIn, 'Salida', data.checkOut),
-              this.infoRow('Agencia', data.agency, 'Moneda', data.currency),
-              [
-                this.infoLabel('Huespedes'),
-                {
-                  text: data.guests.join(', ') || '-',
-                  colSpan: 3,
-                  color: '#26364A'
-                },
-                { text: '' },
-                { text: '' }
-              ]
-            ]
-          },
-          layout: {
-            hLineWidth: () => 0.55,
-            vLineWidth: () => 0,
-            hLineColor: () => '#DCE4EC',
-            paddingTop: () => 5.5,
-            paddingBottom: () => 5.5,
-            paddingLeft: () => 5,
-            paddingRight: () => 5
-          },
-          margin: [0, 0, 0, 16]
-        },
-        ...this.section(
-          'CARGOS DE LA ESTANCIA',
-          data.charges.filter((charge) => charge.bucket === 'lodging'),
-          data.lodgingTotals,
-          data.currency
-        ),
-        ...this.section(
-          'CARGOS EXTRAS',
-          data.charges.filter((charge) => charge.bucket === 'extras'),
-          data.extraTotals,
-          data.currency
-        ),
+        this.corporateHeader(companyName, legalName, company?.MA04_Ruc || '', contact, data.roomNumber),
+        this.stayInformation(data),
+        ...this.section('CARGOS DE LA ESTANCIA', data.charges.filter((charge) => charge.bucket === 'lodging')),
+        ...this.section('CARGOS EXTRAS', data.charges.filter((charge) => charge.bucket === 'extras')),
+        this.financialSummary(data.totals, data.currency)
+      ]
+    };
+  }
+
+  private corporateHeader(name: string, legalName: string, ruc: string, contact: string, room: string): Content {
+    return {
+      stack: [
         {
           columns: [
             {
               width: '*',
               stack: [
-                {
-                  text: 'Resumen general',
-                  bold: true,
-                  fontSize: 10,
-                  color: '#17364F'
-                },
-                {
-                  text: `Emitido el ${this.formatDateTime(data.generatedAt)} con informacion consultada en tiempo real.`,
-                  fontSize: 7.5,
-                  color: '#66758A',
-                  margin: [0, 4, 28, 0]
-                }
-              ],
-              margin: [0, 18, 0, 0]
+                { text: name, fontSize: 16, bold: true, color: PDF.colors.navy },
+                ...(legalName && legalName.toUpperCase() !== name.toUpperCase()
+                  ? [{ text: legalName, fontSize: 9, color: PDF.colors.text }] : []),
+                ...(ruc ? [{ text: `Cédula jurídica: ${ruc}`, fontSize: 7.5, color: PDF.colors.muted }] : []),
+                ...(contact ? [{ text: contact, fontSize: 7.5, color: PDF.colors.muted }] : [])
+              ]
             },
             {
-              width: 225,
-              table: {
-                widths: ['*', 96],
-                body: this.totalRows(data.totals, data.currency, true)
-              },
-              layout: this.totalsLayout(),
-              margin: [0, 14, 0, 0]
+            width: 180,
+              alignment: 'right',
+              stack: [
+                { text: 'ESTADO DE CUENTA', fontSize: 15, bold: true, color: PDF.colors.navy },
+                { text: `Habitación ${room || '-'}`, fontSize: 16, bold: true, color: PDF.colors.teal },
+                { text: 'Documento informativo · No fiscal', fontSize: 7.5, color: PDF.colors.muted }
+              ]
             }
           ],
-          unbreakable: true
+          columnGap: 16
         },
-        {
-          text: 'Este estado refleja los cargos disponibles al momento de su generacion y puede variar si se registran nuevas operaciones.',
-          alignment: 'center',
-          italics: true,
-          fontSize: 7.5,
-          color: '#66758A',
-          margin: [30, 23, 30, 0]
-        }
-      ],
-      styles: {
-        companyName: {
-          alignment: 'center',
-          bold: true,
-          fontSize: 18,
-          color: '#17364F'
-        },
-        legalName: {
-          alignment: 'center',
-          fontSize: 9,
-          color: '#4C5F73',
-          margin: [0, 3, 0, 0]
-        },
-        companyMeta: {
-          alignment: 'center',
-          fontSize: 8,
-          color: '#66758A',
-          margin: [0, 2, 0, 0]
-        },
-        documentTitle: {
-          alignment: 'center',
-          bold: true,
-          fontSize: 16,
-          color: '#17364F',
-          characterSpacing: 0.9
-        },
-        sectionTitle: {
-          bold: true,
-          fontSize: 9,
-          color: '#167D8D',
-          characterSpacing: 0.7,
-          margin: [0, 0, 0, 6]
-        }
-      }
+        this.rule(7, 7)
+      ]
     };
   }
 
-  private section(
-    title: string,
-    charges: RoomStatementCharge[],
-    totals: RoomStatementTotals,
-    currency: string
-  ): Content[] {
-    if (!charges.length) {
-      return [
-        { text: title, style: 'sectionTitle' },
+  private stayInformation(data: RoomStatementData): Content {
+    return {
+      stack: [
         {
-          text: 'Sin cargos registrados.',
-          color: '#718096',
-          italics: true,
-          fillColor: '#F7F9FC',
-          margin: [8, 7, 8, 7]
+          columns: [
+            this.infoField('RESERVA', data.reservationNumber, 118),
+            this.infoField('FOLIO MASTER', data.masterFolio, 105),
+            this.infoField('ENTRADA', data.checkIn, 95),
+            this.infoField('SALIDA', data.checkOut, 95),
+            this.infoField('MONEDA', data.currency, '*')
+          ],
+          columnGap: 8
         },
-        { text: '', margin: [0, 0, 0, 10] }
-      ];
+        {
+          columns: [
+            this.infoField('AGENCIA', data.agency, 118),
+            this.infoField('PLAN', data.plan, 105),
+            this.infoField('HUÉSPEDES', data.guests.join(', '), '*')
+          ],
+          columnGap: 8,
+          margin: [0, 5, 0, 0]
+        }
+      ],
+      margin: [0, 0, 0, 9]
+    };
+  }
+
+  private infoField(label: string, value: unknown, width: number | '*'): Content {
+    return {
+      width: width === '*' ? undefined : width,
+      stack: [
+        { text: label, fontSize: 7.5, color: PDF.colors.muted },
+        { text: this.display(value), fontSize: 8.5, color: PDF.colors.text, bold: true }
+      ]
+    };
+  }
+
+  private section(title: string, charges: RoomStatementCharge[]): Content[] {
+    if (!charges.length) {
+      return [{
+        columns: [
+          { text: title, width: 220, bold: true, fontSize: 9, color: PDF.colors.teal },
+          { text: 'Sin cargos registrados', color: PDF.colors.muted, fontSize: 8 }
+        ],
+        margin: [0, 3, 0, 9]
+      }];
     }
 
-    const rows: TableCell[][] = [[
-      this.tableHeader('Fecha / Documento', 'left'),
-      this.tableHeader('Detalle', 'left'),
-      this.tableHeader('Total', 'right')
-    ]];
+    const currencies = new Set(charges.flatMap((charge) => [charge.currency, ...charge.lines.map((line) => line.currency)]).filter(Boolean));
+    const sharedCurrency = currencies.size === 1 ? [...currencies][0] : '';
+    const result: Content[] = [];
 
     charges.forEach((charge) => {
-      rows.push([
-        {
-          text: [
-            { text: `${charge.date || '-'} ${charge.time || ''}`, bold: true },
-            { text: `\n${charge.type} ${charge.number}`, fontSize: 7, color: '#6B7B8E' },
-            ...(charge.pointOfSale
-              ? [{ text: `\n${charge.pointOfSale}`, fontSize: 7, color: '#6B7B8E' }]
-              : [])
-          ],
-          fillColor: '#EFF5F8'
-        },
-        {
-          text: charge.guestName || 'Cargo de habitacion',
-          bold: true,
-          fillColor: '#EFF5F8'
-        },
-        {
-          text: this.money(charge.total, currency),
-          alignment: 'right',
-          bold: true,
-          fillColor: '#EFF5F8'
-        }
-      ]);
+      const body: TableCell[][] = [
+        [
+          { text: title, colSpan: 7, bold: true, fontSize: 9, color: PDF.colors.teal },
+          ...this.emptyCells(6)
+        ],
+        [
+          this.tableHeader('FECHA / HORA'),
+          this.tableHeader('DOCUMENTO'),
+          this.tableHeader('PV'),
+          this.tableHeader('HUÉSPED / DESCRIPCIÓN'),
+          this.tableHeader('CÓDIGO'),
+          this.tableHeader('CANT.', 'right'),
+          this.tableHeader(`TOTAL${sharedCurrency ? ` ${sharedCurrency}` : ''}`, 'right')
+        ],
+        [
+          this.groupCell([charge.date || '-', charge.time].filter(Boolean).join(' ')),
+          this.groupCell(`${charge.type} ${charge.number}`),
+          this.groupCell(charge.pointOfSale),
+          this.groupCell(charge.guestName || 'Cargo de habitación'),
+          this.groupCell(''),
+          this.groupCell(''),
+          this.groupCell(this.money(charge.total, sharedCurrency ? '' : charge.currency), 'right')
+        ]
+      ];
 
       charge.lines.forEach((line) => {
-        rows.push([
+        body.push([
+          { text: '' },
+          { text: '' },
           { text: '' },
           {
             text: [
-              { text: `${this.quantity(line.quantity)} x ${line.description}` },
-              ...(line.code ? [{ text: `\n${line.code}`, fontSize: 7, color: '#728197' }] : []),
-              ...(line.comment ? [{ text: `\n${line.comment}`, fontSize: 7, italics: true, color: '#728197' }] : [])
+              { text: line.description },
+              ...(line.comment ? [{ text: `\n${line.comment}`, fontSize: 7, italics: true, color: PDF.colors.muted }] : [])
             ]
           },
-          {
-            text: this.money(line.total, currency),
-            alignment: 'right'
-          }
+          { text: line.code, fontSize: 7.5, color: PDF.colors.muted },
+          { text: this.quantity(line.quantity), alignment: 'right' },
+          { text: this.money(line.total, sharedCurrency ? '' : line.currency), alignment: 'right' }
         ]);
+      });
+
+      result.push({
+        table: {
+          headerRows: 3,
+          keepWithHeaderRows: 1,
+          widths: PDF.columns,
+          body
+        },
+        layout: {
+          hLineWidth: (rowIndex: number) => rowIndex === 0 ? 0 : 0.4,
+          vLineWidth: () => 0,
+          hLineColor: () => PDF.colors.rule,
+          paddingLeft: () => PDF.cellPaddingX,
+          paddingRight: () => PDF.cellPaddingX,
+          paddingTop: () => PDF.cellPaddingY,
+          paddingBottom: () => PDF.cellPaddingY
+        },
+        margin: [0, 0, 0, 3]
       });
     });
 
-    return [
-      { text: title, style: 'sectionTitle' },
-      {
-        table: {
-          headerRows: 1,
-          keepWithHeaderRows: 1,
-          widths: [108, '*', 88],
-          body: rows
+    result.push({ text: '', margin: [0, 0, 0, 6] });
+    return result;
+  }
+
+  private financialSummary(totals: RoomStatementTotals, currency: string): Content {
+    return {
+      stack: [
+        this.rule(2, 7),
+        {
+          text: 'TOTAL GENERAL',
+          alignment: 'right',
+          fontSize: 8,
+          bold: true,
+          color: PDF.colors.muted
         },
-        layout: {
-          hLineWidth: (rowIndex: number) => rowIndex === 0 ? 0 : 0.45,
-          vLineWidth: () => 0,
-          hLineColor: () => '#DCE4EC',
-          paddingTop: () => 6,
-          paddingBottom: () => 6,
-          paddingLeft: () => 6,
-          paddingRight: () => 6
+        {
+          text: this.money(totals.total, currency),
+          alignment: 'right',
+          fontSize: 14,
+          bold: true,
+          color: PDF.colors.navy
         }
-      },
-      {
-        columns: [
-          { width: '*', text: '' },
-          {
-            width: 225,
-            table: {
-              widths: ['*', 96],
-              body: this.totalRows(totals, currency, false)
-            },
-            layout: this.totalsLayout(),
-            margin: [0, 7, 0, 15]
-          }
-        ],
-        unbreakable: true
-      }
-    ];
-  }
-
-  private totalRows(
-    totals: RoomStatementTotals,
-    currency: string,
-    emphasizeTotal: boolean
-  ): TableCell[][] {
-    const rows: TableCell[][] = [
-      this.totalRow('Subtotal', totals.subtotal, currency),
-      ...(totals.discount > 0
-        ? [this.totalRow('Descuento', -totals.discount, currency)]
-        : []),
-      this.totalRow('Neto', totals.net, currency),
-      this.totalRow('Impuestos', totals.taxes, currency)
-    ];
-
-    rows.push([
-      {
-        text: 'TOTAL',
-        bold: true,
-        color: '#FFFFFF',
-        fillColor: emphasizeTotal ? '#153A56' : '#167D8D',
-        margin: [6, 7, 6, 7]
-      },
-      {
-        text: this.money(totals.total, currency),
-        alignment: 'right',
-        bold: true,
-        color: '#FFFFFF',
-        fillColor: emphasizeTotal ? '#153A56' : '#167D8D',
-        margin: [6, 7, 6, 7]
-      }
-    ]);
-
-    return rows;
-  }
-
-  private totalsLayout(): Record<string, unknown> {
-    return {
-      hLineWidth: () => 0.45,
-      vLineWidth: () => 0,
-      hLineColor: () => '#DCE4EC'
+      ],
+      unbreakable: true,
+      margin: [0, 4, 0, 0]
     };
   }
 
-  private infoRow(labelA: string, valueA: unknown, labelB: string, valueB: unknown): TableCell[] {
-    return [
-      this.infoLabel(labelA),
-      { text: this.display(valueA), color: '#26364A' },
-      this.infoLabel(labelB),
-      { text: this.display(valueB), color: '#26364A' }
-    ];
+  private tableHeader(text: string, alignment: 'left' | 'right' = 'left'): TableCell {
+    return { text, alignment, bold: true, fontSize: 7.5, color: PDF.colors.navy, fillColor: PDF.colors.group };
   }
 
-  private infoLabel(label: string): TableCell {
-    return { text: label, bold: true, color: '#66758A', fontSize: 8 };
+  private groupCell(text: string, alignment: 'left' | 'right' = 'left'): TableCell {
+    return { text, alignment, bold: true, fontSize: 7.8, color: PDF.colors.navy, fillColor: PDF.colors.group };
   }
 
-  private tableHeader(text: string, alignment: 'left' | 'right'): TableCell {
+  private emptyCells(count: number): TableCell[] {
+    return Array.from({ length: count }, () => ({ text: '' }));
+  }
+
+  private rule(top: number, bottom: number): Content {
     return {
-      text,
-      alignment,
-      bold: true,
-      color: '#FFFFFF',
-      fillColor: '#153A56',
-      margin: [0, 3, 0, 3]
+      canvas: [{ type: 'line', x1: 0, y1: 0, x2: 555, y2: 0, lineWidth: 0.6, lineColor: PDF.colors.rule }],
+      margin: [0, top, 0, bottom]
     };
-  }
-
-  private totalRow(label: string, value: number, currency: string): TableCell[] {
-    return [
-      { text: label, color: '#536579', margin: [6, 4, 6, 4] },
-      {
-        text: this.money(value, currency),
-        alignment: 'right',
-        bold: true,
-        margin: [6, 4, 6, 4]
-      }
-    ];
-  }
-
-  private reservePreviewWindow(): Window | null {
-    const preview = window.open('', '_blank');
-    if (!preview) {
-      return null;
-    }
-
-    preview.opener = null;
-    preview.document.title = 'Generando Estado de Cuenta';
-    preview.document.body.innerHTML =
-      '<div style="font:600 15px Arial,sans-serif;color:#334155;padding:32px">Generando Estado de Cuenta...</div>';
-    return preview;
   }
 
   private downloadBlob(blob: Blob, filename: string): void {
@@ -482,7 +329,7 @@ export class RoomStatementPdfService {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }
 
   private filename(data: RoomStatementData): string {
