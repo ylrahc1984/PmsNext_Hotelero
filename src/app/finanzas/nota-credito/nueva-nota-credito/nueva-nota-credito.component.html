@@ -50,11 +50,15 @@
                       class="form-select form-select-sm"
                       formControlName="tipNC"
                     >
-                      <option value="">Seleccione...</option>
+                      <option value="">{{ tiposNotaCreditoLoading ? 'Cargando tipos de NC...' : 'Seleccione...' }}</option>
                       <option *ngFor="let tipo of tiposNotaCredito; trackBy: trackByTipoNC" [value]="tipo.CA04_CodDocu">
                         {{ tipo.CA04_CodDocu }} - {{ tipo.CA04_NomDocu }}
                       </option>
                     </select>
+                    <div *ngIf="tiposNotaCreditoError && !tiposNotaCreditoLoading" class="text-danger small mt-1" role="alert">
+                      {{ tiposNotaCreditoError }}
+                      <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" (click)="reintentarTiposNotaCredito()">Reintentar</button>
+                    </div>
                   </div>
                   <div class="col-md-6">
                     <label class="form-label nc-label">Fecha</label>
@@ -75,8 +79,9 @@
                     <div class="invalid-feedback">Seleccione el motivo de anulacion.</div>
                   </div>
                   <div class="col-md-6">
-                    <label class="form-label nc-label">Observación</label>
+                    <label for="nc-observacion" class="form-label nc-label">Observación <span class="nc-required-dot" aria-hidden="true"></span><span class="visually-hidden"> (obligatorio)</span></label>
                     <input
+                      id="nc-observacion"
                       class="form-control form-control-sm"
                       formControlName="observacion"
                       placeholder="Observación"

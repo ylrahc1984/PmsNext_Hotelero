@@ -163,7 +163,7 @@
                 <td class="text-nowrap">{{ documento.operador || 'N/D' }}</td>
                 <td class="text-center">
 
-                  <div ngbDropdown container="body" placement="bottom-end" class="doc-action-menu">
+                  <div ngbDropdown container="body" placement="bottom-end" class="doc-action-menu" (openChange)="onAccionesOpenChange($event, documento)">
                     <button type="button" ngbDropdownToggle class="doc-action-toggle" aria-label="Abrir acciones del documento">
                       <i class="feather icon-more-horizontal" aria-hidden="true"></i>
                     </button>
@@ -225,9 +225,11 @@
                         [disabled]="!canCrearNotaCredito(documento)"
                         [title]="getNotaCreditoDisabledReason(documento)"
                       >
-                        <i class="feather icon-file-minus" aria-hidden="true"></i>
+                        <span *ngIf="isVerificandoNotaCredito(documento)" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                        <i *ngIf="!isVerificandoNotaCredito(documento)" class="feather icon-file-minus" aria-hidden="true"></i>
                         <span>Nota crédito</span>
                       </button>
+                      <small *ngIf="!canCrearNotaCredito(documento)" class="doc-action-note">{{ getNotaCreditoDisabledReason(documento) }}</small>
                     </div>
                   </div>
                 </td>

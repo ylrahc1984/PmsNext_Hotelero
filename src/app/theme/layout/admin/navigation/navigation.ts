@@ -346,6 +346,7 @@ export const NavigationItems: NavigationItem[] = [
           { id: 'movimientos-almacen', title: 'Movimientos de almacén', type: 'item', url: '/compras/movimientos-almacen', icon: 'feather icon-repeat', classes: 'nav-item' },
           { id: 'inventarios-fisicos', title: 'Inventarios Físicos', type: 'item', url: '/compras/inventarios-fisicos', excludedUrls: ['/compras/inventarios-fisicos/historico'], icon: 'feather icon-check-square', classes: 'nav-item' },
           { id: 'inventarios-fisicos-historico', title: 'Histórico de inventarios', type: 'item', url: '/compras/inventarios-fisicos/historico', icon: 'feather icon-clock', classes: 'nav-item' },
+          { id: 'produccion-recetas', title: 'Producción de recetas', type: 'item', url: '/compras/produccion-recetas', icon: 'feather icon-layers', classes: 'nav-item' },
           { id: 'compras-correo', title: 'Compras por Correo', type: 'item', url: '/compras/compras-correo', icon: 'feather icon-mail', classes: 'nav-item' },
           { id: 'configuracion-inventario', title: 'Configuración de Inventario', type: 'item', url: '/compras/configuracion', icon: 'feather icon-settings', classes: 'nav-item' },
           {

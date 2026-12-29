@@ -1,4 +1,6 @@
 import { CommonModule } from '@angular/common';
+import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { Component, DestroyRef, ElementRef, HostListener, Input, Output, EventEmitter, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -45,21 +47,25 @@ interface DetailedFilters {
 }
 
 @Component({
-  selector: 'app-almacen-picker', standalone: true, imports: [CommonModule, FormsModule],
-  template: `<div class="picker" (keydown.escape)="close()">
+  selector: 'app-almacen-picker', standalone: true, imports: [CommonModule, FormsModule, OverlayModule],
+  template: `<div class="picker" cdkOverlayOrigin #pickerOrigin="cdkOverlayOrigin" (keydown.escape)="close()">
     <button type="button" class="picker-trigger" [disabled]="readonly" (click)="toggle()" [title]="selected?.CAC05_NomAlmacen || 'Seleccionar almacén'">
       <span>{{ selected ? selected.CAC05_NomAlmacen : (placeholder || 'Seleccionar') }}</span><small>{{ selected?.CAC05_CodAlmacen }}</small><i class="feather icon-chevron-down"></i>
     </button>
-    <div class="picker-menu" *ngIf="open">
-      <input #searchBox type="text" [(ngModel)]="query" (keydown)="onKeydown($event)" placeholder="Código o nombre" aria-label="Buscar almacén">
-      <div class="picker-options">
-        <button *ngIf="allowEmpty" type="button" (click)="choose('')">Sin destino</button>
-        <button *ngFor="let item of options; let index = index" type="button" [class.active]="index === cursor" (click)="choose(item.CAC05_CodAlmacen)"><span>{{ item.CAC05_NomAlmacen }}</span><small>{{ item.CAC05_CodAlmacen }}</small></button>
-        <div *ngIf="!options.length" class="picker-empty">Sin coincidencias</div>
+    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="pickerOrigin" [cdkConnectedOverlayOpen]="open"
+      [cdkConnectedOverlayPositions]="menuPositions" [cdkConnectedOverlayWidth]="pickerOrigin.elementRef.nativeElement.offsetWidth"
+      [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8" (overlayOutsideClick)="close()">
+      <div class="picker-menu" (keydown.escape)="close()">
+        <input #searchBox type="text" [(ngModel)]="query" (ngModelChange)="cursor = 0" (keydown)="onKeydown($event)" placeholder="Código o nombre" aria-label="Buscar almacén">
+        <div class="picker-options">
+          <button *ngIf="allowEmpty" type="button" (click)="choose('')">Sin destino</button>
+          <button *ngFor="let item of options; let index = index" type="button" [class.active]="index === cursor" (click)="choose(item.CAC05_CodAlmacen)"><span>{{ item.CAC05_NomAlmacen }}</span><small>{{ item.CAC05_CodAlmacen }}</small></button>
+          <div *ngIf="!options.length" class="picker-empty">Sin coincidencias</div>
+        </div>
       </div>
-    </div>
+    </ng-template>
   </div>`,
-  styles: [`.picker{position:relative;min-width:0}.picker-trigger{width:100%;min-height:2.35rem;padding:.35rem .55rem;border:1px solid #dce3eb;border-radius:.5rem;background:#fff;text-align:left;display:flex;align-items:center;gap:.35rem;color:#405269}.picker-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.picker-trigger small{color:#8391a0}.picker-trigger:disabled{background:#f6f8fa}.picker-menu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:15rem;width:100%;padding:.5rem;border:1px solid #dce3eb;border-radius:.6rem;background:#fff;box-shadow:0 12px 26px #1c355a24}.picker-menu input{width:100%;padding:.4rem .55rem;border:1px solid #dce3eb;border-radius:.4rem;outline:0}.picker-options{max-height:13rem;overflow:auto;margin-top:.4rem}.picker-options button{display:flex;justify-content:space-between;gap:.5rem;width:100%;padding:.42rem .5rem;border:0;border-radius:.35rem;background:#fff;text-align:left;color:#405269}.picker-options button:hover,.picker-options button.active{background:#edf5fb}.picker-options small{color:#8b98a6}.picker-empty{padding:.5rem;color:#8b98a6}`]
+  styles: [`.picker{position:relative;min-width:0}.picker-trigger{width:100%;min-height:2.35rem;padding:.35rem .55rem;border:1px solid #dce3eb;border-radius:.5rem;background:#fff;text-align:left;display:flex;align-items:center;gap:.35rem;color:#405269}.picker-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.picker-trigger small{color:#8391a0}.picker-trigger:disabled{background:#f6f8fa}.picker-menu{width:100%;padding:.5rem;border:1px solid #dce3eb;border-radius:.6rem;background:#fff;box-shadow:0 12px 26px #1c355a24}.picker-menu input{width:100%;padding:.4rem .55rem;border:1px solid #dce3eb;border-radius:.4rem;outline:0}.picker-options{max-height:min(13rem, 40vh);overflow:auto;margin-top:.4rem}.picker-options button{display:flex;justify-content:space-between;gap:.5rem;width:100%;padding:.42rem .5rem;border:0;border-radius:.35rem;background:#fff;text-align:left;color:#405269}.picker-options button:hover,.picker-options button.active{background:#edf5fb}.picker-options small{color:#8b98a6}.picker-empty{padding:.5rem;color:#8b98a6}`]
 })
 export class AlmacenPickerComponent {
   @Input() almacenes: Almacen[] = [];
@@ -73,6 +79,10 @@ export class AlmacenPickerComponent {
   open = false;
   query = '';
   cursor = 0;
+  readonly menuPositions: ConnectedPosition[] = [
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 }
+  ];
   get selected(): Almacen | undefined { return this.almacenes.find((item) => item.CAC05_CodAlmacen === this.value); }
   get options(): Almacen[] {
     const term = this.query.trim().toLocaleLowerCase();
@@ -92,7 +102,7 @@ export class AlmacenPickerComponent {
 
 @Component({
   selector: 'app-movimiento-almacen-form', standalone: true,
-  imports: [CommonModule, FormsModule, PmsDateInputComponent, AlmacenPickerComponent],
+  imports: [CommonModule, FormsModule, PmsDateInputComponent, AlmacenPickerComponent, CdkScrollable],
   templateUrl: './movimiento-almacen-form.component.html',
   styleUrl: './movimiento-almacen-form.component.scss'
 })

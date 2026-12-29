@@ -123,6 +123,7 @@ export class NuevaNotaCreditoComponent implements OnInit {
   motivosAnulacionLoading = false;
   tiposNotaCredito: DocumentoNotaCredito[] = [];
   tiposNotaCreditoLoading = false;
+  tiposNotaCreditoError = '';
 
   ngOnInit(): void {
     this.detalleArray.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -557,8 +558,13 @@ export class NuevaNotaCreditoComponent implements OnInit {
       });
   }
 
+  reintentarTiposNotaCredito(): void {
+    if (!this.tiposNotaCreditoLoading) this.cargarTiposNotaCredito();
+  }
+
   private cargarTiposNotaCredito(): void {
     this.tiposNotaCreditoLoading = true;
+    this.tiposNotaCreditoError = '';
     this.form.controls.tipNC.disable({ emitEvent: false });
     this.documentoNotaCreditoService
       .getTipos(1)
@@ -572,19 +578,23 @@ export class NuevaNotaCreditoComponent implements OnInit {
       )
       .subscribe({
         next: (response) => {
-          this.tiposNotaCredito = (response ?? []).filter((item) => Number(item.CA04_Venta) === 1);
+          this.tiposNotaCredito = (response ?? []).filter((item) => Number(item.CA04_NotaC) === 1);
+          if (!this.tiposNotaCredito.length) {
+            this.tiposNotaCreditoError = 'No hay tipos de nota de crédito configurados en el catálogo.';
+          }
           const current = this.form.controls.tipNC.value;
           const exists = this.tiposNotaCredito.some((item) => item.CA04_CodDocu === current);
           if (!current || !exists) {
             const nextValue = this.tiposNotaCredito[0]?.CA04_CodDocu ?? '';
-            if (nextValue) {
-              this.form.controls.tipNC.setValue(nextValue, { emitEvent: false });
-            }
+            this.form.controls.tipNC.setValue(nextValue, { emitEvent: false });
           }
           this.syncTipoNCData(this.form.controls.tipNC.value);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.tiposNotaCredito = [];
+          this.form.controls.tipNC.setValue('', { emitEvent: false });
+          this.syncTipoNCData('');
+          this.tiposNotaCreditoError = `No se pudieron cargar los tipos de nota de crédito. ${this.getErrorMessage(error)}`;
         }
       });
   }

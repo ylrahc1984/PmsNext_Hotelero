@@ -92,7 +92,7 @@
       </div>
       <p *ngIf="!readonly && searched && query && !searching && !products.length" class="search-empty">No se encontraron
         productos para esta búsqueda.</p>
-      <div class="table-responsive">
+      <div class="table-responsive" cdkScrollable>
         <table class="table">
           <thead>
             <tr>

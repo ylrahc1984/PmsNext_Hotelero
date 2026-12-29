@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./out-tsc/spec-produccion-recetas", "types": ["jasmine"] },
+  "files": [
+    "src/test.ts",
+    "src/polyfills.ts",
+    "src/app/demo/compras/produccion-recetas/produccion-recetas.service.spec.ts",
+    "src/app/demo/compras/produccion-recetas/produccion-recetas.component.spec.ts",
+    "src/app/demo/compras/produccion-recetas/detalle/produccion-recetas-detalle.component.spec.ts"
+  ],
+  "include": ["src/**/*.d.ts"]
+}

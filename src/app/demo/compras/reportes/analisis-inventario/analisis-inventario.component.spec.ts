@@ -40,6 +40,25 @@ describe('AnalisisInventarioComponent', () => {
     component.ngOnInit();
   });
 
+  it('cierra la lista de proveedores al hacer clic fuera sin seleccionar uno', () => {
+    const fixture = TestBed.createComponent(AnalisisInventarioComponent);
+    fixture.detectChanges();
+    const view = fixture.componentInstance;
+    view.abrirProveedores();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.provider-options')).not.toBeNull();
+
+    (fixture.nativeElement.querySelector('.provider-field') as HTMLElement).click();
+    expect(view.proveedorAbierto).toBeTrue();
+
+    (fixture.nativeElement.querySelector('.filter-actions') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(view.proveedorAbierto).toBeFalse();
+    expect(view.filtros.codProveedor).toBe('');
+    expect(fixture.nativeElement.querySelector('.provider-options')).toBeNull();
+    fixture.destroy();
+  });
+
   it('espera Consultar, conserva los filtros aplicados y suma todos los registros sin convertir nulos', () => {
     expect(service.consultarInventario).not.toHaveBeenCalled();
     component.filtros.almacen = '0000001';

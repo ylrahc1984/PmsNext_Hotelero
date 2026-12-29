@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./out-tsc/spec-consulta-nota-credito", "types": ["jasmine"] },
+  "files": [
+    "src/test.ts",
+    "src/polyfills.ts",
+    "src/app/finanzas/pages-factura/consulta-documentos/consulta-documentos-nota-credito.component.spec.ts"
+  ],
+  "include": ["src/**/*.d.ts"]
+}

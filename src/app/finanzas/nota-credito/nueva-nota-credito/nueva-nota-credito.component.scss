@@ -99,6 +99,16 @@
   margin-bottom: 0.25rem;
 }
 
+.nc-required-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: #dc3545;
+  vertical-align: middle;
+}
+
 .nc-emisor {
   padding: 0.25rem 0;
 }

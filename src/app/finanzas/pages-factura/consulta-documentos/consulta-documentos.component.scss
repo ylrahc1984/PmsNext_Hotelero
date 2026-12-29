@@ -138,6 +138,15 @@
   opacity: 0.5;
 }
 
+:host .doc-action-dropdown .doc-action-note {
+  display: block;
+  padding: 0.15rem 0.65rem 0.35rem;
+  color: #64748b;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
 :host .doc-action-divider {
   height: 1px;
   margin: 0.35rem 0;

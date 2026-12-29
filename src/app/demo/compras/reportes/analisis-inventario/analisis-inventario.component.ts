@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NgbPopover, NgbPopoverModule } from '@ng-bootstrap/ng-bootstrap';
@@ -34,6 +34,7 @@ type Total = { value: number | null; partial: boolean };
 })
 export class AnalisisInventarioComponent implements OnInit {
   @ViewChild('modeHelpPopover') private modeHelpPopover?: NgbPopover;
+  @ViewChild('providerField') private providerField?: ElementRef<HTMLElement>;
   private readonly inventoryService = inject(AnalisisInventarioService);
   private readonly almacenService = inject(AlmacenService);
   private readonly proveedorService = inject(ProveedorService);
@@ -84,6 +85,13 @@ export class AnalisisInventarioComponent implements OnInit {
     event.preventDefault();
     event.stopImmediatePropagation();
     this.modeHelpPopover.close();
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.proveedorAbierto && !this.providerField?.nativeElement.contains(event.target as Node)) {
+      this.proveedorAbierto = false;
+    }
   }
 
   ngOnInit(): void {

@@ -40,7 +40,6 @@ export interface Documento extends DocumentoFacturadoApi {
   PPV00_TotalDocu           : number;
   PPV00_TotalPago           : number;
   PPV00_EstadoDocumento     : string;
-  PPV15_EstadoElectronico   : string;
   PPV00_Moneda              : string;
   PPV00_UsuarioCreacion     : string;
 }

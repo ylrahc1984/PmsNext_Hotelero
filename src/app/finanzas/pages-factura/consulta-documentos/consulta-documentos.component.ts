@@ -14,7 +14,15 @@ import { DocumentPrintService, InvoicePdfFormat } from 'src/app/core/printing/do
 import { PuntoVentaUI } from 'src/app/demo/administracion/usuarios/usuario.models';
 import { UsuarioService } from 'src/app/demo/administracion/usuarios/usuario.service';
 import { ConsultaDocumentosService } from '../../services/consulta-documentos.service';
+import { DocumentoDetalleService } from '../../services/documento-detalle.service';
 import { ConsultaDocumentosFiltros, ConsultaDocumentosResponse, Documento } from './consulta-documentos.interface';
+
+interface EstadoNotaCredito {
+  cargando: boolean;
+  estadoElectronico: string | null;
+  anulado: boolean;
+  error: string;
+}
 
 type ConsultaDocumentosForm = {
   fechaDesde    : FormControl<string>;
@@ -55,6 +63,7 @@ export class ConsultaDocumentosComponent implements OnInit {
   private readonly route                     = inject(ActivatedRoute);
   private readonly router                    = inject(Router);
   private readonly consultaService           = inject(ConsultaDocumentosService);
+  private readonly detalleService            = inject(DocumentoDetalleService);
   private readonly posPrintService           = inject(PosDocumentPrintService);
   private readonly documentPrintService      = inject(DocumentPrintService);
   private readonly destroyRef                = inject(DestroyRef);
@@ -105,6 +114,8 @@ export class ConsultaDocumentosComponent implements OnInit {
   private readonly printingPosDocs = new Set<string>();
   private readonly printingPdfDocs = new Set<string>();
   private readonly printingCostCenterPdfDocs = new Set<string>();
+  private readonly estadosNotaCredito = new Map<string, EstadoNotaCredito>();
+  private readonly estadosNotaCreditoRequests = new Map<string, Subscription>();
 
   ngOnInit(): void {
     this.cargarPuntosVenta();
@@ -133,6 +144,7 @@ export class ConsultaDocumentosComponent implements OnInit {
   }
 
   onLimpiar(): void {
+    this.limpiarEstadosNotaCredito();
     const { fechaDesde, fechaHasta } = this.getDefaultDateRange();
     this.filtrosForm.reset({
       fechaDesde,
@@ -241,20 +253,65 @@ export class ConsultaDocumentosComponent implements OnInit {
     });
   }
 
+  onAccionesOpenChange(open: boolean, documento: Documento): void {
+    if (!open || this.isDocumentoAnulado(this.normalizarEstado(documento.estDocu))) return;
+    const key = this.getNotaCreditoKey(documento);
+    const current = this.estadosNotaCredito.get(key);
+    if (current && !current.error) return;
+
+    const tipo = documento.tipoDocu?.trim() || '';
+    const serie = documento.PPV00_Serie?.trim() || '000';
+    const numero = documento.numDocu?.trim() || '';
+    if (!tipo || !numero) {
+      this.estadosNotaCredito.set(key, { cargando: false, estadoElectronico: null, anulado: false, error: 'El documento no tiene una referencia válida para consultar su estado electrónico.' });
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.estadosNotaCredito.set(key, { cargando: true, estadoElectronico: null, anulado: false, error: '' });
+    const operador = this.auth.getCurrentUser()?.usuario?.trim() || documento.operador?.trim() || '';
+    const request = this.detalleService.getDetalle(tipo, serie, numero, operador)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const header = response?.encabezado;
+          this.estadosNotaCredito.set(key, header
+            ? { cargando: false, estadoElectronico: this.normalizarEstado(header.ppV15_Estado_Comprobante), anulado: this.isDocumentoAnulado(this.normalizarEstado(header.ppV00_EstDocu)), error: '' }
+            : { cargando: false, estadoElectronico: null, anulado: false, error: 'El detalle no devolvió el estado electrónico del documento.' });
+          this.estadosNotaCreditoRequests.delete(key);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.estadosNotaCredito.set(key, { cargando: false, estadoElectronico: null, anulado: false, error: 'No se pudo consultar el estado electrónico. Cierre y vuelva a abrir el menú para reintentar.' });
+          this.estadosNotaCreditoRequests.delete(key);
+          this.cdr.markForCheck();
+        }
+      });
+    if (!request.closed) this.estadosNotaCreditoRequests.set(key, request);
+  }
+
   canCrearNotaCredito(documento: Documento): boolean {
-    const estadoDocumento = (documento.estDocu || '').toString().trim().toUpperCase();
-    return !this.isDocumentoAnulado(estadoDocumento) && estadoDocumento === 'ACEPTADO';
+    if (this.isDocumentoAnulado(this.normalizarEstado(documento.estDocu))) return false;
+    const estado = this.estadosNotaCredito.get(this.getNotaCreditoKey(documento));
+    return !!estado && !estado.cargando && !estado.anulado && estado.estadoElectronico === 'ACEPTADO';
+  }
+
+  isVerificandoNotaCredito(documento: Documento): boolean {
+    return this.estadosNotaCredito.get(this.getNotaCreditoKey(documento))?.cargando === true;
   }
 
   getNotaCreditoDisabledReason(documento: Documento): string {
-    const estadoDocumento = (documento.estDocu || '').toString().trim().toUpperCase();
-    if (this.isDocumentoAnulado(estadoDocumento)) {
+    if (this.isDocumentoAnulado(this.normalizarEstado(documento.estDocu))) {
       return 'No se puede aplicar nota de crédito a un documento anulado.';
     }
-    if (estadoDocumento === 'RECHAZADO') {
+    const estado = this.estadosNotaCredito.get(this.getNotaCreditoKey(documento));
+    if (!estado || estado.cargando) return 'Verificando el estado electrónico del documento.';
+    if (estado.error) return estado.error;
+    if (estado.anulado) return 'No se puede aplicar nota de crédito a un documento anulado.';
+    if (estado.estadoElectronico === 'RECHAZADO') {
       return 'No se puede aplicar nota de crédito a un documento rechazado.';
     }
-    if (estadoDocumento !== 'ACEPTADO') {
+    if (estado.estadoElectronico !== 'ACEPTADO') {
       return 'La nota de crédito solo aplica para documentos aceptados.';
     }
     return 'Aplicar nota de crédito';
@@ -262,6 +319,20 @@ export class ConsultaDocumentosComponent implements OnInit {
 
   private isDocumentoAnulado(estadoDocumento: string): boolean {
     return estadoDocumento === 'A' || estadoDocumento.includes('ANU') || estadoDocumento.includes('CANCEL');
+  }
+
+  private normalizarEstado(value: string | null | undefined): string {
+    return (value || '').toString().trim().toUpperCase();
+  }
+
+  private getNotaCreditoKey(documento: Documento): string {
+    return `${documento.tipoDocu?.trim() || ''}|${documento.PPV00_Serie?.trim() || '000'}|${documento.numDocu?.trim() || ''}`;
+  }
+
+  private limpiarEstadosNotaCredito(): void {
+    for (const request of this.estadosNotaCreditoRequests.values()) request.unsubscribe();
+    this.estadosNotaCreditoRequests.clear();
+    this.estadosNotaCredito.clear();
   }
 
   async imprimirDocumentoPos(documento: Documento): Promise<void> {
@@ -477,6 +548,7 @@ export class ConsultaDocumentosComponent implements OnInit {
   }
 
   private cargarDocumentos(pageNumber: number, pageSize: number): void {
+    this.limpiarEstadosNotaCredito();
     const filtros = this.buildFiltros(pageNumber, pageSize);
     this.activeRequest?.unsubscribe();
     this.updateVmLoading(pageNumber, pageSize);

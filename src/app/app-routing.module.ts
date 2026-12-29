@@ -1160,6 +1160,14 @@ const routes: Routes = [
           loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/historico/inventario-fisico-historico.component').then((c) => c.InventarioFisicoHistoricoComponent)
         },
         {
+          path: 'produccion-recetas',
+          loadComponent: () => import('./demo/compras/produccion-recetas/produccion-recetas.component').then((c) => c.ProduccionRecetasComponent)
+        },
+        {
+          path: 'produccion-recetas/:numeroOperacion/detalle',
+          loadComponent: () => import('./demo/compras/produccion-recetas/detalle/produccion-recetas-detalle.component').then((c) => c.ProduccionRecetasDetalleComponent)
+        },
+        {
           path: 'inventarios-fisicos/:numInventario/conteo',
           canDeactivate: [salirConteoGuard],
           loadComponent: () => import('./demo/compras/inventarios-fisicos/pages/conteo/inventario-fisico-conteo.component').then((c) => c.InventarioFisicoConteoComponent)

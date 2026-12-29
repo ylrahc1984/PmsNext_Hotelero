@@ -1,0 +1,64 @@
+<div class="production-page">
+  <header class="page-heading">
+    <div class="heading-title">
+      <span class="heading-icon"><i class="feather icon-layers" aria-hidden="true"></i></span>
+      <div><h1>Producción de recetas</h1><p>Consulta y control de las producciones de recetas del hotel.</p></div>
+    </div>
+    <div class="heading-actions">
+      <button type="button" class="btn btn-primary" disabled title="Disponible próximamente"><i class="feather icon-plus" aria-hidden="true"></i> Nueva producción</button>
+      <button type="button" class="btn btn-outline-secondary" (click)="actualizar()" [disabled]="consultando || !filtrosAplicados" title="Volver a consultar con los filtros aplicados"><i class="feather icon-refresh-cw" aria-hidden="true"></i> Actualizar</button>
+    </div>
+  </header>
+
+  <section class="metrics" aria-label="Indicadores del período">
+    <div class="metric metric-blue">
+      <span class="metric-icon"><i class="feather icon-layers" aria-hidden="true"></i></span>
+      <div><span class="metric-label">Producciones registradas</span><strong>{{ consultado ? totalRegistros() : '—' }}</strong><small>En el período consultado</small></div>
+    </div>
+    <div class="metric metric-amber">
+      <span class="metric-icon"><i class="feather icon-dollar-sign" aria-hidden="true"></i></span>
+      <div><span class="metric-label">Costo de producción</span><strong>{{ consultado ? importeVisible(costoTotal()) : '—' }}</strong><small>Costo acumulado del período<span *ngIf="consultado && costosAusentes()"> · parcial: hay costos sin dato</span></small></div>
+    </div>
+  </section>
+
+  <form class="filters" (ngSubmit)="consultar()" aria-label="Filtros de historial">
+    <div class="filter-field"><label for="pr-inicio">Fecha inicial <span aria-hidden="true">*</span></label><input id="pr-inicio" type="date" class="form-control" name="fechaInicio" [(ngModel)]="filtros.fechaInicio" required min="1753-01-01" max="9999-12-30" [disabled]="cargandoFecha || consultando"></div>
+    <div class="filter-field"><label for="pr-fin">Fecha final</label><input id="pr-fin" type="date" class="form-control" name="fechaFin" [(ngModel)]="filtros.fechaFin" min="1753-01-01" max="9999-12-30" [disabled]="cargandoFecha || consultando"></div>
+    <div class="filter-field"><label for="pr-punto">Punto de venta</label><select id="pr-punto" class="form-select" name="puntoVenta" [(ngModel)]="filtros.puntoVenta" [disabled]="consultando"><option value="">Todos los puntos de venta</option><option *ngFor="let punto of puntosVenta" [value]="punto.codPntVenta">{{ punto.codPntVenta }}{{ punto.nomPntVenta ? ' · ' + punto.nomPntVenta : '' }}</option></select></div>
+    <div class="filter-field search-field"><label for="pr-busqueda">Búsqueda general</label><input id="pr-busqueda" type="search" class="form-control" name="busqueda" [(ngModel)]="filtros.busqueda" maxlength="100" placeholder="N.º operación, descripción, operador o asiento" [disabled]="consultando"></div>
+    <div class="filter-actions"><button type="submit" class="btn btn-primary" [disabled]="consultando || cargandoFecha"><i class="feather icon-search" aria-hidden="true"></i> Consultar</button><button type="button" class="btn btn-light" (click)="limpiar()" [disabled]="consultando || !inicial">Limpiar</button></div>
+  </form>
+  <p class="filter-error" *ngIf="filtroError" role="alert">{{ filtroError }}</p>
+  <p class="catalog-warning" *ngIf="catalogoError">{{ catalogoError }}</p>
+
+  <section class="history-card" aria-label="Historial de producción de recetas">
+    <div class="card-heading"><div><h2>Producciones registradas</h2><p *ngIf="filtrosAplicados">Período {{ fechaVisible(filtrosAplicados.fechaInicio) }} – {{ filtrosAplicados.fechaFin ? fechaVisible(filtrosAplicados.fechaFin) : 'sin fecha final' }}</p></div><span *ngIf="consultado" class="result-count">{{ totalRegistros() }} registros</span></div>
+    <div *ngIf="cargandoFecha || consultando" class="table-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ cargandoFecha ? 'Obteniendo fecha operativa…' : 'Consultando producciones…' }}</div>
+    <div *ngIf="error && !consultando && !cargandoFecha" class="table-state error-state" role="alert"><span>{{ error }}</span><button type="button" class="btn btn-outline-danger btn-sm" (click)="reintentar()">Reintentar</button></div>
+    <div *ngIf="consultado && !consultando && !error && !totalRegistros()" class="table-state empty-state">No se encontraron producciones de recetas para los filtros seleccionados.</div>
+    <div class="table-scroll" *ngIf="consultado && !consultando && !error && totalRegistros()">
+      <table class="history-table">
+        <thead><tr>
+          <th scope="col"><button type="button" (click)="ordenar('numOpe')">N.º operación <span *ngIf="sortKey() === 'numOpe'">{{ sortDirection() === 1 ? '↑' : '↓' }}</span></button></th>
+          <th scope="col"><button type="button" (click)="ordenar('fechaProceso')">Fecha <span *ngIf="sortKey() === 'fechaProceso'">{{ sortDirection() === 1 ? '↑' : '↓' }}</span></button></th>
+          <th scope="col"><button type="button" (click)="ordenar('puntoVenta')">Pto. venta <span *ngIf="sortKey() === 'puntoVenta'">{{ sortDirection() === 1 ? '↑' : '↓' }}</span></button></th>
+          <th scope="col">Descripción</th><th scope="col">Asiento contable</th>
+          <th scope="col" class="numeric"><button type="button" (click)="ordenar('total')">Costo total <span *ngIf="sortKey() === 'total'">{{ sortDirection() === 1 ? '↑' : '↓' }}</span></button></th>
+          <th scope="col"><button type="button" (click)="ordenar('operador')">Operador <span *ngIf="sortKey() === 'operador'">{{ sortDirection() === 1 ? '↑' : '↓' }}</span></button></th>
+          <th scope="col">Estado contable</th><th scope="col" class="actions-col">Acciones</th>
+        </tr></thead>
+        <tbody><tr *ngFor="let item of visibles(); trackBy: trackByOperacion">
+          <td class="operation"><a [routerLink]="['/compras/produccion-recetas', item.numOpe, 'detalle']" [queryParams]="detalleQueryParams()">{{ item.numOpe }}</a></td><td>{{ fechaVisible(item.fechaProceso) }}</td><td><span class="point-code">{{ item.puntoVenta }}</span></td>
+          <td><span class="description" [title]="item.descripcion">{{ item.descripcion || '—' }}</span></td><td class="muted">{{ item.numAsiento || '—' }}</td>
+          <td class="numeric cost">{{ item.total === null ? 'Sin dato' : importeVisible(item.total) }}</td>
+          <td class="muted">{{ item.operador || '—' }}</td><td><span class="status-badge" [class.posted]="item.estadoContable === 'CON_ASIENTO'">{{ item.estadoContable === 'CON_ASIENTO' ? 'Contabilizado' : 'Sin asiento' }}</span></td>
+          <td class="actions-col"><div class="row-actions"><button type="button" class="action-button" (click)="alternarMenu(item)" [attr.aria-expanded]="menuAbierto === item.numOpe" [attr.aria-label]="'Acciones de operación ' + item.numOpe"><i class="feather icon-more-horizontal" aria-hidden="true"></i></button><div class="action-menu" *ngIf="menuAbierto === item.numOpe"><a [routerLink]="['/compras/produccion-recetas', item.numOpe, 'detalle']" [queryParams]="detalleQueryParams()">Ver detalle</a></div></div></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <footer class="table-footer" *ngIf="consultado && !consultando && !error">
+      <div class="period-totals"><span>Totales del período</span><strong>{{ totalRegistros() }} producciones</strong><strong>{{ importeVisible(costoTotal()) }}</strong><small *ngIf="costosAusentes()">Costo parcial</small></div>
+      <div class="pager"><span>{{ rangoInicio() }}–{{ rangoFin() }} de {{ totalRegistros() }}</span><label for="pr-page-size">Filas</label><select id="pr-page-size" class="form-select form-select-sm" [ngModel]="pageSize()" (ngModelChange)="cambiarTamano($event)" [ngModelOptions]="{standalone: true}"><option *ngFor="let size of pageSizes" [value]="size">{{ size }}</option></select><button type="button" class="btn btn-light btn-sm" (click)="cambiarPagina(-1)" [disabled]="page() === 1" aria-label="Página anterior">‹</button><span>Página {{ page() }} de {{ totalPaginas() }}</span><button type="button" class="btn btn-light btn-sm" (click)="cambiarPagina(1)" [disabled]="page() === totalPaginas()" aria-label="Página siguiente">›</button></div>
+    </footer>
+  </section>
+</div>
