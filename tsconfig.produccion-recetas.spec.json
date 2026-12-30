@@ -6,7 +6,12 @@
     "src/polyfills.ts",
     "src/app/demo/compras/produccion-recetas/produccion-recetas.service.spec.ts",
     "src/app/demo/compras/produccion-recetas/produccion-recetas.component.spec.ts",
-    "src/app/demo/compras/produccion-recetas/detalle/produccion-recetas-detalle.component.spec.ts"
+    "src/app/demo/compras/produccion-recetas/detalle/produccion-recetas-detalle.component.spec.ts",
+    "src/app/demo/compras/produccion-recetas/centro-procesamiento/produccion-recetas-centro.component.spec.ts",
+    "src/app/demo/compras/produccion-recetas/preparacion/produccion-recetas-preparacion.component.spec.ts",
+    "src/app/demo/compras/produccion-recetas/preparacion/etapas.component.spec.ts",
+    "src/app/demo/compras/produccion-recetas/preparacion/preparacion-format.spec.ts",
+    "src/app/demo/compras/produccion-recetas/asiento/produccion-recetas-asiento.component.spec.ts"
   ],
   "include": ["src/**/*.d.ts"]
 }

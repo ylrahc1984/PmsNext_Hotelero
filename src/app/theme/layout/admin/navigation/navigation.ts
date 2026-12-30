@@ -355,7 +355,8 @@ export const NavigationItems: NavigationItem[] = [
               { id: 'historia-pagos', title: 'Historia de Pagos', type: 'item', url: '/compras/historia-pagos', icon: 'feather icon-credit-card', classes: 'nav-item' },
               { id: 'analisis-inventario', title: 'Análisis de Inventarios', type: 'item', url: '/compras/reportes/analisis-inventario', icon: 'feather icon-activity', classes: 'nav-item' },
               { id: 'analisis-costos', title: 'Análisis de Costos', type: 'item', url: '/compras/reportes/analisis-costos', icon: 'feather icon-trending-up', classes: 'nav-item' },
-              { id: 'analisis-kardex', title: 'Análisis de Kardex', type: 'item', url: '/compras/reportes/analisis-kardex', icon: 'feather icon-repeat', classes: 'nav-item' }
+              { id: 'analisis-kardex', title: 'Análisis de Kardex', type: 'item', url: '/compras/reportes/analisis-kardex', icon: 'feather icon-repeat', classes: 'nav-item' },
+              { id: 'consumo-ingredientes', title: 'Consumo de ingredientes', type: 'item', url: '/compras/reportes/consumo-ingredientes', icon: 'feather icon-bar-chart-2', classes: 'nav-item' }
             ]
           }
         ]

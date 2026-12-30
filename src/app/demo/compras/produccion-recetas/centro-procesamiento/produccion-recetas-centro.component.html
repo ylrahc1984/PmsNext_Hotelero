@@ -1,0 +1,59 @@
+<section class="daily-center">
+  <header class="page-heading">
+    <div class="heading-main">
+      <button type="button" class="back-button" (click)="volver()" aria-label="Volver al historial"><i class="feather icon-arrow-left" aria-hidden="true"></i></button>
+      <span class="heading-icon"><i class="feather icon-layers" aria-hidden="true"></i></span>
+      <div><h1>Centro de procesamiento de recetas</h1><p>Control y procesamiento diario de consumos de inventario por punto de venta.</p></div>
+    </div>
+    <button type="button" class="refresh-button" (click)="actualizar()" [disabled]="cargandoFecha() || consultando() || !fecha()"><i class="feather icon-refresh-cw" aria-hidden="true"></i> Actualizar</button>
+  </header>
+
+  <div class="date-panel">
+    <div><strong>Fecha de producción</strong><span>Consulte el estado de cada punto de venta.</span></div>
+    <div class="date-controls">
+      <button type="button" class="day-button" (click)="moverDia(-1)" [disabled]="cargandoFecha() || !fecha()" aria-label="Día anterior"><i class="feather icon-chevron-left" aria-hidden="true"></i></button>
+      <input type="date" aria-label="Fecha de producción" [ngModel]="fechaEditable" (ngModelChange)="cambiarFecha($event)" [max]="fechaOperativa()" min="1753-01-01" [disabled]="cargandoFecha() || !fechaOperativa()">
+      <button type="button" class="day-button" (click)="moverDia(1)" [disabled]="cargandoFecha() || !fecha() || fecha() >= fechaOperativa()" aria-label="Día siguiente"><i class="feather icon-chevron-right" aria-hidden="true"></i></button>
+    </div>
+    <p class="date-error" *ngIf="fechaError()" role="alert">{{ fechaError() }}</p>
+  </div>
+
+  <div *ngIf="catalogoError()" class="catalog-warning" role="status">{{ catalogoError() }}</div>
+  <div *ngIf="error() && !consultando() && !cargandoFecha()" class="page-state error-state" role="alert"><span>{{ error() }}</span><button type="button" (click)="reintentar()">Reintentar</button></div>
+  <div *ngIf="cargandoFecha() || consultando()" class="page-state loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Consultando estado diario…</div>
+
+  <ng-container *ngIf="consultado() && !consultando() && !error()">
+    <div class="kpi-grid">
+      <article class="kpi blue"><span class="kpi-icon"><i class="feather icon-check-circle" aria-hidden="true"></i></span><div><span>Puntos de venta habilitados</span><strong>{{ habilitados() }}</strong></div></article>
+      <article class="kpi amber"><span class="kpi-icon"><i class="feather icon-clock" aria-hidden="true"></i></span><div><span>Producciones pendientes</span><strong>{{ pendientes() }}</strong></div></article>
+      <article class="kpi green"><span class="kpi-icon"><i class="feather icon-check" aria-hidden="true"></i></span><div><span>Producciones realizadas</span><strong>{{ procesados() }}</strong></div></article>
+      <article class="kpi violet"><span class="kpi-icon"><i class="feather icon-credit-card" aria-hidden="true"></i></span><div><span>Costo procesado</span><strong>{{ importe(costoProcesado(), 2) }}</strong><small *ngIf="costosPendientes()">Hay costos no disponibles</small></div></article>
+    </div>
+
+    <section class="points-panel">
+      <div class="section-heading"><div><h2>Puntos de venta del día</h2><p>Estado de producción y configuración de descargo.</p></div><span>{{ registros().length }} puntos de venta</span></div>
+      <div class="filter-strip" role="group" aria-label="Filtrar puntos de venta">
+        <button *ngFor="let option of filtros" type="button" [class.active]="filtro() === option.id" [attr.aria-pressed]="filtro() === option.id" (click)="seleccionarFiltro(option.id)">{{ option.label }} <span>{{ contadores()[option.id] }}</span></button>
+      </div>
+      <div *ngIf="!registros().length" class="page-state empty-state">No se encontraron puntos de venta para la fecha seleccionada.</div>
+      <div *ngIf="registros().length && !visibles().length" class="page-state empty-state">No existen puntos de venta con el estado seleccionado. <button type="button" (click)="seleccionarFiltro('todos')">Ver todos</button></div>
+      <div class="points-grid" *ngIf="visibles().length">
+        <article class="point-card" *ngFor="let item of visibles(); trackBy: trackByPunto" [ngClass]="estadoClase(item)">
+          <div class="card-top"><span class="point-icon"><i class="feather icon-map-pin" aria-hidden="true"></i></span><span class="point-code">{{ item.puntoVenta }}</span><span class="state-badge">{{ estadoTexto(item) }}</span></div>
+          <h3>{{ nombrePunto(item) }}</h3>
+          <div class="config-info"><span>Lista principal <strong>{{ item.codListaPrecio || '—' }}</strong></span><span>Recetas configuradas <strong>{{ item.recetasConfiguradas }}</strong></span><span>Almacenes configurados <strong>{{ item.almacenesConfigurados }}</strong></span></div>
+          <div class="production-info" *ngIf="procesado(item); else otherState">
+            <div><span>Operación</span><strong>{{ item.numOpe || 'No disponible' }}</strong></div>
+            <div><span>Costo registrado</span><strong>{{ importe(item.costoTotal) }}</strong></div>
+            <div><span>Líneas de ingredientes</span><strong>{{ item.totalIngredientes }}</strong></div>
+          </div>
+          <ng-template #otherState><p class="status-message">{{ mensaje(item) }}</p></ng-template>
+          <div class="card-action">
+            <a *ngIf="puedeVerDetalle(item)" [routerLink]="['/compras/produccion-recetas', item.numOpe, 'detalle']" [queryParams]="detalleQueryParams()">Ver detalle <i class="feather icon-arrow-right" aria-hidden="true"></i></a>
+            <a *ngIf="item.estado === 'PENDIENTE' && item.puntoVenta" routerLink="/compras/produccion-recetas/preparacion" [queryParams]="preparacionQueryParams(item)">Preparar producción <i class="feather icon-arrow-right" aria-hidden="true"></i></a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </ng-container>
+</section>

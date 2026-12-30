@@ -1,0 +1,59 @@
+<section class="recipe-station">
+  <header class="station-heading">
+    <button type="button" class="heading-icon" (click)="volverCentro()" [disabled]="enviandoConfirmacion()" aria-label="Volver al centro de procesamiento" title="Volver al centro de procesamiento"><i class="feather icon-layers" aria-hidden="true"></i></button>
+    <div class="heading-copy"><h1>Preparación de producción de recetas</h1>
+    <p>{{ puntoVenta() }}<span *ngIf="nombre() && nombre() !== puntoVenta()"> · {{ nombre() }}</span><span *ngIf="fecha()"> · {{ fechaVisible(fecha()) }}</span></p></div>
+  </header>
+
+  <div *ngIf="cargandoContexto()" class="station-state" role="status">Consultando el estado diario de producción…</div>
+  <div *ngIf="errorContexto()" class="station-state error" role="alert">{{ errorContexto() }} <button type="button" *ngIf="fecha()" (click)="reintentarContexto()">Reintentar</button></div>
+
+  <ng-container *ngIf="estado() as current">
+    <div *ngIf="current.estado !== 'PENDIENTE' && !resultado()" class="station-state warning" role="alert">
+      <strong>Estado actual: {{ current.estado }}</strong><span> La preparación solo está disponible cuando el punto de venta permanece pendiente.</span>
+      <a *ngIf="(current.estado === 'PROCESADO' || current.estado === 'PROCESADO_SIN_DESCARGO') && current.numOpe?.trim()" [routerLink]="['/compras/produccion-recetas', current.numOpe, 'detalle']" [queryParams]="detalleQueryParams()">Ver producción {{ current.numOpe }}</a>
+    </div>
+
+    <ng-container *ngIf="current.estado === 'PENDIENTE' || resultado()">
+      <nav class="stepper" aria-label="Etapas de producción">
+        <button type="button" [class.active]="etapa() === 1" [class.done]="etapa() > 1" (click)="irAConsumos()" [disabled]="enviandoConfirmacion() || !!resultado()"><span><i *ngIf="etapa() > 1" class="feather icon-check" aria-hidden="true"></i><ng-container *ngIf="etapa() <= 1">01</ng-container></span> Consumos</button>
+        <button type="button" [class.active]="etapa() === 2" [class.done]="etapa() > 2" [class.review]="!!errorSimulacion() || (simulacion() !== null && !simulacion()?.puedeConfirmar)" (click)="irASimulacion()" [disabled]="consumos() === null || enviandoConfirmacion() || !!resultado()"><span><i *ngIf="etapa() > 2" class="feather icon-check" aria-hidden="true"></i><ng-container *ngIf="etapa() <= 2">02</ng-container></span> Simulación</button>
+        <button type="button" [class.active]="etapa() === 3" (click)="irAConfirmacion()" [disabled]="!puedeContinuarConfirmacion() || enviandoConfirmacion() || !!resultado()"><span>03</span> Confirmación</button>
+      </nav>
+
+      <section class="context-card" aria-label="Contexto de producción">
+        <div><i class="feather icon-briefcase" aria-hidden="true"></i><span>Punto de venta<strong>{{ puntoVenta() }} · {{ nombre() }}</strong></span></div>
+        <div><i class="feather icon-calendar" aria-hidden="true"></i><span>Fecha de producción<strong>{{ fechaVisible(fecha()) }}</strong></span></div>
+        <div><i class="feather icon-layers" aria-hidden="true"></i><span>Lista principal<strong>{{ current.codListaPrecio || '—' }}</strong></span></div>
+        <div><i class="feather icon-file-text" aria-hidden="true"></i><span>Recetas configuradas<strong>{{ current.recetasConfiguradas }}</strong></span></div>
+        <div><i class="feather icon-box" aria-hidden="true"></i><span>Almacenes configurados<strong>{{ current.almacenesConfigurados }}</strong></span></div>
+      </section>
+
+      <div *ngIf="resultado() as final" class="result-card" role="status">
+        <span class="result-icon"><i class="feather icon-check" aria-hidden="true"></i></span>
+        <h2>Producción registrada correctamente</h2><p>Operación N.º <strong>{{ final.numeroOperacion }}</strong></p>
+        <div class="result-grid"><span>Punto de venta <strong>{{ final.puntoVenta }}</strong></span><span>Fecha <strong>{{ fechaVisible(final.fechaProceso) }}</strong></span><span>Ingredientes registrados <strong>{{ final.lineasDetalle }}</strong></span><span>Costo definitivo <strong>{{ importe(final.totalRegistrado) }}</strong></span><span>Advertencias <strong>{{ final.advertencias }}</strong></span><span>Estado <strong>{{ final.estado }}</strong></span></div>
+        <p *ngIf="diferencia() !== null && diferencia() !== 0" class="difference">Costo simulado: {{ importe(simulacion()?.resumen?.costoCalculado ?? null, 8) }} · Diferencia: {{ importe(diferencia(), 8) }}</p>
+        <div class="result-actions"><button type="button" (click)="volverCentro()">Volver al centro</button><a [routerLink]="['/compras/produccion-recetas', final.numeroOperacion, 'detalle']" [queryParams]="detalleQueryParams()">Ver producción</a></div>
+      </div>
+
+      <ng-container *ngIf="!resultado()">
+        <app-etapa-consumos *ngIf="etapa() === 1" [consumos]="consumos()" [loading]="cargandoConsumos()" [error]="errorConsumos()" [moneda]="moneda()" />
+        <div *ngIf="etapa() === 2 && cargandoSimulacion()" class="station-state" role="status">Ejecutando simulación multinivel…</div>
+        <div *ngIf="etapa() === 2 && errorSimulacion()" class="station-state error" role="alert">{{ errorSimulacion() }}</div>
+        <div *ngIf="etapa() === 2 && incidenciasBackend().length" class="backend-incidences"><h2>Incidencias devueltas por el backend</h2><p *ngFor="let item of incidenciasBackend()"><strong>{{ item.codigo }}</strong> · {{ item.severidad }} · {{ item.descripcion }}</p></div>
+        <app-etapa-simulacion *ngIf="etapa() === 2 && simulacion()" [simulacion]="simulacion()!" [moneda]="moneda()" />
+        <app-etapa-confirmacion *ngIf="etapa() === 3 && simulacion()" [simulacion]="simulacion()!" [puntoVenta]="puntoVenta()" [nombre]="nombre()" [fecha]="fecha()" [moneda]="moneda()" [descripcion]="descripcion()" [aceptarAdvertencias]="aceptarAdvertencias()" [permitirSinDescargo]="permitirSinDescargo()" (descripcionChange)="descripcion.set($event)" (aceptarAdvertenciasChange)="aceptarAdvertencias.set($event)" (permitirSinDescargoChange)="permitirSinDescargo.set($event)" (revisarIncidencias)="irASimulacion()" />
+
+        <div *ngIf="resultadoPrueba() as prueba" class="station-state test-result" role="status"><strong>Prueba completada correctamente · {{ prueba.estado }}</strong><span> Líneas: {{ prueba.lineasDetalle }} · Costo: {{ importe(prueba.totalRegistrado) }} · Advertencias: {{ prueba.advertencias }}<span *ngIf="prueba.numeroOperacion"> · Operación temporal: {{ prueba.numeroOperacion }}</span>. La operación fue revertida. No se registró una producción definitiva.</span></div>
+        <div *ngIf="errorConfirmacion()" class="station-state error" role="alert">{{ errorConfirmacion() }} <button type="button" *ngIf="resultadoIncierto() && !verificacionPendiente() && !verificando()" (click)="verificarResultado()">Verificar estado</button><button type="button" *ngIf="verificacionPendiente()" (click)="reiniciarTrasVerificacion()">Actualizar consumos y simular</button><a *ngIf="estado()?.numOpe && (estado()?.estado === 'PROCESADO' || estado()?.estado === 'PROCESADO_SIN_DESCARGO')" [routerLink]="['/compras/produccion-recetas', estado()?.numOpe, 'detalle']" [queryParams]="detalleQueryParams()">Ver producción</a></div>
+
+        <footer class="station-actions">
+          <ng-container *ngIf="etapa() === 1"><button type="button" (click)="volverCentro()">Cancelar</button><div><button type="button" (click)="actualizarConsumos()" [disabled]="cargandoConsumos()">Actualizar consumos</button><button type="button" class="primary" (click)="iniciarSimulacion()" [disabled]="!puedeContinuarSimulacion()">Continuar a simulación →</button></div></ng-container>
+          <ng-container *ngIf="etapa() === 2"><button type="button" (click)="irAConsumos()" [disabled]="cargandoSimulacion()">← Volver a consumos</button><div><button type="button" (click)="simularNuevamente()" [disabled]="cargandoSimulacion() || !puedeContinuarSimulacion()">Simular nuevamente</button><button type="button" class="primary" (click)="irAConfirmacion()" [disabled]="!puedeContinuarConfirmacion()">Continuar →</button></div></ng-container>
+          <ng-container *ngIf="etapa() === 3"><button type="button" (click)="irASimulacion()" [disabled]="enviandoConfirmacion()">← Simulación</button><div><button type="button" (click)="ejecutarPrueba()" [disabled]="!puedeConfirmar()">Ejecutar prueba</button><button type="button" class="primary" (click)="confirmar()" [disabled]="!puedeConfirmar()">{{ enviandoConfirmacion() ? 'Procesando…' : 'Confirmar producción' }}</button></div></ng-container>
+        </footer>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+</section>

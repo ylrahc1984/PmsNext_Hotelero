@@ -1,39 +1,39 @@
 <div class="detail-page">
   <header class="page-heading">
-    <div class="heading-main"><button class="btn btn-light back-button" type="button" (click)="volver()" aria-label="Volver al historial"><i class="feather icon-arrow-left" aria-hidden="true"></i></button><span class="heading-icon"><i class="feather icon-layers" aria-hidden="true"></i></span><div><h1>Detalle de producción de recetas</h1><p>Información y análisis de la producción registrada.</p></div></div>
+    <div class="heading-main"><button class="btn btn-light back-button" type="button" (click)="volver()" [attr.aria-label]="'Volver al ' + destinoVolver()"><i class="feather icon-arrow-left" aria-hidden="true"></i></button><span class="heading-icon"><i class="feather icon-layers" aria-hidden="true"></i></span><div><h1>Detalle de producción de recetas</h1><p>Información y análisis de la producción registrada.</p></div></div>
     <div class="heading-status"><span class="operation-label">Operación N.º <strong>{{ numeroOperacion() }}</strong></span><span *ngIf="detalle() as data" class="accounting-badge" [class.posted]="!!data.encabezado.numAsiento?.trim()">{{ data.encabezado.numAsiento?.trim() ? 'Contabilizado' : 'Sin asiento' }}</span></div>
   </header>
 
   <div *ngIf="cargandoDetalle()" class="page-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando detalle histórico…</div>
-  <div *ngIf="errorDetalle() && !cargandoDetalle()" class="page-state error-state" role="alert"><span>{{ errorDetalle() }}</span><button *ngIf="!noEncontrada()" type="button" class="btn btn-outline-danger btn-sm" (click)="reintentarDetalle()">Reintentar</button><button type="button" class="btn btn-light btn-sm" (click)="volver()">Volver al historial</button></div>
+  <div *ngIf="errorDetalle() && !cargandoDetalle()" class="page-state error-state" role="alert"><span>{{ errorDetalle() }}</span><button *ngIf="!noEncontrada()" type="button" class="btn btn-outline-danger btn-sm" (click)="reintentarDetalle()">Reintentar</button><button type="button" class="btn btn-light btn-sm" (click)="volver()">Volver al {{ destinoVolver() }}</button></div>
 
   <ng-container *ngIf="detalle() as data">
     <section class="metrics" aria-label="Indicadores de la producción">
-      <div class="metric blue"><span class="metric-icon"><i class="feather icon-dollar-sign" aria-hidden="true"></i></span><div><span>Costo total de producción</span><strong [title]="importeVisible(data.encabezado.total)">{{ importeVisible(data.encabezado.total) }}</strong><small>Importe histórico del encabezado</small></div></div>
-      <div class="metric violet"><span class="metric-icon"><i class="feather icon-list" aria-hidden="true"></i></span><div><span>Líneas de ingredientes</span><strong>{{ ingredientes().length }}</strong><small>Registro histórico completo</small></div></div>
+      <div class="metric violet"><span class="metric-icon"><i class="feather icon-database" aria-hidden="true"></i></span><div><span>Costo total de producción</span><strong [title]="importeVisible(data.encabezado.total)">{{ importeVisible(data.encabezado.total) }}</strong><small>Importe histórico del encabezado</small></div></div>
+      <div class="metric blue"><span class="metric-icon"><i class="feather icon-list" aria-hidden="true"></i></span><div><span>Líneas de ingredientes</span><strong>{{ ingredientes().length }}</strong><small>Registro histórico completo</small></div></div>
       <div class="metric green"><span class="metric-icon"><i class="feather icon-box" aria-hidden="true"></i></span><div><span>Productos diferentes</span><strong>{{ productosDiferentes() }}</strong><small>Códigos únicos del detalle</small></div></div>
-      <div class="metric amber"><span class="metric-icon"><i class="feather icon-grid" aria-hidden="true"></i></span><div><span>Almacenes utilizados</span><strong>{{ almacenesUtilizados() }}</strong><small>Códigos únicos del detalle</small></div></div>
+      <div class="metric amber"><span class="metric-icon"><i class="feather icon-home" aria-hidden="true"></i></span><div><span>Almacenes utilizados</span><strong>{{ almacenesUtilizados() }}</strong><small>Códigos únicos del detalle</small></div></div>
     </section>
 
     <div class="overview-grid">
-      <section class="panel"><div class="panel-heading"><h2>Información de la producción</h2></div><dl class="info-grid">
-        <div><dt>Fecha de producción</dt><dd>{{ fechaVisible(data.encabezado.fechaProceso) }}</dd></div>
-        <div><dt>Punto de venta</dt><dd>{{ puntoVentaVisible(data.encabezado.puntoVenta) }}</dd></div>
-        <div><dt>Descripción</dt><dd [title]="data.encabezado.descripcion || ''">{{ data.encabezado.descripcion || '—' }}</dd></div>
-        <div><dt>Operador</dt><dd>{{ data.encabezado.operador || '—' }}</dd></div>
-        <div><dt>Asiento contable</dt><dd>{{ data.encabezado.numAsiento || '—' }}</dd></div>
-        <div><dt>Tipo de operación</dt><dd>{{ data.encabezado.tipoOperacion || '—' }}</dd></div>
-      </dl></section>
-      <section class="panel"><div class="panel-heading"><h2>Distribución del costo por almacén</h2></div>
+      <section class="panel"><div class="panel-heading"><i class="feather icon-info" aria-hidden="true"></i><h2>Información de la producción</h2></div><div class="info-grid">
+        <div><i class="feather icon-calendar" aria-hidden="true"></i><span>Fecha de producción<strong>{{ fechaVisible(data.encabezado.fechaProceso) }}</strong></span></div>
+        <div><i class="feather icon-briefcase" aria-hidden="true"></i><span>Punto de venta<strong>{{ puntoVentaVisible(data.encabezado.puntoVenta) }}</strong></span></div>
+        <div><i class="feather icon-layers" aria-hidden="true"></i><span>Descripción<strong [title]="data.encabezado.descripcion || ''">{{ data.encabezado.descripcion || '—' }}</strong></span></div>
+        <div><i class="feather icon-user" aria-hidden="true"></i><span>Operador<strong>{{ data.encabezado.operador || '—' }}</strong></span></div>
+        <div><i class="feather icon-file-text" aria-hidden="true"></i><span>Asiento contable<strong>{{ data.encabezado.numAsiento || '—' }}</strong></span></div>
+        <div><i class="feather icon-tag" aria-hidden="true"></i><span>Tipo de operación<strong>{{ data.encabezado.tipoOperacion || '—' }}</strong></span></div>
+      </div></section>
+      <section class="panel"><div class="panel-heading"><i class="feather icon-box" aria-hidden="true"></i><div><h2>Distribución del costo por almacén</h2><p>Participación económica de la producción.</p></div></div>
         <div *ngIf="cargandoResumen()" class="inline-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando distribución…</div>
         <div *ngIf="errorResumen()" class="inline-state error-state" role="alert">{{ errorResumen() }} <button class="btn btn-outline-danger btn-sm" type="button" (click)="reintentarResumen()">Reintentar</button></div>
         <div *ngIf="resumen() && !resumen()!.length" class="inline-state">No hay almacenes registrados.</div>
-        <div class="distribution" *ngIf="resumen()?.length"><div class="warehouse-bar-row" *ngFor="let item of resumenOrdenado(); trackBy: trackAlmacen"><div class="warehouse-label" [title]="item.nombreAlmacen || item.codAlmacen"><strong>{{ item.codAlmacen }}</strong><span>{{ item.nombreAlmacen || '—' }}</span></div><div class="bar-track"><span [style.width.%]="barraPorcentaje(item.porcentajeParticipacion)"></span></div><span class="percent" [title]="porcentajeVisible(item.porcentajeParticipacion)">{{ porcentajeVisible(item.porcentajeParticipacion) }}</span><strong class="amount">{{ importeVisible(item.costoTotal) }}</strong></div></div>
+        <div class="distribution" *ngIf="resumen()?.length"><div class="distribution-donut" [style.background]="gradienteAlmacenes()" role="img" [attr.aria-label]="'Distribución del costo entre ' + resumen()!.length + ' almacenes'"><span><strong>{{ importeVisible(costoResumen()) }}</strong>Costo total</span></div><div class="warehouse-list"><div class="warehouse-bar-row" *ngFor="let item of resumenOrdenado(); let i = index; trackBy: trackAlmacen" [style.--warehouse-color]="colorAlmacen(i)"><div class="warehouse-label" [title]="item.nombreAlmacen || item.codAlmacen"><span class="warehouse-dot"></span><strong>{{ item.codAlmacen }}</strong><span>{{ item.nombreAlmacen || '—' }}</span></div><div class="warehouse-value"><span class="percent" [title]="porcentajeVisible(item.porcentajeParticipacion)">{{ porcentajeVisible(item.porcentajeParticipacion) }}</span><strong class="amount">{{ importeVisible(item.costoTotal) }}</strong></div><div class="bar-track"><span [style.width.%]="barraPorcentaje(item.porcentajeParticipacion)"></span></div></div></div></div>
       </section>
     </div>
 
     <div *ngIf="conciliacion()" class="reconciliation" role="status">El costo del encabezado, el detalle y el resumen por almacén presentan una diferencia superior a 0,01. Revise los importes históricos.</div>
-    <div class="economic-line"><span>Costo histórico del encabezado <strong>{{ importeVisible(data.encabezado.total) }}</strong></span><span>Detalle completo <strong>{{ importeVisible(costoDetalle()) }}</strong><small *ngIf="detalleParcial()"> · parcial</small></span><span>Resumen por almacén <strong>{{ resumen() === null ? (errorResumen() ? 'No disponible' : 'Pendiente') : importeVisible(costoResumen()) }}</strong><small *ngIf="resumenParcial()"> · parcial</small></span></div>
+    <div class="economic-line"><span class="economic-icon" aria-hidden="true">∑</span><b>Costos de la producción:</b><span>Encabezado: <strong>{{ importeVisible(data.encabezado.total) }}</strong></span><span>Detalle completo: <strong>{{ importeVisible(costoDetalle()) }}</strong><small *ngIf="detalleParcial()"> · parcial</small></span><span>Resumen por almacén: <strong>{{ resumen() === null ? (errorResumen() ? 'No disponible' : 'Pendiente') : importeVisible(costoResumen()) }}</strong><small *ngIf="resumenParcial()"> · parcial</small></span></div>
 
     <section class="records-panel">
       <nav class="tabs" aria-label="Vistas del detalle">
@@ -43,7 +43,7 @@
       </nav>
 
       <div *ngIf="activeTab() === 'ingredientes'" class="tab-body">
-        <div class="tab-heading"><div><h2>Ingredientes históricos</h2><p>Recetas, cantidades y costos registrados en la producción.</p></div></div>
+        <div class="tab-heading"><i class="feather icon-clipboard" aria-hidden="true"></i><div><h2>Ingredientes históricos</h2><p>Recetas, cantidades y costos registrados en la producción.</p></div></div>
         <div *ngIf="!ingredientes().length" class="inline-state">Esta producción no contiene ingredientes descargados.</div>
         <ng-container *ngIf="ingredientes().length">
           <div class="tab-filters"><label>Almacén<select class="form-select" [ngModel]="filtroAlmacen()" (ngModelChange)="setFiltroAlmacen($event)"><option value="">Todos los almacenes</option><option *ngFor="let code of almacenesFiltro()" [value]="code">{{ code }}</option></select></label><label>Origen<select class="form-select" [ngModel]="filtroOrigen()" (ngModelChange)="setFiltroOrigen($event)"><option value="">Todos los orígenes</option><option *ngFor="let code of origenesFiltro()" [value]="code">{{ code }}</option></select></label><label class="search-filter">Buscar receta o producto<input class="form-control" type="search" [ngModel]="busquedaIngrediente()" (ngModelChange)="setBusquedaIngrediente($event)" placeholder="Código o nombre de receta o producto"></label><button type="button" class="btn btn-light" (click)="limpiarIngredientes()">Limpiar</button></div>
@@ -54,7 +54,7 @@
       </div>
 
       <div *ngIf="activeTab() === 'productos'" class="tab-body">
-        <div class="tab-heading"><div><h2>Productos consolidados</h2><p>Agrupaciones históricas proporcionadas por el backend.</p></div></div>
+        <div class="tab-heading"><i class="feather icon-box" aria-hidden="true"></i><div><h2>Productos consolidados</h2><p>Agrupaciones históricas proporcionadas por el backend.</p></div></div>
         <div *ngIf="cargandoProductos()" class="inline-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando productos consolidados…</div>
         <div *ngIf="errorProductos()" class="inline-state error-state" role="alert">{{ errorProductos() }} <button type="button" class="btn btn-outline-danger btn-sm" (click)="reintentarProductos()">Reintentar</button></div>
         <ng-container *ngIf="productos() !== null"><div class="tab-filters"><label>Almacén<select class="form-select" [ngModel]="filtroAlmacenProducto()" (ngModelChange)="setFiltroAlmacenProducto($event)"><option value="">Todos los almacenes</option><option *ngFor="let code of almacenesProducto()" [value]="code">{{ code }}</option></select></label><label class="search-filter">Buscar producto<input class="form-control" type="search" [ngModel]="busquedaProducto()" (ngModelChange)="setBusquedaProducto($event)" placeholder="Código o nombre de producto"></label><button type="button" class="btn btn-light" (click)="limpiarProductos()">Limpiar</button></div>
@@ -64,7 +64,7 @@
         </ng-container>
       </div>
 
-      <div *ngIf="activeTab() === 'almacenes'" class="tab-body"><div class="tab-heading"><div><h2>Resumen por almacén</h2><p>Costos y participación devueltos por el backend.</p></div></div>
+      <div *ngIf="activeTab() === 'almacenes'" class="tab-body"><div class="tab-heading"><i class="feather icon-home" aria-hidden="true"></i><div><h2>Resumen por almacén</h2><p>Costos y participación devueltos por el backend.</p></div></div>
         <div *ngIf="cargandoResumen()" class="inline-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando resumen…</div><div *ngIf="errorResumen()" class="inline-state error-state" role="alert">{{ errorResumen() }} <button type="button" class="btn btn-outline-danger btn-sm" (click)="reintentarResumen()">Reintentar</button></div><div *ngIf="resumen() && !resumen()!.length" class="inline-state">No hay almacenes registrados.</div>
         <ng-container *ngIf="resumen()?.length"><div class="table-scroll"><table class="data-table"><thead><tr><th><button (click)="ordenarAlmacenes('codAlmacen')">Código</button></th><th>Almacén</th><th class="num">Ingredientes</th><th class="num">Productos diferentes</th><th class="num">Recetas diferentes</th><th class="num"><button (click)="ordenarAlmacenes('costoTotal')">Costo total</button></th><th class="num">Participación</th></tr></thead><tbody><tr *ngFor="let item of resumenOrdenado(); trackBy: trackAlmacen"><td class="code">{{ item.codAlmacen }}</td><td>{{ item.nombreAlmacen || '—' }}</td><td class="num">{{ item.totalIngredientes }}</td><td class="num">{{ item.productosDiferentes }}</td><td class="num">{{ item.recetasDiferentes }}</td><td class="num">{{ importeVisible(item.costoTotal) }}</td><td class="num"><span class="table-bar"><span [style.width.%]="barraPorcentaje(item.porcentajeParticipacion)"></span></span>{{ porcentajeVisible(item.porcentajeParticipacion) }}</td></tr></tbody></table></div><footer class="tab-footer"><div>{{ resumen()!.length }} almacenes · Costo acumulado <strong>{{ importeVisible(costoResumen()) }}</strong><small *ngIf="resumenParcial()"> · parcial: hay costos sin dato</small></div></footer></ng-container>
       </div>

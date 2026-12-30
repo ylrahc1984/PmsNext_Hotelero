@@ -27,6 +27,7 @@ describe('ProduccionRecetasDetalleComponent', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let component: ProduccionRecetasDetalleComponent;
   let router: jasmine.SpyObj<Router>;
+  let routeMock: { paramMap: ReturnType<BehaviorSubject<ReturnType<typeof convertToParamMap>>['asObservable']>; snapshot: { queryParams: Record<string, string>; queryParamMap?: ReturnType<typeof convertToParamMap> } };
 
   beforeEach(() => {
     api = jasmine.createSpyObj<ProduccionRecetasService>('ProduccionRecetasService', ['consultarDetalle', 'consultarResumenAlmacenes', 'consultarProductosConsolidados']);
@@ -35,15 +36,24 @@ describe('ProduccionRecetasDetalleComponent', () => {
     api.consultarProductosConsolidados.and.returnValue(of([]));
     params = new BehaviorSubject(convertToParamMap({ numeroOperacion: '0009066' }));
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    routeMock = { paramMap: params.asObservable(), snapshot: { queryParams: { pagina: '2' } } };
     TestBed.configureTestingModule({ providers: [
       { provide: ProduccionRecetasService, useValue: api },
-      { provide: ActivatedRoute, useValue: { paramMap: params.asObservable(), snapshot: { queryParams: { pagina: '2' } } } },
+      { provide: ActivatedRoute, useValue: routeMock },
       { provide: Router, useValue: router },
       { provide: PuntosVentaRestauranteService, useValue: { getPuntosVenta: () => of([]) } },
       { provide: MonedaService, useValue: { getAll: () => of([]) } }
     ] });
     component = TestBed.runInInjectionContext(() => new ProduccionRecetasDetalleComponent());
     component.ngOnInit();
+  });
+
+  it('regresa al centro con la fecha y el filtro de origen', () => {
+    routeMock.snapshot.queryParams = { origen: 'centro', fecha: '2026-12-28', filtro: 'procesados', pagina: '2' };
+    routeMock.snapshot.queryParamMap = convertToParamMap(routeMock.snapshot.queryParams);
+    expect(component.destinoVolver()).toBe('centro de procesamiento');
+    component.volver();
+    expect(router.navigate).toHaveBeenCalledWith(['/compras/produccion-recetas/centro-procesamiento'], { queryParams: routeMock.snapshot.queryParams });
   });
 
   it('carga detalle y resumen, calcula KPI globales y difiere el consolidado', () => {

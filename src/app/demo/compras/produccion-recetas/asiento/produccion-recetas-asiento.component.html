@@ -1,0 +1,92 @@
+<section class="asiento-page">
+  <header class="page-heading">
+    <button type="button" class="back-link" (click)="volver()"><i class="feather icon-arrow-left" aria-hidden="true"></i> Producciones</button>
+    <div class="heading-row">
+      <div><h1>Generación de asiento de costos</h1><p>Revisión contable · {{ numeroOperacion() || '—' }}</p></div>
+      <span class="status-badge" [class.good]="resultado() || asientoVerificado()" [class.bad]="simulacion()?.resumen?.estado === 'CON_ERRORES'" [class.warn]="incierto()">
+        {{ incierto() ? 'Resultado pendiente de verificar' : resultado() || asientoVerificado() || simulacion()?.resumen?.asientoActual ? 'Contabilizado' : simulacion()?.resumen?.estado === 'CON_ERRORES' ? 'Con incidencias' : 'Sin contabilizar' }}
+      </span>
+    </div>
+  </header>
+
+  <section class="context-card" aria-label="Información operativa">
+    <div><small>Punto de venta</small><strong>{{ puntoVenta() || '—' }}</strong></div>
+    <div><small>Fecha de producción</small><strong>{{ fechaVisible() }}</strong></div>
+    <div><small>Empresa</small><strong>{{ empresa()?.MA04_Unidad || '—' }}</strong></div>
+    <div><small>Moneda</small><strong>{{ simulacion()?.resumen?.moneda || '—' }}</strong></div>
+    <div><small>Tipo de cambio</small><strong>{{ tipoCambio(simulacion()?.resumen?.tipoCambio) }}</strong></div>
+  </section>
+
+  <div *ngIf="cargando()" class="loading" role="status" aria-live="polite">
+    <div class="skeleton title"></div><div class="skeleton strip"></div><div class="skeleton strip"></div>
+    <span>Preparando simulación contable…</span>
+  </div>
+  <div *ngIf="error()" class="notice bad" role="alert"><i class="feather icon-alert-circle" aria-hidden="true"></i><span>{{ error() }}</span></div>
+  <div *ngIf="aviso()" class="notice warn" role="status"><i class="feather icon-info" aria-hidden="true"></i><span>{{ aviso() }}</span></div>
+  <div *ngIf="!solicitud() && !cargando() && numeroOperacion() && puntoVenta() && fechaProduccion() && !error()" class="notice warn">
+    No se pudo recuperar la empresa activa. Verifique el contexto del PMS y vuelva a intentar.
+  </div>
+
+  <ng-container *ngIf="simulacion() as sim">
+    <section class="metrics" aria-label="Indicadores financieros">
+      <article><small>Costo de producción</small><strong>{{ importe(sim.resumen.costoProduccion) }}</strong></article>
+      <article class="debe"><small>Total Debe</small><strong>{{ importe(sim.resumen.totalDebe) }}</strong></article>
+      <article class="haber"><small>Total Haber</small><strong>{{ importe(sim.resumen.totalHaber) }}</strong></article>
+      <article [class.good]="sim.resumen.diferencia === 0" [class.bad]="sim.resumen.diferencia !== 0"><small>Diferencia</small><strong>{{ diferencia(sim.resumen.diferencia) }}</strong></article>
+    </section>
+
+    <div class="notice" [class.good]="sim.resumen.estado === 'CUADRADO' && sim.puedeConfirmar" [class.bad]="sim.resumen.estado === 'CON_ERRORES'" [class.warn]="sim.resumen.estado !== 'CUADRADO' && sim.resumen.estado !== 'CON_ERRORES'">
+      <i [class]="sim.resumen.estado === 'CUADRADO' ? 'feather icon-check-circle' : 'feather icon-alert-circle'" aria-hidden="true"></i>
+      <div><strong>{{ sim.resumen.estado === 'CUADRADO' ? 'Asiento cuadrado' : sim.resumen.estado === 'CON_ERRORES' ? 'El asiento presenta incidencias contables' : sim.resumen.estado === 'CONTABILIZADO' ? 'Producción contabilizada' : sim.resumen.estado }}</strong>
+        <span>{{ sim.resumen.totalIngredientes }} ingredientes · {{ sim.resumen.totalCuentas }} cuentas contables · {{ sim.resumen.totalErrores ? sim.resumen.totalErrores + ' errores' : 'Sin incidencias' }}</span>
+        <span *ngIf="sim.exito && sim.puedeConfirmar && sim.resumen.puedeConfirmar && sim.resumen.estado === 'CUADRADO'">Listo para contabilizar</span>
+        <span *ngIf="sim.resumen.asientoActual">Asiento {{ sim.resumen.asientoActual }}</span>
+      </div>
+      <button *ngIf="sim.resumen.totalErrores" type="button" class="text-button" (click)="pestana.set('incidencias')">Ver incidencias</button>
+    </div>
+
+    <section class="review-card" aria-label="Revisión contable">
+      <div class="tabs" role="tablist" aria-label="Secciones contables">
+        <button id="tab-detalle" type="button" role="tab" [attr.aria-selected]="pestana() === 'detalle'" aria-controls="panel-detalle" (click)="pestana.set('detalle')">Detalle del asiento ({{ sim.detalle.length }})</button>
+        <button id="tab-distribucion" type="button" role="tab" [attr.aria-selected]="pestana() === 'distribucion'" aria-controls="panel-distribucion" (click)="pestana.set('distribucion')">Distribución contable ({{ sim.distribucion.length }})</button>
+        <button id="tab-incidencias" type="button" role="tab" [attr.aria-selected]="pestana() === 'incidencias'" aria-controls="panel-incidencias" (click)="pestana.set('incidencias')">Incidencias ({{ sim.incidencias.length }})</button>
+      </div>
+      <div id="panel-detalle" role="tabpanel" aria-labelledby="tab-detalle" *ngIf="pestana() === 'detalle'" class="table-scroll">
+        <table><thead><tr><th>Orden</th><th>Cuenta contable</th><th>Descripción</th><th class="numeric">Debe</th><th class="numeric">Haber</th><th>Concepto</th><th>Referencia</th></tr></thead>
+          <tbody><tr *ngFor="let item of sim.detalle"><td>{{ item.orden }}</td><td class="code">{{ item.cuentaContable }}</td><td>{{ item.descripcionCuenta }}</td><td class="numeric debe-text">{{ importeLinea(item.debe) }}</td><td class="numeric haber-text">{{ importeLinea(item.haber) }}</td><td>{{ codigo(item.concepto) }}</td><td>{{ codigo(item.referencia) }}</td></tr></tbody>
+          <tfoot><tr><th colspan="3">TOTAL</th><th class="numeric debe-text">{{ importe(sim.resumen.totalDebe, 4) }}</th><th class="numeric haber-text">{{ importe(sim.resumen.totalHaber, 4) }}</th><th colspan="2"></th></tr></tfoot>
+        </table>
+      </div>
+      <div id="panel-distribucion" role="tabpanel" aria-labelledby="tab-distribucion" *ngIf="pestana() === 'distribucion'" class="table-scroll">
+        <table><thead><tr><th>Naturaleza</th><th>Centro de costo</th><th>Almacén</th><th>Línea de producto</th><th>Cuenta contable</th><th>Descripción de cuenta</th><th class="numeric">Importe</th><th>Estado de asignación</th></tr></thead>
+          <tbody><tr *ngFor="let item of sim.distribucion"><td><span class="nature" [class.haber]="item.naturaleza === 'H'">{{ item.naturaleza === 'D' ? 'D · Debe' : item.naturaleza === 'H' ? 'H · Haber' : item.naturaleza }}</span></td><td>{{ codigo(item.centroCosto) }}</td><td>{{ codigo(item.codAlmacen) }}</td><td>{{ codigo(item.codLinea) }}</td><td class="code">{{ codigo(item.cuentaContable) }}</td><td>{{ codigo(item.descripcionCuenta) }}</td><td class="numeric">{{ importe(item.importe, 4) }}</td><td><span class="assignment" [class.good]="esAsignado(item.estadoAsignacion)" [class.bad]="!esAsignado(item.estadoAsignacion)">{{ item.estadoAsignacion }}</span></td></tr></tbody>
+        </table>
+      </div>
+      <div id="panel-incidencias" role="tabpanel" aria-labelledby="tab-incidencias" *ngIf="pestana() === 'incidencias'">
+        <div *ngIf="!sim.incidencias.length" class="empty-state"><i class="feather icon-check-circle" aria-hidden="true"></i><strong>Sin incidencias contables</strong><span>La configuración contable de esta producción no presenta incidencias reportadas.</span></div>
+        <div *ngIf="sim.incidencias.length" class="table-scroll"><table><thead><tr><th>Severidad</th><th>Código</th><th>Naturaleza</th><th>Centro de costo</th><th>Almacén</th><th>Línea</th><th>Cuenta contable</th><th>Descripción</th></tr></thead>
+          <tbody><tr *ngFor="let item of sim.incidencias"><td><span class="assignment bad">{{ item.severidad }}</span></td><td class="code">{{ item.codigo }}</td><td>{{ codigo(item.naturaleza) }}</td><td>{{ codigo(item.centroCosto) }}</td><td>{{ codigo(item.codAlmacen) }}</td><td>{{ codigo(item.codLinea) }}</td><td class="code">{{ codigo(item.cuentaContable) }}</td><td class="description">{{ item.descripcion }}</td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+  </ng-container>
+
+  <section *ngIf="prueba() as test" class="result-card good" aria-live="polite">
+    <h2>Prueba contable completada</h2><p>La operación fue ejecutada y revertida correctamente. No se registró un asiento definitivo.</p>
+    <div class="result-grid"><div><small>Total Debe</small><strong>{{ importe(test.totalDebe) }}</strong></div><div><small>Total Haber</small><strong>{{ importe(test.totalHaber) }}</strong></div><div><small>Diferencia</small><strong>{{ diferencia(test.diferencia) }}</strong></div><div><small>Líneas contables</small><strong>{{ test.totalLineasAsiento }}</strong></div><div><small>Asiento provisional</small><strong>{{ codigo(test.numeroAsiento) }}</strong></div></div>
+  </section>
+  <section *ngIf="resultado() as posted" class="result-card good" aria-live="polite">
+    <h2>Producción contabilizada correctamente</h2><p class="entry-number">Asiento definitivo {{ posted.numeroAsiento }}</p>
+    <div class="result-grid"><div><small>Producción</small><strong>{{ posted.numeroOperacion }}</strong></div><div><small>Fecha</small><strong>{{ fechaVisible(posted.fechaProduccion) }}</strong></div><div><small>Empresa</small><strong>{{ posted.empresa }}</strong></div><div><small>Total Debe</small><strong>{{ importe(posted.totalDebe) }}</strong></div><div><small>Total Haber</small><strong>{{ importe(posted.totalHaber) }}</strong></div><div><small>Diferencia</small><strong>{{ diferencia(posted.diferencia) }}</strong></div><div><small>Cuentas contables</small><strong>{{ posted.totalCuentas }}</strong></div></div>
+  </section>
+  <section *ngIf="incierto()" class="result-card warn" role="alert"><h2>Resultado pendiente de verificar</h2><p>No fue posible confirmar el resultado de la operación. Consulte el estado actualizado de la producción antes de intentar contabilizar nuevamente.</p><button type="button" class="outline-button" (click)="verificarResultado()" [disabled]="verificando()">{{ verificando() ? 'Verificando…' : 'Verificar estado de producción' }}</button></section>
+  <section *ngIf="asientoVerificado()" class="result-card good"><h2>Producción contabilizada</h2><p>Asiento asociado: <strong>{{ asientoVerificado() }}</strong></p></section>
+
+  <footer class="page-actions">
+    <button type="button" class="outline-button" (click)="volver()">Volver a producciones</button>
+    <button type="button" class="outline-button" (click)="actualizarSimulacion()" [disabled]="!solicitud() || cargando() || procesando() || verificando() || incierto() || !!resultado() || !!asientoVerificado()">Actualizar simulación</button>
+    <span class="action-spacer"></span>
+    <button type="button" class="outline-button" (click)="ejecutarPrueba()" [disabled]="!puedeConfirmar()">{{ procesando() ? 'Procesando…' : 'Ejecutar prueba' }}</button>
+    <button type="button" class="primary-button" (click)="confirmar()" [disabled]="!puedeConfirmar()">Contabilizar producción</button>
+  </footer>
+</section>

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./out-tsc/spec-analisis-consumo-ingredientes", "types": ["jasmine"] },
+  "files": [
+    "src/test.ts",
+    "src/polyfills.ts",
+    "src/app/demo/compras/produccion-recetas/produccion-recetas.service.spec.ts",
+    "src/app/demo/compras/reportes/analisis-consumo-ingredientes/consumo-ingredientes-insights.spec.ts",
+    "src/app/demo/compras/reportes/analisis-consumo-ingredientes/analisis-consumo-ingredientes.component.spec.ts"
+  ],
+  "include": ["src/**/*.d.ts"]
+}

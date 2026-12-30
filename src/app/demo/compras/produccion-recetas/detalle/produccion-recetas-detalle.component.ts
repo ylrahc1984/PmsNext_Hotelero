@@ -122,7 +122,13 @@ export class ProduccionRecetasDetalleComponent implements OnInit {
   }
 
   volver(): void {
-    void this.router.navigate(['/compras/produccion-recetas'], { queryParams: this.route.snapshot.queryParams });
+    const origen = this.route.snapshot.queryParamMap?.get('origen');
+    const destino = origen === 'centro' ? '/compras/produccion-recetas/centro-procesamiento' : '/compras/produccion-recetas';
+    void this.router.navigate([destino], { queryParams: this.route.snapshot.queryParams });
+  }
+
+  destinoVolver(): string {
+    return this.route.snapshot.queryParamMap?.get('origen') === 'centro' ? 'centro de procesamiento' : 'historial';
   }
 
   seleccionarTab(tab: Tab): void {
@@ -158,15 +164,28 @@ export class ProduccionRecetasDetalleComponent implements OnInit {
   }
   fechaVisible(value: string | null): string { return value ? normalizePmsDateDDMMYYYY(value) || '—' : '—'; }
   numeroVisible(value: number | null, digits = 12): string {
-    return value === null ? '—' : new Intl.NumberFormat('es-CR', { maximumFractionDigits: digits }).format(value);
+    return value === null ? '—' : new Intl.NumberFormat('en-US', { useGrouping: true, maximumFractionDigits: digits }).format(value);
   }
   importeVisible(value: number | null): string {
     if (value === null) return 'Sin dato';
-    const amount = new Intl.NumberFormat('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
+    const amount = new Intl.NumberFormat('en-US', { useGrouping: true, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
     return this.moneda ? `${this.moneda} ${amount}` : amount;
   }
   porcentajeVisible(value: number | null): string { return value === null ? 'Sin dato' : `${this.numeroVisible(value, 4)} %`; }
   barraPorcentaje(value: number | null): number { return value === null || !Number.isFinite(value) ? 0 : Math.min(100, Math.max(0, value)); }
+  colorAlmacen(index: number): string {
+    return ['#6540e9', '#1199f1', '#12b8a5', '#e49a23', '#d9638f', '#5277cf'][index % 6];
+  }
+  gradienteAlmacenes(): string {
+    let accumulated = 0;
+    const segments = this.resumenOrdenado().map((item, index) => {
+      const start = accumulated;
+      accumulated = Math.min(100, start + this.barraPorcentaje(item.porcentajeParticipacion));
+      return `${this.colorAlmacen(index)} ${start}% ${accumulated}%`;
+    });
+    segments.push(`#e7edf5 ${accumulated}% 100%`);
+    return `conic-gradient(${segments.join(', ')})`;
+  }
   origenNombre(item: IngredienteHistoricoReceta): string { return item.descripcionOrigen || ({ VT: 'Ventas', CH: 'Cargos a habitaciones', CI: 'Cargos incluidos', CC: 'Consumo de colaboradores' } as Record<string, string>)[item.origenConsumo] || item.origenConsumo; }
   complemento(item: IngredienteHistoricoReceta): string {
     return `Centro de costo: ${item.centroCosto || '—'} · Línea: ${item.codLinea || '—'} · Tipo: ${item.tipoProducto || '—'} · Equivalencia: ${this.numeroVisible(item.codEquivalencia)} · Unidad secundaria: ${item.unidadSecundaria || '—'}`;

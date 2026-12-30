@@ -1,0 +1,139 @@
+<main class="consumo-report">
+  <header class="report-header">
+    <div class="title-cluster"><span class="title-icon" aria-hidden="true"><i class="feather icon-layers"></i></span><div><h1>Análisis de consumo de ingredientes</h1>
+      <p>Producciones de recetas · Consumo teórico por punto de venta y almacén</p>
+      <p class="scope-note">No equivale al consumo físico determinado por inventario.</p>
+      @if (aplicados) { <p class="periodo">Período consultado: {{ periodo(aplicados.fechaInicio) }} al {{ periodo(aplicados.fechaFin) }}
+        @if (aplicados.puntoVenta) { · Punto de venta {{ aplicados.puntoVenta }} }
+        @if (aplicados.almacen) { · Almacén {{ aplicados.almacen }} }
+        @if (aplicados.busqueda) { · Producto: {{ aplicados.busqueda }} }
+      </p> }
+    </div></div>
+    <button class="button subtle refresh-button" type="button" (click)="actualizar()" [disabled]="state === 'loading'"><i class="feather icon-refresh-cw" aria-hidden="true"></i> Actualizar</button>
+  </header>
+
+  <form class="filters surface" (ngSubmit)="consultar()">
+    <div class="period-filter"><span class="field-caption">Período de análisis</span><div class="period-inputs"><input type="date" name="fechaInicio" [(ngModel)]="filtros.fechaInicio" aria-label="Fecha inicial" required><span aria-hidden="true">—</span><input type="date" name="fechaFin" [(ngModel)]="filtros.fechaFin" aria-label="Fecha final" required></div></div>
+    <label>Punto de venta<select name="puntoVenta" [(ngModel)]="filtros.puntoVenta"><option value="">Todos</option>@for (punto of puntos; track punto.codPntVenta) { <option [value]="punto.codPntVenta">{{ punto.codPntVenta }} · {{ punto.nomPntVenta }}</option> }</select></label>
+    <label>Almacén<select name="almacen" [(ngModel)]="filtros.almacen"><option value="">Todos</option>@for (almacen of almacenesCatalogo; track almacen.CAC05_CodAlmacen) { <option [value]="almacen.CAC05_CodAlmacen">{{ almacen.CAC05_CodAlmacen }} · {{ almacen.CAC05_NomAlmacen }}</option> }</select></label>
+    <label class="search">Buscar producto<input name="busqueda" [(ngModel)]="filtros.busqueda" maxlength="100" placeholder="Código o nombre"></label>
+    <div class="filter-actions"><button class="button primary" type="submit" [disabled]="state === 'loading'">Consultar</button><button class="clear-button" type="button" (click)="limpiar()" [disabled]="state === 'loading' || !fechaOperativa">Limpiar filtros</button></div>
+    @if (validation) { <p class="form-message" role="alert">{{ validation }}</p> }
+    @if (catalogWarning) { <p class="form-message" role="status">{{ catalogWarning }}</p> }
+  </form>
+
+  @if (state === 'loading') {
+    <div class="skeleton story" aria-label="Cargando hallazgo"></div>
+    <div class="kpis">@for (item of [1,2,3,4]; track item) { <div class="skeleton kpi"></div> }</div>
+    <div class="analytics-grid"><div class="skeleton chart"></div><div class="analytics-secondary"><div class="skeleton chart"></div><div class="skeleton concentration-placeholder"></div></div></div>
+    <div class="skeleton table-placeholder" aria-label="Cargando detalle"></div>
+  } @else if (state === 'error') {
+    <section class="surface state-message" role="alert"><h2>No se pudo consultar el reporte</h2><p>{{ error }}</p><button class="button primary" type="button" (click)="consultar()">Reintentar</button></section>
+  } @else if (!registros().length) {
+    @if (partialWarning || analisis().inconsistencia) { <div class="data-warning" role="status">{{ partialWarning }} {{ analisis().inconsistencia }}</div> }
+    <section class="surface state-message"><h2>No se encontraron producciones de recetas para los filtros seleccionados.</h2><p>Amplíe el período o modifique los filtros.</p></section>
+    <section class="kpis" aria-label="Indicadores del período">
+      <article class="surface kpi"><span>Costo total</span><strong>{{ dinero(0) }}</strong></article>
+      <article class="surface kpi"><span>Productos diferentes</span><strong>0</strong></article>
+      <article class="surface kpi"><span>Líneas de ingredientes</span><strong>0</strong></article>
+      <article class="surface kpi"><span>Almacenes utilizados</span><strong>0</strong></article>
+    </section>
+  } @else {
+    @if (partialWarning || analisis().inconsistencia || analisis().costoParcial) {
+      <div class="data-warning" role="status">{{ partialWarning }} {{ analisis().inconsistencia }} @if (analisis().costoParcial) { Hay costos faltantes; el costo visible suma únicamente los valores disponibles. }</div>
+    }
+    <section class="surface story">
+      <div class="story-visual" aria-hidden="true"></div>
+      <div class="story-copy"><span class="eyebrow">Hallazgo principal</span><h2>{{ analisis().hallazgoPrincipal.titulo }}</h2><p>{{ analisis().hallazgoPrincipal.descripcion }}</p>
+        @if (analisis().hallazgoPrincipal.sugerencia) { <p class="opportunity">{{ analisis().hallazgoPrincipal.sugerencia }}</p> }
+      </div>
+      <aside class="story-aside"><h3><i class="feather icon-trending-up" aria-hidden="true"></i> ¿Qué nos dice este período?</h3>
+        @if (analisis().hallazgosSecundarios.length) { <ul>@for (hallazgo of analisis().hallazgosSecundarios; track hallazgo.tipo) { <li>{{ hallazgo.titulo }}</li> }</ul> }
+        @else { <p>Consumo teórico registrado en producciones de recetas; no equivale al consumo físico de inventario.</p> }
+      </aside>
+    </section>
+    <section class="kpis" aria-label="Indicadores del período">
+      <article class="surface kpi primary-kpi"><span class="kpi-icon" aria-hidden="true"><i class="feather icon-database"></i></span><div><span>Costo total de consumo</span><strong>{{ dinero(analisis().costoTotal) }}</strong><small>{{ analisis().costoParcial ? 'Parcial: hay costos faltantes' : 'Costo del período consultado' }}</small></div></article>
+      <article class="surface kpi"><span class="kpi-icon" aria-hidden="true"><i class="feather icon-box"></i></span><div><span>Productos diferentes</span><strong>{{ entero(analisis().productosDiferentes) }}</strong><small>Códigos de producto únicos</small></div></article>
+      <article class="surface kpi"><span class="kpi-icon" aria-hidden="true"><i class="feather icon-list"></i></span><div><span>Líneas de ingredientes</span><strong>{{ entero(analisis().lineasIngredientes) }}</strong><small>Registros históricos incluidos</small></div></article>
+      <article class="surface kpi"><span class="kpi-icon" aria-hidden="true"><i class="feather icon-home"></i></span><div><span>Almacenes utilizados</span><strong>{{ entero(analisis().almacenesUtilizados) }}</strong><small>Con consumo registrado</small></div></article>
+    </section>
+    <section class="analytics-grid">
+      <article class="surface chart product-chart"><header><h2 [title]="analisis().tituloProductos">{{ analisis().tituloProductos }}</h2><p>Top 10 por costo acumulado en los almacenes consultados.</p></header>
+        @for (item of analisis().productos.slice(0, 10); track item.codigo; let i = $index) {
+          <button class="bar-row" type="button" [class.selected]="explorandoProducto() === item.codigo" [class.lead-product]="i === 0 && analisis().hallazgoPrincipal.tipo === 'producto'" (click)="seleccionarProducto(item)" [title]="item.codigo + ' · ' + item.nombre">
+            <span class="rank-number">{{ i + 1 }}</span>
+            <span class="bar-label"><b>{{ item.nombre }}</b><small>{{ item.codigo }}</small></span>
+            <span class="bar-track"><span class="bar-fill" [class.accent]="destacarProducto(item, i)" [style.width]="ancho(item.costo, analisis().productos[0].costo)"></span></span>
+            <span class="bar-value">{{ dinero(item.costo) }}</span><span class="bar-percent">{{ porcentaje(item.participacion) }}</span>
+          </button>
+        }
+      </article>
+      <div class="analytics-secondary">
+        <article class="surface chart warehouse-chart"><header><h2 [title]="analisis().tituloAlmacenes">{{ analisis().tituloAlmacenes }}</h2><p>Distribución del costo de ingredientes por almacén.</p></header>
+          @if (graficoAlmacenes()) {
+            <div class="warehouse-visualization"><div class="warehouse-donut" [style.background]="graficoAlmacenes()" role="img" [attr.aria-label]="'Distribución del costo entre ' + analisis().almacenesUtilizados + ' almacenes'"><div class="donut-center"><strong>{{ dinero(analisis().costoTotal) }}</strong><span>Costo total</span></div></div>
+              <div class="warehouse-legend">@for (item of analisis().almacenes; track item.codigo; let i = $index) {
+                <button class="warehouse-legend-row" type="button" [class.selected]="explorandoAlmacen() === item.codigo" (click)="seleccionarAlmacen(item)" [title]="item.codigo + ' · ' + item.nombre">
+                  <span class="warehouse-name"><span class="legend-dot" [style.background]="colorAlmacen(i)"></span><span><b>{{ item.codigo }}</b><small>{{ item.nombre }}</small></span></span>
+                  <span class="warehouse-share">{{ porcentaje(item.participacion) }}</span><strong>{{ dinero(item.costo) }}</strong>
+                </button>
+              }</div>
+            </div>
+          } @else {
+            @for (item of analisis().almacenes; track item.codigo; let i = $index) {
+              <button class="bar-row" type="button" [class.selected]="explorandoAlmacen() === item.codigo" [class.lead-warehouse]="i === 0 && destacarAlmacen()" (click)="seleccionarAlmacen(item)" [title]="item.codigo + ' · ' + item.nombre">
+                <span class="bar-label"><b>{{ item.nombre }}</b><small>{{ item.codigo }}</small></span>
+                <span class="bar-track"><span class="bar-fill" [class.accent]="i === 0 && destacarAlmacen()" [style.width]="ancho(item.participacion || 0, 100)"></span></span>
+                <span class="bar-value">{{ dinero(item.costo) }}<small>{{ porcentaje(item.participacion) }}</small></span>
+              </button>
+            }
+          }
+        </article>
+        <article class="surface concentration-card"><header><span class="eyebrow">Concentración económica acumulada</span>
+          @if (concentracion80(); as corte80) { <h2>{{ entero(corte80.cantidadProductos) }} de {{ entero(corte80.totalProductos) }} productos explican al menos el 80 % del costo.</h2> }
+        </header>
+          @if (analisis().concentracionValida) {
+            @for (corte of analisis().concentraciones; track corte.porcentajeObjetivo) {
+              <button class="concentration-row" type="button" [class.featured]="corte.porcentajeObjetivo === 80" [class.selected]="explorandoUmbral() === corte.porcentajeObjetivo" (click)="seleccionarUmbral(corte)" [attr.aria-pressed]="explorandoUmbral() === corte.porcentajeObjetivo">
+                <span class="concentration-heading"><b>{{ corte.porcentajeObjetivo }} % del costo</b><span>{{ entero(corte.cantidadProductos) }} productos · {{ porcentaje(corte.porcentajeProductos) }} del catálogo</span></span>
+                <span class="concentration-track"><span [style.width]="ancho(corte.porcentajeProductos, 100)"></span></span>
+                <small>Alcanzan {{ porcentaje(corte.porcentajeCostoReal) }} del costo acumulado</small>
+              </button>
+            }
+            <p>Cantidad mínima de productos, ordenados por costo, necesaria para alcanzar cada porcentaje acumulado. Las barras muestran la proporción del catálogo. En empates se ordena por código, sin diferencia de importancia económica.</p>
+          } @else {
+            <p>No existe un costo económico suficiente o datos consistentes para calcular la concentración acumulada.</p>
+          }
+        </article>
+      </div>
+    </section>
+    <section class="surface detail">
+      <header class="detail-heading"><div><h2>Detalle de consumo por producto</h2><p>Consumo teórico registrado en producciones de recetas · {{ entero(tabla().length) }} registros consolidados @if (explorandoProducto() || explorandoAlmacen() || explorandoUmbral()) { de {{ entero(registros().length) }} del reporte }</p></div></header>
+      @if (explorandoProducto() || explorandoAlmacen() || explorandoUmbral()) { <div class="exploring">Explorando:
+        @if (explorandoProducto(); as codigo) { <span>{{ nombreProducto(codigo) }}</span> }
+        @if (explorandoAlmacen(); as codigo) { <span>{{ nombreAlmacen(codigo) }}</span> }
+        @if (explorandoUmbral(); as umbral) { <span>Productos que explican al menos el {{ umbral }} % del costo</span> }
+        <button type="button" (click)="limpiarExploracion()">Limpiar selección</button>
+      </div> }
+      @if (!tabla().length) { <p class="empty-exploration">No hay registros para esta combinación de producto y almacén. Limpie la selección para volver al detalle completo.</p> }
+      <div class="table-scroll"><table><thead><tr>
+        <th><button type="button" (click)="sort('codProducto')">Código</button></th>
+        <th><button type="button" (click)="sort('nombreProducto')">Producto</button></th>
+        <th><button type="button" (click)="sort('codAlmacen')">Almacén</button></th>
+        <th>U.M.</th>
+        <th class="numeric"><button type="button" (click)="sort('cantidadDescarga')">Cantidad</button></th>
+        <th class="numeric"><button type="button" (click)="sort('costoTotal')">Costo total</button></th>
+        <th class="numeric"><button type="button" (click)="sort('recetasDiferentes')">Recetas</button></th>
+        <th class="numeric"><button type="button" (click)="sort('procesosDiferentes')">Producciones</button></th>
+        <th class="numeric"><button type="button" (click)="sort('participacion')">Participación</button></th>
+      </tr></thead><tbody>
+        @for (row of pagina(); track $index) { <tr><td>{{ row.codProducto || '—' }}</td><td>{{ row.nombreProducto || '—' }}</td><td [title]="row.nombreAlmacen || ''">{{ row.codAlmacen || '—' }}</td><td>{{ unidad(row.unidadPrincipal) }}</td>
+          <td class="numeric">{{ cantidad(row.cantidadDescarga) }}</td><td class="numeric cost-cell">{{ dinero(row.costoTotal) }}</td><td class="numeric">{{ entero(row.recetasDiferentes) }}</td><td class="numeric">{{ entero(row.procesosDiferentes) }}</td>
+          <td class="numeric"><div class="share"><span>{{ porcentaje(row.participacion) }}</span><span class="share-track"><span [style.width]="ancho(row.participacion || 0, 100)"></span></span></div></td></tr> }
+      </tbody></table></div>
+      <footer class="pagination"><small>Las cantidades de unidades distintas no son físicamente comparables entre sí.</small><span>Filas <select aria-label="Filas por página" [ngModel]="pageSize()" (ngModelChange)="cambiarTamano($event)"><option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option></select></span>
+        <button type="button" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Anterior</button><span>{{ page() }} / {{ paginas() }}</span><button type="button" [disabled]="page() >= paginas()" (click)="page.set(page() + 1)">Siguiente</button></footer>
+    </section>
+  }
+</main>

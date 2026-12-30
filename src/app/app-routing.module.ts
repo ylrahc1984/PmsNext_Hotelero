@@ -1164,8 +1164,21 @@ const routes: Routes = [
           loadComponent: () => import('./demo/compras/produccion-recetas/produccion-recetas.component').then((c) => c.ProduccionRecetasComponent)
         },
         {
+          path: 'produccion-recetas/centro-procesamiento',
+          loadComponent: () => import('./demo/compras/produccion-recetas/centro-procesamiento/produccion-recetas-centro.component').then((c) => c.ProduccionRecetasCentroComponent)
+        },
+        {
+          path: 'produccion-recetas/preparacion',
+          canDeactivate: [(component: { puedeSalir: () => boolean }) => component.puedeSalir()],
+          loadComponent: () => import('./demo/compras/produccion-recetas/preparacion/produccion-recetas-preparacion.component').then((c) => c.ProduccionRecetasPreparacionComponent)
+        },
+        {
           path: 'produccion-recetas/:numeroOperacion/detalle',
           loadComponent: () => import('./demo/compras/produccion-recetas/detalle/produccion-recetas-detalle.component').then((c) => c.ProduccionRecetasDetalleComponent)
+        },
+        {
+          path: 'produccion-recetas/:numeroOperacion/asiento',
+          loadComponent: () => import('./demo/compras/produccion-recetas/asiento/produccion-recetas-asiento.component').then((c) => c.ProduccionRecetasAsientoComponent)
         },
         {
           path: 'inventarios-fisicos/:numInventario/conteo',
@@ -1191,6 +1204,10 @@ const routes: Routes = [
         {
           path: 'reportes/analisis-kardex',
           loadComponent: () => import('./demo/compras/reportes/analisis-kardex/analisis-kardex.component').then((c) => c.AnalisisKardexComponent)
+        },
+        {
+          path: 'reportes/consumo-ingredientes',
+          loadComponent: () => import('./demo/compras/reportes/analisis-consumo-ingredientes/analisis-consumo-ingredientes.component').then((c) => c.AnalisisConsumoIngredientesComponent)
         },
         {
           path: 'movimientos-almacen/nuevo',
