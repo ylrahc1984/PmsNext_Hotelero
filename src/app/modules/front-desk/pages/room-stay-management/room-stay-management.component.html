@@ -1061,6 +1061,14 @@
               @if (invoiceDocumentSelectionError()) {
                 <div class="room-invoice-inline-error">{{ invoiceDocumentSelectionError() }}</div>
               }
+              @if (!showInvoiceClientPicker() && invoiceActionStatus()) {
+                <div class="room-invoice-action-status" role="status" aria-live="polite">
+                  <span>{{ invoiceActionStatus() }}</span>
+                  @if (invoiceExchangeRateLoadError() && !isInvoiceExchangeRateLoading()) {
+                    <button type="button" (click)="retryInvoiceExchangeRate()">Reintentar consulta</button>
+                  }
+                </div>
+              }
             </div>
             @if (showInvoiceClientPicker()) {
               <button type="button" class="room-invoice-secondary-btn" (click)="closeActionModal()">Cancelar</button>

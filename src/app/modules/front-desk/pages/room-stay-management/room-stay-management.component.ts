@@ -6,8 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { Subject, firstValueFrom, forkJoin, of } from 'rxjs';
-import { catchError, debounceTime, finalize, switchMap } from 'rxjs/operators';
+import { Subject, TimeoutError, firstValueFrom, forkJoin, of } from 'rxjs';
+import { catchError, debounceTime, finalize, switchMap, timeout } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 
 import { AuthService } from 'src/app/core/services/auth.service';
@@ -497,6 +497,7 @@ export class RoomStayManagementComponent implements OnInit {
   readonly invoiceReservationProvider             = signal('');
   readonly invoiceReservationActivity             = signal('0000.0');
   readonly isInvoiceActivityLoading               = signal(false);
+  readonly invoiceActivityLoadError               = signal('');
   readonly invoiceAppliedPayments                = signal<InvoiceAppliedPayment[]>([]);
   readonly invoicePaymentDraft                   = signal<InvoicePaymentDraft>({
     methodCode      : '',
@@ -509,6 +510,7 @@ export class RoomStayManagementComponent implements OnInit {
   readonly isInvoicePaymentAmountEditing    = signal(false);
   readonly invoicePaymentAmountText         = signal('');
   readonly invoiceValidationMessage         = signal('');
+  readonly invoiceExchangeRateLoadError      = signal('');
   readonly invoiceCurrencies                = signal<MonedaUI[]>([]);
   readonly invoiceUsdExchangeRate           = signal<TipoCambio | null>(null);
   readonly roomStayExchangeRate             = signal<TipoCambio | null>(null);
@@ -518,6 +520,7 @@ export class RoomStayManagementComponent implements OnInit {
   readonly invoicePointOfSaleDocuments      = signal<PointOfSaleDocumentApi[]>([]);
   readonly isInvoiceDocumentsLoading        = signal(false);
   readonly invoiceDocumentSelectionError    = signal('');
+  readonly invoiceCatalogLoadError           = signal('');
   readonly isInvoiceCatalogLoading          = signal(false);
   readonly isInvoiceExchangeRateLoading     = signal(false);
   readonly isInvoiceSubmitting              = signal(false);
@@ -786,6 +789,11 @@ export class RoomStayManagementComponent implements OnInit {
   readonly invoicePending                = computed(() => this.roundCurrency(Math.max(this.invoiceTotal() - this.invoicePaid(), 0)));
   readonly invoiceChange                 = computed(() => this.roundCurrency(Math.max(this.invoicePaid() - this.invoiceTotal(), 0)));
   readonly invoiceCanConfirm             = computed(() => this.invoiceAppliedPayments().length > 0 && this.invoicePaid() >= this.invoiceTotal());
+  readonly invoiceActionStatus            = computed(() => {
+    if (this.isInvoiceSubmitting()) return 'La factura se está enviando. Espere la respuesta antes de volver a intentar.';
+    if (this.isInvoiceExchangeRateLoading()) return 'Consultando el tipo de cambio. El botón se habilitará al terminar la consulta.';
+    return this.invoiceExchangeRateLoadError() || this.invoicePreconditionMessage() || this.invoiceValidationMessage();
+  });
   readonly invoiceDraftConvertedAmount   = computed(() => {
     const draft = this.invoicePaymentDraft();
     return this.roundCurrency(this.convertPaymentToInvoiceCurrency(Number(draft.amount || 0), draft.moneda, draft.tCambio));
@@ -3613,6 +3621,7 @@ export class RoomStayManagementComponent implements OnInit {
     this.invoiceReservationProvider.set('');
     this.invoiceReservationActivity.set('0000.0');
     this.isInvoiceActivityLoading.set(false);
+    this.invoiceActivityLoadError.set('');
     this.invoiceClientSearch.set('');
     this.invoiceCatalogClients.set([]);
     this.invoiceClientSearchError.set('');
@@ -3621,6 +3630,7 @@ export class RoomStayManagementComponent implements OnInit {
     this.invoiceUsdExchangeRate.set(null);
     this.invoiceSelectedExchangeRate.set(null);
     this.invoiceValidationMessage.set('');
+    this.invoiceExchangeRateLoadError.set('');
     this.invoicePaymentDraft.set({
       methodCode      : defaultMethod,
       moneda          : defaultCurrency,
@@ -3688,6 +3698,7 @@ export class RoomStayManagementComponent implements OnInit {
 
   private loadInvoiceClientActivity(client: InvoiceClient): void {
     const requestId = ++this.invoiceActivityRequestId;
+    this.invoiceActivityLoadError.set('');
     if (!client.enviarCorreo || !client.document) {
       this.invoiceReservationActivity.set('0000.0');
       this.isInvoiceActivityLoading.set(false);
@@ -3696,8 +3707,16 @@ export class RoomStayManagementComponent implements OnInit {
     this.invoiceReservationActivity.set('');
     this.isInvoiceActivityLoading.set(true);
     this.actividadComercialService.getActividades(client.document).pipe(
+      timeout(20000),
       catchError((error) => {
         console.error('No se pudo cargar la actividad comercial del cliente.', error);
+        if (requestId === this.invoiceActivityRequestId) {
+          this.invoiceActivityLoadError.set(error instanceof TimeoutError
+            ? 'La consulta de actividad comercial no respondió en 20 segundos. Revise la conexión de este equipo.'
+            : error instanceof HttpErrorResponse
+              ? `No se pudo consultar la actividad comercial (HTTP ${error.status}). Revise la conexión o la sesión de este equipo.`
+              : 'No se pudo consultar la actividad comercial del cliente.');
+        }
         return of([]);
       }),
       finalize(() => {
@@ -3713,13 +3732,21 @@ export class RoomStayManagementComponent implements OnInit {
 
   private loadInvoiceCatalogs(): void {
     this.isInvoiceCatalogLoading.set(true);
+    this.invoiceCatalogLoadError.set('');
 
     this.roomStayManagementService
       .getPointOfSalePaymentMethods('PF')
       .pipe(
+        timeout(20000),
         catchError((error) => {
           console.error('No se pudo cargar formas de pago de punto de venta.', error);
-          this.toastService.warning('No se pudieron cargar las formas de pago.', 3500, 'Facturacion');
+          const message = error instanceof TimeoutError
+            ? 'La consulta de formas de pago no respondió en 20 segundos. Revise la conexión de este equipo.'
+            : error instanceof HttpErrorResponse
+              ? `No se pudieron cargar las formas de pago (HTTP ${error.status}). Revise la conexión o la sesión de este equipo.`
+              : 'No se pudieron cargar las formas de pago. Revise la conexión de este equipo.';
+          this.invoiceCatalogLoadError.set(message);
+          this.toastService.warning(message, 5000, 'Facturación');
           return of([] as PointOfSalePaymentMethodApi[]);
         }),
         finalize(() => this.isInvoiceCatalogLoading.set(false)),
@@ -3728,6 +3755,9 @@ export class RoomStayManagementComponent implements OnInit {
       .subscribe((methods) => {
         const mappedMethods = methods.map((method) => this.mapInvoicePaymentMethod(method));
         this.invoicePaymentMethods.set(mappedMethods);
+        if (!mappedMethods.length && !this.invoiceCatalogLoadError()) {
+          this.invoiceCatalogLoadError.set('No hay formas de pago configuradas para el punto de venta PF.');
+        }
 
         const currentMethod = this.invoicePaymentDraft().methodCode;
         if (!currentMethod || !mappedMethods.some((method) => method.code === currentMethod)) {
@@ -3772,9 +3802,16 @@ export class RoomStayManagementComponent implements OnInit {
     this.roomStayManagementService
       .getPointOfSaleDocuments('PF')
       .pipe(
+        timeout(20000),
         catchError((error) => {
           console.error('No se pudieron cargar los documentos del punto de venta PF.', error);
-          this.invoiceDocumentSelectionError.set('No se pudieron cargar los tipos de documento.');
+          this.invoiceDocumentSelectionError.set(
+            error instanceof TimeoutError
+              ? 'La consulta de tipos de documento no respondió en 20 segundos. Revise la conexión de este equipo.'
+              : error instanceof HttpErrorResponse
+                ? `No se pudieron cargar los tipos de documento (HTTP ${error.status}). Revise la conexión o la sesión de este equipo.`
+                : 'No se pudieron cargar los tipos de documento.'
+          );
           return of([] as PointOfSaleDocumentApi[]);
         }),
         finalize(() => this.isInvoiceDocumentsLoading.set(false)),
@@ -3808,9 +3845,15 @@ export class RoomStayManagementComponent implements OnInit {
     };
   }
 
+  retryInvoiceExchangeRate(): void {
+    this.invoiceValidationMessage.set('');
+    this.loadInvoiceExchangeRateForCurrency(this.invoicePaymentDraft().moneda);
+  }
+
   private loadInvoiceExchangeRateForCurrency(currency: string): void {
     const moneda = this.cleanText(currency).toUpperCase();
     const operationalDate = this.todayDisplayDate();
+    this.invoiceExchangeRateLoadError.set('');
 
     if (!operationalDate) {
       this.invoiceValidationMessage.set('No se puede consultar el tipo de cambio sin una fecha operativa válida.');
@@ -3819,12 +3862,14 @@ export class RoomStayManagementComponent implements OnInit {
 
     const selectedCurrency = moneda || this.invoiceBaseCurrency;
     const requestId = ++this.invoiceExchangeRateRequestId;
+    let requestError = '';
     const selectedCurrencyRequest =
       selectedCurrency === this.invoiceBaseCurrency || selectedCurrency === 'COL'
         ? of([] as TipoCambio[])
         : this.tipoCambioService.fetchTipoCambio(operationalDate, selectedCurrency.toLowerCase()).pipe(
             catchError((error) => {
               console.error(`No se pudo cargar el tipo de cambio de ${selectedCurrency}.`, error);
+              requestError = this.invoiceRateLoadErrorMessage(error, selectedCurrency);
               return of([] as TipoCambio[]);
             })
           );
@@ -3835,12 +3880,21 @@ export class RoomStayManagementComponent implements OnInit {
       usdItems: this.tipoCambioService.fetchTipoCambio(operationalDate, this.invoiceBaseCurrency.toLowerCase()).pipe(
         catchError((error) => {
           console.error('No se pudo cargar el tipo de cambio de USD.', error);
+          requestError = this.invoiceRateLoadErrorMessage(error, this.invoiceBaseCurrency);
           return of([] as TipoCambio[]);
         })
       ),
       selectedItems: selectedCurrencyRequest
     })
       .pipe(
+        timeout(20000),
+        catchError((error) => {
+          console.error('La consulta del tipo de cambio no terminó.', error);
+          requestError = error instanceof TimeoutError
+            ? 'La consulta del tipo de cambio no respondió en 20 segundos. Revise la conexión de este equipo e intente de nuevo.'
+            : this.invoiceRateLoadErrorMessage(error, selectedCurrency);
+          return of({ usdItems: [] as TipoCambio[], selectedItems: [] as TipoCambio[] });
+        }),
         finalize(() => {
           if (requestId === this.invoiceExchangeRateRequestId) {
             this.isInvoiceExchangeRateLoading.set(false);
@@ -3876,16 +3930,39 @@ export class RoomStayManagementComponent implements OnInit {
           tCambio: exchangeRate
         }));
 
-        if (!usdQuote) {
-          this.invoiceValidationMessage.set(
-            selectedCurrency === this.invoiceBaseCurrency
-              ? 'No se pudo mostrar el tipo de cambio de USD para la fecha operativa.'
-              : 'No se pudo obtener el tipo de cambio de USD requerido para convertir el pago.'
-          );
+        if (requestError) {
+          this.invoiceExchangeRateLoadError.set(requestError);
+          this.invoiceValidationMessage.set(requestError);
+        } else if (!usdQuote) {
+          const message = selectedCurrency === this.invoiceBaseCurrency
+            ? 'No se pudo mostrar el tipo de cambio de USD para la fecha operativa.'
+            : 'No se pudo obtener el tipo de cambio de USD requerido para convertir el pago.';
+          this.invoiceExchangeRateLoadError.set(message);
+          this.invoiceValidationMessage.set(message);
         } else if (selectedCurrency !== this.invoiceBaseCurrency && exchangeRate <= 0) {
-          this.invoiceValidationMessage.set(`No hay un tipo de cambio válido para recibir pagos en ${selectedCurrency}.`);
+          const message = `No hay un tipo de cambio válido para recibir pagos en ${selectedCurrency}.`;
+          this.invoiceExchangeRateLoadError.set(message);
+          this.invoiceValidationMessage.set(message);
         }
       });
+  }
+
+  private invoiceRateLoadErrorMessage(error: unknown, currency: string): string {
+    if (error instanceof TimeoutError) {
+      return `La consulta del tipo de cambio de ${currency} no respondió en 20 segundos. Revise la conexión de este equipo e intente de nuevo.`;
+    }
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return typeof navigator !== 'undefined' && !navigator.onLine
+          ? `Este equipo aparece sin conexión. No se pudo consultar el tipo de cambio de ${currency}.`
+          : `El navegador no pudo conectar con el servicio de tipo de cambio de ${currency}. Revise la red, el proxy y los certificados de este equipo.`;
+      }
+      if (error.status === 401 || error.status === 403) {
+        return `El servicio de tipo de cambio de ${currency} rechazó la sesión o los permisos (HTTP ${error.status}). Vuelva a iniciar sesión.`;
+      }
+      return `No se pudo consultar el tipo de cambio de ${currency} (HTTP ${error.status}).`;
+    }
+    return `No se pudo consultar el tipo de cambio de ${currency}. Revise la conexión e intente de nuevo.`;
   }
 
   private async validateInvoiceExchangeRatesBeforeSubmit(): Promise<boolean> {
@@ -3904,7 +3981,7 @@ export class RoomStayManagementComponent implements OnInit {
 
     try {
       const operationalDate = normalizePmsDateDDMMYYYY(
-        await firstValueFrom(this.operationalDateService.refresh())
+        await firstValueFrom(this.operationalDateService.refresh().pipe(timeout(20000)))
       );
       if (!operationalDate) {
         throw new Error('El backend no devolvió una fecha operativa válida.');
@@ -3916,7 +3993,7 @@ export class RoomStayManagementComponent implements OnInit {
           ...requestedCurrencies.map((currency) =>
             this.tipoCambioService.fetchTipoCambio(operationalDate, currency.toLowerCase())
           )
-        ])
+        ]).pipe(timeout(20000))
       );
       const usdQuote = responses[0]?.[0] ?? null;
       const quoteByCurrency = new Map<string, TipoCambio>();
@@ -3985,7 +4062,11 @@ export class RoomStayManagementComponent implements OnInit {
     } catch (error) {
       console.error('No se pudo revalidar el tipo de cambio antes de facturar.', error);
       this.invoiceValidationMessage.set(
-        'No se pudo validar el tipo de cambio vigente. La facturación fue bloqueada para evitar una conversión incorrecta.'
+        error instanceof TimeoutError
+          ? 'La validación de la fecha operativa o el tipo de cambio no respondió en 20 segundos. Revise la conexión de este equipo; la factura no fue enviada.'
+          : error instanceof HttpErrorResponse && error.status === 0
+            ? 'El navegador no pudo conectar con el servicio de validación. Revise la red, el proxy y los certificados de este equipo; la factura no fue enviada.'
+            : `No se pudo validar el tipo de cambio vigente${error instanceof HttpErrorResponse ? ` (HTTP ${error.status})` : ''}. La factura no fue enviada.`
       );
       return false;
     } finally {
@@ -4493,49 +4574,63 @@ export class RoomStayManagementComponent implements OnInit {
     }
   }
 
-  private async submitRoomInvoice(): Promise<void> {
+  private invoicePreconditionMessage(): string {
     if (!this.todayDisplayDate()) {
-      this.invoiceValidationMessage.set('No se puede facturar sin una fecha operativa válida.');
-      return;
+      return 'No se puede facturar sin una fecha operativa válida.';
     }
 
     const selectedCharges = this.getSelectedInvoiceCharges();
     const chargesWithoutDocument = selectedCharges.filter((charge) => !this.cleanText(charge.numCrgHab || charge.reference));
 
     if (!selectedCharges.length) {
-      this.invoiceValidationMessage.set('Selecciona al menos un cargo para facturar.');
-      return;
+      return 'Selecciona al menos un cargo para facturar.';
     }
 
     if (chargesWithoutDocument.length) {
-      this.invoiceValidationMessage.set('Uno o mas cargos seleccionados no tienen numero de cargo de habitacion.');
-      return;
+      return 'Uno o más cargos seleccionados no tienen número de cargo de habitación.';
     }
 
     if (!this.selectedInvoiceDocument()) {
-      this.invoiceValidationMessage.set('No hay un tipo de documento configurado para el punto de venta PF.');
-      return;
+      return this.isInvoiceDocumentsLoading()
+        ? 'Se están consultando los tipos de documento del punto de venta PF.'
+        : this.invoiceDocumentSelectionError() || 'No hay un tipo de documento configurado para el punto de venta PF.';
     }
 
     if (!this.selectedInvoiceClient() && !this.invoiceGeneralClientName().trim()) {
-      this.invoiceValidationMessage.set('Ingresa el nombre de un huésped o un nombre personalizado para la factura.');
-      return;
+      return 'Ingresa el nombre de un huésped o un nombre personalizado para la factura.';
     }
 
     if (this.invoiceClient().enviarCorreo && (this.isInvoiceActivityLoading() || !this.invoiceReservationActivity().trim())) {
-      this.invoiceValidationMessage.set('El cliente requiere factura electrónica y no tiene una actividad comercial principal disponible.');
-      return;
+      return this.isInvoiceActivityLoading()
+        ? 'Se está consultando la actividad comercial principal del cliente.'
+        : this.invoiceActivityLoadError() || 'El cliente requiere factura electrónica y no tiene una actividad comercial principal disponible.';
+    }
+
+    if (!this.invoiceAppliedPayments().length && this.isInvoiceCatalogLoading()) {
+      return 'Se están consultando las formas de pago del punto de venta PF.';
+    }
+
+    if (!this.invoiceAppliedPayments().length && this.invoiceCatalogLoadError()) {
+      return this.invoiceCatalogLoadError();
     }
 
     if (!this.invoiceCanConfirm()) {
-      this.invoiceValidationMessage.set(
-        this.invoiceAppliedPayments().length === 0
-          ? 'Agrega al menos una forma de pago para confirmar la facturacion.'
-          : 'El total pagado debe cubrir el total de la cuenta.'
-      );
+      return this.invoiceAppliedPayments().length === 0
+        ? 'Agrega al menos una forma de pago para confirmar la facturación.'
+        : 'El total pagado debe cubrir el total de la cuenta.';
+    }
 
+    return '';
+  }
+
+  private async submitRoomInvoice(): Promise<void> {
+    const preconditionMessage = this.invoicePreconditionMessage();
+    if (preconditionMessage) {
+      this.invoiceValidationMessage.set(preconditionMessage);
       return;
     }
+
+    const selectedCharges = this.getSelectedInvoiceCharges();
 
     const pdfPreviewWindow = window.open('about:blank', '_blank');
 

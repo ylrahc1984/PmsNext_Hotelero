@@ -735,6 +735,27 @@ $paper: #ffffff;
   border-top: 1px solid $line;
 }
 
+.room-invoice-footer-document { flex: 1 1 260px; min-width: 0; }
+
+.room-invoice-action-status {
+  margin-top: 6px;
+  color: #8a5312;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.room-invoice-action-status button {
+  margin-left: 8px;
+  padding: 2px 0;
+  border: 0;
+  color: #275da8;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .room-invoice-secondary-btn {
   border: 1px solid $line;
   color: #10263b;
