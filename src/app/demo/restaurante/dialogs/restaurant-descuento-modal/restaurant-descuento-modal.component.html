@@ -1,0 +1,52 @@
+<div class="discount-backdrop" (click)="!guardando && cerrado.emit()">
+  <section class="discount-dialog" role="dialog" aria-modal="true" aria-labelledby="discount-title" (click)="$event.stopPropagation()">
+    <header class="discount-header">
+      <h2 id="discount-title"><i class="feather icon-percent" aria-hidden="true"></i> Aplicar descuento</h2>
+      <button type="button" aria-label="Cerrar" [disabled]="guardando" (click)="cerrado.emit()"><i class="feather icon-x"></i></button>
+    </header>
+    <div class="discount-body">
+      <p class="discount-intro">{{ context.alcance === 'individual' ? 'Descuento individual para un producto de la cuenta.' : 'Descuento general sobre la cuenta seleccionada.' }}</p>
+      <div class="discount-context">
+        <div><i class="feather" [ngClass]="context.alcance === 'individual' ? 'icon-shopping-bag' : 'icon-file-text'"></i><strong>{{ context.alcance === 'individual' ? context.producto : 'Cuenta ' + context.idCuenta }}</strong></div>
+        <small>Cuenta {{ context.idCuenta }} · {{ context.alcance === 'individual' ? 'Cantidad' : 'Productos elegibles' }} {{ context.cantidad }}</small>
+        <span>Importe actual <strong>{{ importeActual | number:'1.2-2' }} {{ context.moneda }}</strong></span>
+      </div>
+      <div class="discount-authorization">
+        <div><i class="feather icon-shield"></i><strong>Autorización del usuario</strong></div>
+        <span *ngIf="cargando">Consultando...</span>
+        <span *ngIf="autorizacion">Máximo autorizado: <b>{{ autorizacion.porcentajeMaximoAutorizado | number:'1.0-4' }} %</b></span>
+        <button *ngIf="!cargando && !autorizacion" type="button" (click)="cargarContexto()">Reintentar</button>
+        <small *ngIf="acumulado && acumulado.lineasConDescuento > 0">{{ acumulado.lineasConDescuento }} líneas ya tienen descuentos; el límite considera el acumulado.</small>
+      </div>
+      <div class="discount-modes" role="group" aria-label="Modalidad del descuento">
+        <button type="button" [class.active]="modo === 'porcentaje'" [attr.aria-pressed]="modo === 'porcentaje'" (click)="seleccionarModo('porcentaje')">% Porcentaje</button>
+        <button type="button" [class.active]="modo === 'monto'" [attr.aria-pressed]="modo === 'monto'" (click)="seleccionarModo('monto')">Monto fijo</button>
+      </div>
+      <div *ngIf="modo === 'porcentaje'" class="discount-quick">
+        <button *ngFor="let opcion of opcionesRapidas" type="button" [class.active]="valor === opcion" (click)="valor = opcion">{{ opcion | number:'1.0-4' }} %</button>
+      </div>
+      <label class="discount-field">
+        <span>{{ modo === 'porcentaje' ? 'Porcentaje personalizado' : 'Monto del descuento' }}</span>
+        <div><input type="number" min="0" [step]="modo === 'porcentaje' ? '0.0001' : '0.01'" inputmode="decimal" [(ngModel)]="valor" placeholder="0.00" /><strong>{{ modo === 'porcentaje' ? '%' : context.moneda }}</strong></div>
+      </label>
+      <small *ngIf="modo === 'monto' && valor && importeActual > 0" class="discount-hint">Equivale aproximadamente al {{ porcentajeEquivalente | number:'1.0-2' }} % del importe actual.</small>
+      <label class="discount-field">
+        <span>Motivo del descuento *</span>
+        <textarea [(ngModel)]="motivo" maxlength="50" rows="2" placeholder="Indique el motivo del descuento"></textarea>
+        <small>{{ motivo.length }}/50</small>
+      </label>
+      <div class="discount-preview" *ngIf="importeActual > 0 && valor && porcentajeEquivalente > 0">
+        <div><span>Descuento estimado</span><strong>-{{ descuentoEstimado | number:'1.2-2' }} {{ context.moneda }}</strong></div>
+        <div><span>Nuevo total estimado</span><strong>{{ importeActual - descuentoEstimado | number:'1.2-2' }} {{ context.moneda }}</strong></div>
+        <div><span>Ahorro</span><strong>{{ porcentajeEquivalente | number:'1.0-2' }} %</strong></div>
+        <small>Vista previa informativa; el servidor confirma impuestos y redondeos.</small>
+      </div>
+      <p class="discount-error" *ngIf="error" role="alert">{{ error }}</p>
+      <p class="discount-hint" *ngIf="!error && !cargando && validacion">{{ validacion }}</p>
+    </div>
+    <footer class="discount-footer">
+      <button type="button" class="secondary" [disabled]="guardando" (click)="cerrado.emit()">Cancelar</button>
+      <button type="button" class="primary" [disabled]="!!validacion || guardando" [attr.title]="validacion" (click)="confirmar()"><i class="feather icon-check"></i> {{ guardando ? 'Aplicando...' : 'Aplicar descuento' }}</button>
+    </footer>
+  </section>
+</div>

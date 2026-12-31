@@ -1,0 +1,43 @@
+$blue: #173b55;
+$action: #167da5;
+$line: #dbe5ef;
+.discount-backdrop { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 12px; background: rgba(11,23,36,.56); }
+.discount-dialog { width: min(590px, 100%); max-height: calc(100dvh - 24px); display: grid; grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; border-radius: 16px; background: white; box-shadow: 0 24px 60px rgba(11,23,36,.24); color: #10263b; }
+.discount-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; color: white; background: $blue; }
+.discount-header h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+.discount-header button { width: 38px; height: 38px; border: 0; border-radius: 8px; color: white; background: rgba(255,255,255,.12); }
+.discount-body { display: grid; gap: 12px; overflow-y: auto; min-height: 0; padding: 18px 20px; }
+.discount-intro { margin: 0; color: #64748b; font-size: .83rem; }
+.discount-context, .discount-authorization, .discount-preview { border: 1px solid $line; border-radius: 11px; padding: 12px; }
+.discount-context { display: grid; gap: 5px; background: #f8fafc; }
+.discount-context > div, .discount-authorization > div { display: flex; gap: 8px; align-items: center; }
+.discount-context i, .discount-authorization i { color: $action; }
+.discount-context small, .discount-hint { color: #64748b; font-size: .77rem; }
+.discount-context > span { display: flex; justify-content: space-between; gap: 8px; font-size: .82rem; }
+.discount-context > span strong { color: $blue; font-size: 1.12rem; }
+.discount-authorization { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; background: #eff7fb; font-size: .8rem; }
+.discount-authorization small { flex: 1 1 100%; color: #64748b; }
+.discount-authorization b { color: $action; }
+.discount-authorization button { border: 0; color: $action; background: transparent; }
+.discount-modes { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid $line; border-radius: 10px; }
+.discount-modes button, .discount-quick button { min-height: 42px; border: 0; border-radius: 8px; background: white; color: $blue; font-weight: 700; }
+.discount-modes .active, .discount-quick .active { background: $action; color: white; }
+.discount-quick { display: flex; flex-wrap: wrap; gap: 5px; }
+.discount-quick button { min-height: 38px; padding: 0 10px; border: 1px solid $line; }
+.discount-field { display: grid; gap: 5px; font-size: .83rem; font-weight: 700; }
+.discount-field > div { display: flex; align-items: center; gap: 10px; border: 1px solid $line; border-radius: 9px; padding-right: 12px; }
+.discount-field input, .discount-field textarea { width: 100%; min-width: 0; border: 1px solid $line; border-radius: 9px; padding: 9px 11px; color: #10263b; }
+.discount-field > div input { border: 0; }
+.discount-field small { justify-self: end; color: #64748b; font-size: .7rem; }
+.discount-preview { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; background: #f0faf4; border-color: #d1ead9; }
+.discount-preview div { display: grid; gap: 3px; font-size: .72rem; color: #446052; }
+.discount-preview strong { color: #17613b; font-size: .9rem; overflow-wrap: anywhere; }
+.discount-preview small { grid-column: 1 / -1; color: #597263; font-size: .7rem; }
+.discount-error { margin: 0; color: #b42318; font-size: .8rem; }
+.discount-footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid $line; padding: 12px 20px; }
+.discount-footer button { min-height: 44px; padding: 0 15px; border-radius: 9px; font-weight: 700; }
+.discount-footer .secondary { border: 1px solid $line; background: white; color: $blue; }
+.discount-footer .primary { border: 1px solid $action; color: white; background: $action; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid $action; outline-offset: 2px; }
+@media(max-width: 460px) { .discount-header, .discount-body, .discount-footer { padding-inline: 14px; } .discount-preview { grid-template-columns: 1fr 1fr; } .discount-footer { display: grid; grid-template-columns: 1fr 1fr; } }

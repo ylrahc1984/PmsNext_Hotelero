@@ -204,7 +204,7 @@
                       <i class="feather" [ngClass]="isItemEliminando(item) ? 'icon-loader' : 'icon-x-circle'"></i>
                       <span>{{ isItemEliminando(item) ? 'Eliminando...' : 'Eliminar Item' }}</span>
                     </button>
-                    <button type="button" class="acciones-dropdown__item">
+                    <button type="button" class="acciones-dropdown__item" [disabled]="!puedeDescuentoIndividual(item)" [attr.title]="motivoDescuentoIndividual(item)" (click)="abrirDescuentoIndividual(item)">
                       <i class="feather icon-percent"></i><span>Descuento Individual</span>
                     </button>
                     <button
@@ -236,7 +236,34 @@
         </table>
       </div>
 
-      <div class="consumo-actions" aria-label="Acciones de consumo">
+      <small *ngIf="descuentoAutorizaciones && !descuentoAutorizaciones.permiteDescuentoIndividual" class="resumen-descuento-note">El servicio no habilitó descuentos individuales para {{ descuentoAutorizaciones.operador }} (estado de nota {{ descuentoAutorizaciones.estadoNota }}). <button type="button" [disabled]="descuentoAutorizacionesCargando" (click)="refrescarAutorizacionesDescuento()">Reconsultar permisos</button></small>
+
+    </article>
+
+    <aside class="panel panel--resumen" aria-label="Resumen de cuenta">
+      <h2>Resumen de Cuenta</h2>
+      <div class="resumen-list">
+        <div><span>Subtotal</span><strong>{{ subtotalSinImpuesto | number:'1.2-2' }}</strong></div>
+        <div><span>Descuento</span><strong>{{ descuento | number:'1.2-2' }}</strong></div>
+        <div><span>Neto</span><strong>{{ netoSinImpuesto | number:'1.2-2' }}</strong></div>
+        <div><span>Impuestos</span><strong>{{ impuestos | number:'1.2-2' }}</strong></div>
+        <div><span>Propina</span><strong>{{ propina | number:'1.2-2' }}</strong></div>
+      </div>
+      <div class="resumen-total">
+        <span>TOTAL</span>
+        <strong class="text-end">{{ total | number:'1.2-2' }} {{ monedaActual }}</strong>
+      </div>
+      <div class="resumen-state">
+        <div><span>Metodo de Pago</span><strong class="resumen-badge resumen-badge--pending">Pendiente</strong></div>
+        <div><span>Estado Factura</span><strong class="resumen-badge resumen-badge--open">Abierta</strong></div>
+      </div>
+      <div class="resumen-descuento-actions">
+        <button type="button" [disabled]="!puedeDescuentoGeneral()" [attr.title]="motivoDescuentoGeneral()" (click)="abrirDescuentoGeneral()"><i class="feather icon-percent"></i> Aplicar descuento</button>
+        <button type="button" [disabled]="!notaPedidoInfo" (click)="abrirHistorialDescuentos()"><i class="feather icon-file-text"></i> Historial</button>
+      </div>
+      <small *ngIf="descuentoAutorizacionesError || (descuentoAutorizaciones && !descuentoAutorizaciones.permiteDescuentoGeneral)" class="resumen-descuento-note">{{ descuentoAutorizacionesError || motivoDescuentoGeneral() }} <button type="button" [disabled]="descuentoAutorizacionesCargando" (click)="refrescarAutorizacionesDescuento()">Reconsultar permisos</button></small>
+
+      <div class="consumo-actions" aria-label="Acciones de cuenta">
         <button
           type="button"
           class="consumo-action"
@@ -257,25 +284,6 @@
           <i class="feather icon-dollar-sign"></i>
           <span>Cargar Propina/Tips</span>
         </button>
-      </div>
-    </article>
-
-    <aside class="panel panel--resumen" aria-label="Resumen de cuenta">
-      <h2>Resumen de Cuenta</h2>
-      <div class="resumen-list">
-        <div><span>Subtotal</span><strong>{{ subtotalSinImpuesto | number:'1.2-2' }}</strong></div>
-        <div><span>Descuento</span><strong>{{ descuento | number:'1.2-2' }}</strong></div>
-        <div><span>Neto</span><strong>{{ netoSinImpuesto | number:'1.2-2' }}</strong></div>
-        <div><span>Impuestos</span><strong>{{ impuestos | number:'1.2-2' }}</strong></div>
-        <div><span>Propina</span><strong>{{ propina | number:'1.2-2' }}</strong></div>
-      </div>
-      <div class="resumen-total">
-        <span>TOTAL</span>
-        <strong class="text-end">{{ total | number:'1.2-2' }} {{ monedaActual }}</strong>
-      </div>
-      <div class="resumen-state">
-        <div><span>Metodo de Pago</span><strong class="resumen-badge resumen-badge--pending">Pendiente</strong></div>
-        <div><span>Estado Factura</span><strong class="resumen-badge resumen-badge--open">Abierta</strong></div>
       </div>
     </aside>
   </section>
@@ -399,6 +407,9 @@
   [data]="roomChargeDialogData"
   (closed)="onRoomChargeDialogClosed($event)"
 ></app-restaurant-room-charge-dialog>
+
+<app-restaurant-descuento-modal *ngIf="descuentoContexto" [context]="descuentoContexto" (cerrado)="descuentoContexto = null" (aplicado)="onDescuentoAplicado($event)"></app-restaurant-descuento-modal>
+<app-restaurant-descuento-historial *ngIf="mostrarDescuentoHistorial && notaPedidoInfo" [nota]="notaDescuentoActual()!" [idCuenta]="cuentaFiltroActual" [moneda]="monedaActual" (cerrado)="mostrarDescuentoHistorial = false"></app-restaurant-descuento-historial>
 
 <div
   *ngIf="showPropinaModal"

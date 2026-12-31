@@ -1,0 +1,18 @@
+<div class="history-backdrop" (click)="cerrado.emit()">
+  <section class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="history-title" (click)="$event.stopPropagation()">
+    <header><h2 id="history-title"><i class="feather icon-file-text"></i> Historial de descuentos</h2><button type="button" aria-label="Cerrar" (click)="cerrado.emit()"><i class="feather icon-x"></i></button></header>
+    <div class="history-body">
+      <p>Nota {{ nota.tipNdp }}-{{ nota.serieNdp }}-{{ nota.numNdp }} · {{ idCuenta > 0 ? 'Cuenta ' + idCuenta : 'Todas las cuentas' }}</p>
+      <div *ngIf="cargando" role="status">Consultando historial...</div>
+      <div *ngIf="error" class="history-error" role="alert">{{ error }} <button type="button" (click)="cargar()">Reintentar</button></div>
+      <div *ngIf="!cargando && !error && !registros.length" class="history-empty">No se han registrado descuentos para esta cuenta.</div>
+      <article *ngFor="let registro of registros" class="history-row">
+        <div><strong>{{ registro.producto || registro.codProducto || 'Producto sin nombre' }}</strong><small>Descuento {{ registro.idDescuento || 'Sin identificador' }} · Cuenta {{ registro.idCuenta ?? '-' }}</small></div>
+        <div><span>{{ registro.porcentaje == null ? '—' : (registro.porcentaje | number:'1.0-4') + ' %' }}</span><strong>{{ registro.montoDescuento == null ? '—' : (registro.montoDescuento | number:'1.2-2') + ' ' + moneda }}</strong></div>
+        <small>Motivo: {{ registro.motivo || 'Sin motivo' }} · Operador: {{ registro.operador || 'No indicado' }}</small>
+      </article>
+      <small *ngIf="registros.length" class="history-note">Los montos históricos de descuento son importes antes de impuestos.</small>
+    </div>
+    <footer><button type="button" (click)="cerrado.emit()">Cerrar</button></footer>
+  </section>
+</div>

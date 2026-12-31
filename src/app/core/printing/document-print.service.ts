@@ -37,12 +37,20 @@ export class DocumentPrintService {
     );
   }
 
+  reservePdfWindow(): Window | null {
+    try {
+      return typeof window.open === 'function' ? window.open('about:blank', '_blank') : null;
+    } catch {
+      return null;
+    }
+  }
+
   openPdf(blob: Blob, filename: string, reservedWindow?: Window | null): 'opened' | 'downloaded' {
     const pdfBlob = this.asPdfBlob(blob);
     const objectUrl = URL.createObjectURL(pdfBlob);
     let target: Window | null = null;
     try {
-      target = reservedWindow && !reservedWindow.closed ? reservedWindow : window.open('', '_blank');
+      target = reservedWindow && !reservedWindow.closed ? reservedWindow : this.reservePdfWindow();
       if (target) {
         this.renderPdfPreview(target, objectUrl, filename);
         this.releaseAfterViewerGracePeriod(objectUrl);

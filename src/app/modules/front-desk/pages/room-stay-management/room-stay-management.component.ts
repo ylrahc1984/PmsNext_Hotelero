@@ -4632,7 +4632,7 @@ export class RoomStayManagementComponent implements OnInit {
 
     const selectedCharges = this.getSelectedInvoiceCharges();
 
-    const pdfPreviewWindow = window.open('about:blank', '_blank');
+    const pdfPreviewWindow = this.documentPrintService.reservePdfWindow();
 
     if (!(await this.validateInvoiceExchangeRatesBeforeSubmit())) {
       this.closeInvoicePdfPreview(pdfPreviewWindow);

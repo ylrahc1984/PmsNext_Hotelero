@@ -60,7 +60,7 @@ describe('DocumentPrintService', () => {
     const reserved = { closed: false, opener: window, document: previewDocument } as unknown as Window;
     spyOn(URL, 'createObjectURL').and.returnValue(objectUrl);
     const revoke = spyOn(URL, 'revokeObjectURL');
-    const timeout = spyOn(window, 'setTimeout').and.returnValue(1);
+    const timeout = spyOn(window, 'setTimeout').and.returnValue(1 as unknown as ReturnType<typeof setTimeout>);
     expect(service.openPdf(pdf(), 'invoice.pdf', reserved)).toBe('opened');
     expect(previewDocument.querySelector('iframe')?.getAttribute('src')).toBe(objectUrl);
     expect(previewDocument.querySelector('a[download="invoice.pdf"]')?.getAttribute('href')).toBe(objectUrl);
@@ -78,5 +78,10 @@ describe('DocumentPrintService', () => {
     spyOn(HTMLAnchorElement.prototype, 'click');
     expect(service.openPdf(pdf(), 'invoice.pdf')).toBe('downloaded');
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+  });
+
+  it('continues without a preview when opening the reserved tab throws', () => {
+    spyOn(window, 'open').and.throwError('Opening tabs is unavailable');
+    expect(service.reservePdfWindow()).toBeNull();
   });
 });

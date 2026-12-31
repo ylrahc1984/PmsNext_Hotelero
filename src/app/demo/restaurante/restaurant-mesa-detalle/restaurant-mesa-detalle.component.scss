@@ -15,10 +15,19 @@ $premium-ink: #20384d;
 $premium-muted: #64748b;
 $premium-line: #e2e8f0;
 
+.resumen-descuento-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.resumen-descuento-actions button { min-height: 42px; padding: 0 12px; border: 1px solid $premium-action; border-radius: 9px; background: white; color: $premium-action; font-size: .8rem; font-weight: 700; }
+.resumen-descuento-actions button + button { border-color: $premium-line; color: $premium-blue; }
+.resumen-descuento-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.resumen-descuento-actions button:focus-visible { outline: 2px solid $premium-action; outline-offset: 2px; }
+.resumen-descuento-note { display: block; margin-top: 6px; color: $premium-muted; font-size: .72rem; }
+.resumen-descuento-note button { border: 0; padding: 2px 4px; background: transparent; color: $premium-action; font: inherit; font-weight: 700; text-decoration: underline; }
+.resumen-descuento-note button:disabled { opacity: .5; cursor: not-allowed; }
+
 .mesa-detalle {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   // Reserva la altura visible bajo la barra superior y la ruta de navegación.
   min-height: calc(100dvh - 240px);
   min-width: 0;
@@ -37,21 +46,21 @@ $premium-line: #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 80px;
+  gap: 8px;
+  min-height: 64px;
   max-height: none;
-  padding: 10px 12px;
+  padding: 6px 12px;
   color: $next-paper;
   background: $premium-blue;
 }
 
 .mesa-header__main {
-  min-width: 190px;
+  min-width: 170px;
 }
 
 .mesa-header__eyebrow {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -59,9 +68,9 @@ $premium-line: #e2e8f0;
 }
 
 .mesa-header h1 {
-  margin: 2px 0 1px;
+  margin: 1px 0 0;
   color: $next-paper;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 860;
   line-height: 1.16;
 }
@@ -69,7 +78,7 @@ $premium-line: #e2e8f0;
 .mesa-header p {
   margin: 0;
   color: rgba($next-paper, 0.88);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
 }
 
 .mesa-header__stats {
@@ -80,7 +89,7 @@ $premium-line: #e2e8f0;
 }
 
 .mesa-header__stats article {
-  padding: 4px 8px;
+  padding: 2px 7px;
   border-left: 1px solid rgba($next-paper, 0.22);
 }
 
@@ -90,14 +99,14 @@ $premium-line: #e2e8f0;
 
 .mesa-header__stats span {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: rgba($next-paper, 0.72);
 }
 
 .mesa-header__stats strong {
   display: block;
   margin-top: 1px;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   color: $next-paper;
   overflow-wrap: anywhere;
 }
@@ -147,6 +156,12 @@ $premium-line: #e2e8f0;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+}
+
+.panel--resumen {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .panel--info h2 {
@@ -643,6 +658,10 @@ $premium-line: #e2e8f0;
   border: 1px solid rgba($next-bg, 0.08);
 }
 
+.panel--resumen .consumo-actions {
+  margin-top: auto;
+}
+
 .consumo-action {
   display: inline-flex;
   align-items: center;
@@ -1031,7 +1050,7 @@ $premium-line: #e2e8f0;
 }
 
 @container mesa-workstation (max-width: 759px) {
-  .mesa-header { min-height: 74px; padding: 10px 12px; }
+  .mesa-header { min-height: 64px; padding: 8px 12px; }
   .mesa-header h1 { font-size: 1.12rem; }
   .mesa-header__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mesa-header__stats article { min-width: 0; }

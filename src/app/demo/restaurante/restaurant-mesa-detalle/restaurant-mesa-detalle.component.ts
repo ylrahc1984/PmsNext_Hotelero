@@ -27,6 +27,10 @@ import {
   RestaurantRoomChargeDialogData,
   RestaurantRoomChargeDialogResult
 } from '../dialogs/restaurant-room-charge-dialog/restaurant-room-charge-dialog.component';
+import { RestaurantDescuentoModalComponent, RestaurantDescuentoContexto, DescuentoLineaContexto } from '../dialogs/restaurant-descuento-modal/restaurant-descuento-modal.component';
+import { RestaurantDescuentoHistorialComponent } from '../dialogs/restaurant-descuento-historial/restaurant-descuento-historial.component';
+import { AplicarDescuentoRestauranteResponse, AutorizacionesDescuentoRestaurante, DescuentoAcumuladoRestaurante, NotaDescuentoRestaurante } from '../interfaces/restaurant-descuento.interface';
+import { RestaurantDescuentoService } from '../services/restaurant-descuento.service';
 import { SelectedRestaurantTableContext } from '../models/restaurant-operacion.models';
 import {
   RestaurantCommandDispatchResult,
@@ -37,6 +41,7 @@ import { RestaurantDashboardService } from '../restaurant-dashboard/restaurant-d
 import { RestaurantOperationContextService } from '../services/restaurant-operation-context.service';
 import { normalizeRestaurantDateDDMMYYYY } from '../services/restaurant-date.util';
 import {
+  NotaPedidoRestauranteDetalle,
   NotaPedidoRestauranteProceso91Response,
   NotaPedidoRestauranteService
 } from '../services/nota-pedido-restaurante.service';
@@ -125,7 +130,9 @@ interface AccionOperativa {
     FormsModule,
     RestaurantInvoiceDialogComponent,
     RestaurantCollaboratorChargeDialogComponent,
-    RestaurantRoomChargeDialogComponent
+    RestaurantRoomChargeDialogComponent,
+    RestaurantDescuentoModalComponent,
+    RestaurantDescuentoHistorialComponent
   ],
   templateUrl: './restaurant-mesa-detalle.component.html',
   styleUrls: ['./restaurant-mesa-detalle.component.scss'],
@@ -144,6 +151,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   private readonly commandPrintService = inject(RestaurantCommandPrintService);
   private readonly tipoCambioService = inject(TipoCambioService);
   private readonly usuarioService = inject(UsuarioService);
+  private readonly descuentoService = inject(RestaurantDescuentoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -220,6 +228,15 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   private comentarioRequestId = 0;
   private comentarioReferenciaCargada = '';
   private currentOrderDetail: NotaPedidoRestauranteProceso91Response | null = null;
+  descuentoContexto: RestaurantDescuentoContexto | null = null;
+  mostrarDescuentoHistorial = false;
+  descuentoAutorizaciones: AutorizacionesDescuentoRestaurante | null = null;
+  descuentoAutorizacionesCargando = false;
+  descuentoAutorizacionesError = '';
+  descuentoAcumuladoBackend: DescuentoAcumuladoRestaurante | null = null;
+  private descuentoAutorizacionesKey = '';
+  private descuentoAutorizacionesRequestId = 0;
+  private descuentoActualizacionPendiente = false;
 
   readonly acciones: AccionOperativa[] = [
     { id: 'imprimir-cuenta', titulo: 'Imprimir Cuenta', icono: 'icon-printer' },
@@ -1029,6 +1046,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
 
   recargarNotaPedido(): void {
     if (this.notaPedidoInfo) {
+      this.descuentoAutorizacionesKey = '';
       this.consultarDetallePedido(
         this.notaPedidoInfo.tipNp,
         this.notaPedidoInfo.serieNp,
@@ -1362,6 +1380,144 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     return !!this.dividirModalItem && this.dividiendoItems.has(this.dividirModalItem.id);
   }
 
+  notaDescuentoActual(): NotaDescuentoRestaurante | null {
+    const nota = this.notaPedidoInfo;
+    return nota ? { tipNdp: nota.tipNp, serieNdp: nota.serieNp, numNdp: nota.numNp } : null;
+  }
+
+  refrescarAutorizacionesDescuento(): void { this.cargarAutorizacionesDescuento(true); }
+
+  private cargarAutorizacionesDescuento(force = false): void {
+    const nota = this.notaDescuentoActual();
+    if (!nota) return;
+    const key = `${nota.tipNdp}|${nota.serieNdp}|${nota.numNdp}`;
+    if (!force && this.descuentoAutorizacionesKey === key) return;
+    this.descuentoAutorizacionesKey = key;
+    const requestId = ++this.descuentoAutorizacionesRequestId;
+    this.descuentoAutorizaciones = null;
+    this.descuentoAutorizacionesCargando = true;
+    this.descuentoAutorizacionesError = '';
+    this.descuentoService.autorizaciones(nota).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (autorizacion) => {
+        if (requestId !== this.descuentoAutorizacionesRequestId) return;
+        this.descuentoAutorizaciones = autorizacion;
+        this.descuentoAutorizacionesCargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        if (requestId !== this.descuentoAutorizacionesRequestId) return;
+        this.descuentoAutorizacionesKey = '';
+        this.descuentoAutorizacionesCargando = false;
+        this.descuentoAutorizacionesError = error?.error?.mensaje || 'No se pudo verificar la autorización. Recargue la mesa.';
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private detalleDescuento(item: ConsumoMesa): NotaPedidoRestauranteDetalle | undefined {
+    return this.currentOrderDetail?.detalles.find((detalle) => Number(detalle.ppV08_ID) === item.id);
+  }
+
+  private esLineaDescontable(detalle: NotaPedidoRestauranteDetalle): boolean {
+    return String(detalle.ppV08_Estado).trim() === '0' &&
+      !!this.cleanValue(detalle.ppV08_CodProducto) &&
+      !this.cleanValue(detalle.ppV08_NomProducto).toUpperCase().includes('PROPINA');
+  }
+
+  motivoDescuentoIndividual(item: ConsumoMesa): string {
+    const detalle = this.detalleDescuento(item);
+    if (!this.notaPedidoInfo || !this.notaPedidoDetalleValido) return 'Requiere una nota de pedido válida.';
+    if (this.descuentoAutorizacionesCargando) return 'Consultando autorización del operador.';
+    if (this.descuentoAutorizaciones && this.descuentoAutorizaciones.estadoNota.trim() !== '0') return `La nota no se encuentra abierta (estado ${this.descuentoAutorizaciones.estadoNota}).`;
+    if (!this.descuentoAutorizaciones?.permiteDescuentoIndividual) return this.descuentoAutorizacionesError || `El servicio no habilitó descuentos individuales para ${this.descuentoAutorizaciones?.operador || 'el operador actual'} (estado de nota ${this.descuentoAutorizaciones?.estadoNota || 'desconocido'}).`;
+    if (!detalle || item.tipoItem === 'MOD' || Number(detalle.ppV08_IdPadre || 0) > 0 || !this.esLineaDescontable(detalle)) return 'El producto no es elegible.';
+    if (Number(detalle.ppV08_NCuenta) <= 0 || Number(detalle.ppV08_Precio) <= 0) return 'El producto no tiene una cuenta o saldo válido.';
+    return '';
+  }
+
+  puedeDescuentoIndividual(item: ConsumoMesa): boolean { return !this.motivoDescuentoIndividual(item); }
+
+  abrirDescuentoIndividual(item: ConsumoMesa): void {
+    if (!this.puedeDescuentoIndividual(item)) return;
+    const detalle = this.detalleDescuento(item)!;
+    const lineas = (this.currentOrderDetail?.detalles || []).filter((linea) =>
+      this.esLineaDescontable(linea) &&
+      (Number(linea.ppV08_ID) === item.id || Number(linea.ppV08_IdPadre) === item.id)
+    );
+    this.descuentoContexto = {
+      nota: this.notaDescuentoActual()!, alcance: 'individual', idCuenta: Number(detalle.ppV08_NCuenta),
+      idProducto: Number(detalle.ppV08_ID), producto: detalle.ppV08_NomProducto,
+      cantidad: Number(detalle.ppV08_Cantidad), moneda: this.descuentoAutorizaciones?.moneda || detalle.ppV08_Moneda,
+      lineas: lineas.map((linea) => this.lineaDescuentoContexto(linea))
+    };
+  }
+
+  private lineaDescuentoContexto(linea: NotaPedidoRestauranteDetalle): DescuentoLineaContexto {
+    return {
+      bruto: Number(linea.ppV08_PrecioSinImp || 0), descuento: Number(linea.ppV08_Descuento || 0),
+      neto: Number(linea.ppV08_PrecioSinImpNeto || 0), total: Number(linea.ppV08_Precio || 0)
+    };
+  }
+
+  private cuentasDescontables(): number[] {
+    return [...new Set((this.currentOrderDetail?.detalles || [])
+      .filter((detalle) => this.esLineaDescontable(detalle) && Number(detalle.ppV08_Precio) > 0)
+      .map((detalle) => Number(detalle.ppV08_NCuenta))
+      .filter((cuenta) => cuenta > 0))].sort((a, b) => a - b);
+  }
+
+  motivoDescuentoGeneral(): string {
+    if (!this.notaPedidoInfo || !this.notaPedidoDetalleValido) return 'Requiere una nota de pedido válida.';
+    if (this.descuentoAutorizacionesCargando) return 'Consultando autorización del operador.';
+    if (this.descuentoAutorizaciones && this.descuentoAutorizaciones.estadoNota.trim() !== '0') return `La nota no se encuentra abierta (estado ${this.descuentoAutorizaciones.estadoNota}).`;
+    if (!this.descuentoAutorizaciones?.permiteDescuentoGeneral) return this.descuentoAutorizacionesError || `El servicio no habilitó descuentos generales para ${this.descuentoAutorizaciones?.operador || 'el operador actual'} (estado de nota ${this.descuentoAutorizaciones?.estadoNota || 'desconocido'}).`;
+    if (!this.cuentasDescontables().length) return 'No hay cuentas con saldo elegible.';
+    return '';
+  }
+
+  puedeDescuentoGeneral(): boolean { return !this.motivoDescuentoGeneral(); }
+
+  async abrirDescuentoGeneral(): Promise<void> {
+    if (!this.puedeDescuentoGeneral()) return;
+    const cuentas = this.cuentasDescontables();
+    let cuenta = this.cuentaFiltroActual > 0 ? this.cuentaFiltroActual : cuentas.length === 1 ? cuentas[0] : 0;
+    if (!cuenta) {
+      const result = await Swal.fire({
+        title: 'Seleccione una cuenta', text: 'El descuento general se aplica a una cuenta específica.',
+        input: 'select', inputOptions: Object.fromEntries(cuentas.map((id) => [String(id), `Cuenta ${id}`])),
+        inputPlaceholder: 'Seleccione la cuenta', showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
+        inputValidator: (value) => value ? null : 'Seleccione una cuenta.'
+      });
+      if (!result.isConfirmed) return;
+      cuenta = Number(result.value);
+    }
+    if (!cuentas.includes(cuenta)) return;
+    const lineas = (this.currentOrderDetail?.detalles || []).filter((linea) => this.esLineaDescontable(linea) && Number(linea.ppV08_NCuenta) === cuenta);
+    this.descuentoContexto = {
+      nota: this.notaDescuentoActual()!, alcance: 'general', idCuenta: cuenta, idProducto: null,
+      producto: `Cuenta ${cuenta}`, cantidad: lineas.filter((linea) => !Number(linea.ppV08_IdPadre || 0)).length,
+      moneda: this.descuentoAutorizaciones?.moneda || this.monedaActual,
+      lineas: lineas.map((linea) => this.lineaDescuentoContexto(linea))
+    };
+    this.cdr.markForCheck();
+  }
+
+  abrirHistorialDescuentos(): void { if (this.notaPedidoInfo) this.mostrarDescuentoHistorial = true; }
+
+  onDescuentoAplicado(_response: AplicarDescuentoRestauranteResponse): void {
+    this.descuentoContexto = null;
+    this.descuentoActualizacionPendiente = true;
+    void Swal.fire({ title: 'Descuento aplicado', icon: 'success', timer: 2200, showConfirmButton: false });
+    const nota = this.notaPedidoInfo;
+    if (nota) {
+      this.consultarDetallePedido(nota.tipNp, nota.serieNp, nota.numNp, nota.fecha, this.cuentaFiltroActual);
+      this.descuentoService.acumulado(this.notaDescuentoActual()!, this.cuentaFiltroActual).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (acumulado) => { this.descuentoAcumuladoBackend = acumulado; this.cdr.markForCheck(); },
+        error: () => { this.descuentoAcumuladoBackend = null; }
+      });
+    }
+  }
+
   abrirModalFacturacion(): void {
     const moneda = this.monedaActual || this.selectedTableContext?.puntoVenta?.detalle?.MPV04_Moneda || 'USD';
     this.invoiceDialogData = {
@@ -1602,6 +1758,11 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     this.notaPedidoLoading = false;
     this.notaPedidoDetalleValido = false;
     this.currentOrderDetail = null;
+    this.descuentoContexto = null;
+    this.descuentoAutorizaciones = null;
+    this.descuentoAutorizacionesKey = '';
+    this.descuentoAutorizacionesRequestId += 1;
+    this.descuentoAutorizacionesCargando = false;
     this.notaPedidoError = message;
     this.consumoActual = [];
     this.subtotal = 0;
@@ -1709,6 +1870,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
             respuesta: response.respuesta || 'OK'
           };
           this.aplicarDetallePedido(response);
+          this.descuentoActualizacionPendiente = false;
         },
         error: (error) => {
           if (requestId !== this.detalleRequestId) {
@@ -1719,6 +1881,10 @@ export class RestaurantMesaDetalleComponent implements OnInit {
           this.cambiandoCuentaItems.clear();
           this.dividiendoItems.clear();
           this.establecerErrorNotaPedido('No se pudo cargar el consumo de la nota. Revise la conexion con el servidor e intente nuevamente.');
+          if (this.descuentoActualizacionPendiente) {
+            this.descuentoActualizacionPendiente = false;
+            void Swal.fire({ title: 'Descuento registrado', text: 'No se pudo actualizar el detalle de la mesa. Recargue la información antes de continuar.', icon: 'warning', confirmButtonText: 'Aceptar' });
+          }
         }
       });
   }
@@ -1837,6 +2003,15 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     this.notaPedidoInfo = null;
     this.notaPedidoDetalleValido = false;
     this.currentOrderDetail = null;
+    this.descuentoContexto = null;
+    this.mostrarDescuentoHistorial = false;
+    this.descuentoAutorizaciones = null;
+    this.descuentoAutorizacionesKey = '';
+    this.descuentoAutorizacionesRequestId += 1;
+    this.descuentoAutorizacionesCargando = false;
+    this.descuentoAutorizacionesError = '';
+    this.descuentoAcumuladoBackend = null;
+    this.descuentoActualizacionPendiente = false;
     this.notaPedidoLoading = false;
     this.notaPedidoError = '';
     this.comentarioEditando = false;
@@ -1892,6 +2067,7 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   private aplicarDetallePedido(response: NotaPedidoRestauranteProceso91Response): void {
     this.notaPedidoDetalleValido = true;
     this.currentOrderDetail = response;
+    this.cargarAutorizacionesDescuento();
     this.eliminandoItems.clear();
     this.cambiandoCuentaItems.clear();
     this.dividiendoItems.clear();
