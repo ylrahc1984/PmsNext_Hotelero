@@ -6,6 +6,22 @@
     </div>
 
     <div class="room-rack-header__context">
+      <div class="exchange-context" aria-label="Tipo de cambio de colones a dólares">
+        <div class="exchange-context__heading">
+          <span>Tipo de cambio</span>
+          <strong>COL → USD</strong>
+        </div>
+        <div class="exchange-context__values" [class.exchange-context__values--muted]="!tipoCambio">
+          <span><small>Compra</small><strong>{{ tipoCambio ? (compra | number:'1.2-2') : '—' }}</strong></span>
+          <span><small>Venta</small><strong>{{ tipoCambio ? (venta | number:'1.2-2') : '—' }}</strong></span>
+        </div>
+        <div *ngIf="tipoCambioLoading || tipoCambioError" class="exchange-context__status" role="status"
+          [attr.title]="tipoCambioError || 'Actualizando referencia'">
+          <span *ngIf="tipoCambioLoading" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <i *ngIf="!tipoCambioLoading" class="bi bi-exclamation-circle" aria-hidden="true"></i>
+          <span class="visually-hidden">{{ tipoCambioLoading ? 'Actualizando referencia' : tipoCambioError }}</span>
+        </div>
+      </div>
       <div class="hotel-context">
         <span>Fecha operativa</span>
         <strong>{{ fechaOperacion }}</strong>
@@ -57,9 +73,9 @@
       <span id="rack-density-label">Vista</span>
       <div class="rack-density" role="group" aria-labelledby="rack-density-label">
         <button type="button" [class.is-active]="densidad === 'comfortable'" [attr.aria-pressed]="densidad === 'comfortable'"
-          (click)="densidad = 'comfortable'">Cómoda</button>
+          (click)="setDensity('comfortable')">Cómoda</button>
         <button type="button" [class.is-active]="densidad === 'compact'" [attr.aria-pressed]="densidad === 'compact'"
-          (click)="densidad = 'compact'">Compacta</button>
+          (click)="setDensity('compact')">Compacta</button>
       </div>
     </div>
     <button type="button" class="rack-reset" [disabled]="!hayFiltrosActivos && !busqueda" (click)="limpiarFiltros()">Limpiar filtros</button>
@@ -75,7 +91,7 @@
           [attr.aria-pressed]="estadoOperacionalSeleccionado === kpi.estado"
           [attr.aria-label]="'Filtrar por ' + kpi.label + ': ' + kpi.cantidad + ' habitaciones'"
           (click)="seleccionarKpi(kpi)">
-          <span>{{ kpi.label }}</span><strong>{{ kpi.cantidad }}</strong>
+          <span [attr.title]="kpi.label">{{ displayKpiLabel(kpi.estado) }}</span><strong>{{ kpi.cantidad }}</strong>
         </button>
       </div>
     </section>
@@ -94,7 +110,7 @@
     </section>
   </div>
 
-  <section class="room-rack-workspace">
+  <section #rackWorkspace class="room-rack-workspace">
     <div class="rooms-column">
       <main class="rooms-panel" aria-label="Mapa de habitaciones">
         <div *ngIf="isLoading" class="d-inline-flex align-items-center gap-2 mb-2 text-muted fw-semibold small" role="status">
@@ -117,16 +133,13 @@
           </label>
         </div>
 
-        <div class="rooms-grid" [class.rooms-grid--compact]="densidad === 'compact'">
+        <div class="rooms-scroll" cdkScrollable aria-label="Habitaciones disponibles en el listado" tabindex="0">
+        <div #roomsGrid class="rooms-grid" [class.rooms-grid--compact]="densidad === 'compact'"
+          [style.--rack-columns]="roomColumns">
           <article
             class="room-card"
             *ngFor="let habitacion of habitacionesVisibles; trackBy: trackByHabitacion"
             [ngClass]="habitacion.cardClass"
-            (click)="seleccionarHabitacion(habitacion)"
-            (keydown)="onRoomCardKeydown($event, habitacion)"
-            role="button"
-            tabindex="0"
-            [attr.aria-label]="habitacion.ariaLabel"
           >
             <span
               class="room-card__clean-indicator"
@@ -134,55 +147,30 @@
               [attr.title]="habitacion.cleanLabel"
               [attr.aria-label]="habitacion.cleanLabel"
             ></span>
-            <div class="room-card__content">
-              <strong class="room-card__number">{{ habitacion.numero }}</strong>
-              <span class="room-card__category">{{ habitacion.categoria }}</span>
-              <div class="room-card__statuses" *ngIf="habitacion.turnoverToday; else singleRoomStatus">
-                <span class="room-card__status state-checkout-today">Sale hoy</span>
-                <span class="room-card__status state-arrival-today">Entra hoy</span>
-              </div>
-              <ng-template #singleRoomStatus>
-                <span class="room-card__status" [ngClass]="habitacion.stateClass">
-                  {{ habitacion.estado }}
+            <button #menuTrigger="cdkOverlayOrigin" cdkOverlayOrigin type="button" class="room-card__menu-trigger"
+              [attr.aria-label]="'Acciones de la habitación ' + habitacion.numero"
+              aria-haspopup="menu" [attr.aria-expanded]="menuRoom?.numero === habitacion.numero"
+              (click)="toggleRoomMenu($event, habitacion, menuTrigger)"
+              (keydown)="$event.stopPropagation()">
+              <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="room-card__primary" [attr.aria-label]="habitacion.ariaLabel"
+              (click)="seleccionarHabitacion(habitacion)">
+              <span class="room-card__content">
+                <strong class="room-card__number">{{ habitacion.numero }}</strong>
+                <span class="room-card__category">{{ habitacion.categoria }}</span>
+                <span class="room-card__statuses" *ngIf="habitacion.turnoverToday; else singleRoomStatus">
+                  <span class="room-card__status state-checkout-today">Sale hoy</span>
+                  <span class="room-card__status state-arrival-today">Entra hoy</span>
                 </span>
-              </ng-template>
-            </div>
+                <ng-template #singleRoomStatus>
+                  <span class="room-card__status" [ngClass]="habitacion.stateClass" [attr.title]="habitacion.estado">
+                    {{ displayRoomStatus(habitacion.estado) }}
+                  </span>
+                </ng-template>
+              </span>
+            </button>
 
-            <div class="room-card__quick-actions" aria-label="Acciones rapidas de habitacion">
-              <button
-                type="button"
-                class="quick-action quick-action--clean"
-                title="Enviar a limpieza"
-                [attr.aria-label]="'Enviar a limpieza habitacion ' + habitacion.numero"
-                [disabled]="isActualizandoLimpieza(habitacion)"
-                (click)="$event.stopPropagation(); onLimpiarHabitacion(habitacion)"
-                (keydown)="$event.stopPropagation()"
-              >
-                <i class="bi bi-brush" aria-hidden="true"></i>
-              </button>
-              <button
-                type="button"
-                class="quick-action quick-action--refresh"
-                title="Repasar habitación"
-                [attr.aria-label]="'Repasar habitacion ' + habitacion.numero"
-                [disabled]="isActualizandoLimpieza(habitacion)"
-                (click)="$event.stopPropagation(); onRepasarHabitacion(habitacion)"
-                (keydown)="$event.stopPropagation()"
-              >
-                <i class="bi bi-stars" aria-hidden="true"></i>
-              </button>
-              <button
-                type="button"
-                class="quick-action quick-action--block"
-                title="Bloquear habitación"
-                [attr.aria-label]="'Bloquear habitacion ' + habitacion.numero"
-                [disabled]="bloqueandoHabitacion && bloqueoModalRoom?.numero === habitacion.numero"
-                (click)="$event.stopPropagation(); onBloquearHabitacion(habitacion)"
-                (keydown)="$event.stopPropagation()"
-              >
-                <i class="bi bi-lock" aria-hidden="true"></i>
-              </button>
-            </div>
           </article>
         </div>
 
@@ -194,6 +182,30 @@
           <p>No hay habitaciones que coincidan con los filtros seleccionados.</p>
           <button type="button" class="rack-reset" (click)="limpiarFiltros()">Limpiar filtros</button>
         </div>
+        </div>
+
+        <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="menuOrigin!"
+          [cdkConnectedOverlayOpen]="!!menuRoom" [cdkConnectedOverlayPositions]="roomMenuPositions"
+          [cdkConnectedOverlayScrollStrategy]="roomMenuScrollStrategy" [cdkConnectedOverlayPush]="true"
+          [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+          (backdropClick)="closeRoomMenu(false)" (overlayKeydown)="onRoomMenuKeydown($event)" (attach)="focusRoomMenu()">
+          <div class="room-action-menu" role="menu" [attr.aria-label]="'Acciones de la habitación ' + menuRoom?.numero">
+            <button type="button" role="menuitem" title="Enviar a limpieza"
+              [disabled]="!menuRoom || isActualizandoLimpieza(menuRoom)" (click)="runRoomMenuAction('clean')">
+              <i class="bi bi-brush" aria-hidden="true"></i><span>Enviar a limpieza</span>
+            </button>
+            <button type="button" role="menuitem" title="Repasar habitación"
+              [disabled]="!menuRoom || isActualizandoLimpieza(menuRoom)" (click)="runRoomMenuAction('refresh')">
+              <i class="bi bi-stars" aria-hidden="true"></i><span>Repasar habitación</span>
+            </button>
+            <button type="button" role="menuitem" title="Bloquear habitación"
+              [disabled]="!menuRoom || (bloqueandoHabitacion && bloqueoModalRoom?.numero === menuRoom.numero)"
+              (click)="runRoomMenuAction('block')">
+              <i class="bi bi-lock" aria-hidden="true"></i><span>Bloquear habitación</span>
+            </button>
+          </div>
+        </ng-template>
+
       </main>
     </div>
 
@@ -242,32 +254,6 @@
         </div>
       </section>
 
-      <section class="side-card exchange-card">
-        <div class="side-card__header">
-          <span>Tipo de Cambio</span>
-          <h2>COL -> USD</h2>
-        </div>
-
-        <div *ngIf="tipoCambioLoading" class="exchange-status exchange-status--loading">
-          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-          <span>Actualizando referencia...</span>
-        </div>
-
-        <div class="exchange-values" [class.exchange-values--muted]="!tipoCambio">
-          <div>
-            <span>Compra</span>
-            <strong>{{ compra | number:'1.2-2' }}</strong>
-          </div>
-          <div>
-            <span>Venta</span>
-            <strong>{{ venta | number:'1.2-2' }}</strong>
-          </div>
-        </div>
-
-        <div *ngIf="tipoCambioError" class="exchange-status exchange-status--info">
-          {{ tipoCambioError }}
-        </div>
-      </section>
     </aside>
   </section>
 

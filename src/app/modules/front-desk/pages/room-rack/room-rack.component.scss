@@ -114,6 +114,50 @@ $line: rgba(15, 33, 51, 0.1);
   gap: 8px;
 }
 
+.exchange-context {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 286px;
+  padding: 8px 11px;
+  border: 1px solid rgba($paper, 0.2);
+  border-radius: 14px;
+  background: rgba($bg, 0.24);
+  color: $paper;
+}
+
+.exchange-context__heading {
+  display: grid;
+  gap: 2px;
+  min-width: 92px;
+}
+
+.exchange-context__heading span,
+.exchange-context__values small {
+  color: rgba($paper, 0.68);
+  font-size: 0.65rem;
+  font-weight: 720;
+  line-height: 1.1;
+}
+
+.exchange-context__heading strong {
+  font-size: 0.76rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.exchange-context__values {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.exchange-context__values > span { display: grid; gap: 2px; }
+.exchange-context__values strong { font-size: 0.9rem; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.exchange-context__values--muted strong { opacity: 0.62; }
+.exchange-context__status { display: inline-flex; align-items: center; margin-left: auto; color: #ffdc8c; font-size: 0.9rem; }
+.exchange-context__status .spinner-border { width: 0.82rem; height: 0.82rem; border-width: 2px; }
+
 .hotel-context {
   min-width: 140px;
   padding: 8px 10px;
@@ -125,8 +169,7 @@ $line: rgba(15, 33, 51, 0.1);
 
 .hotel-context span,
 .side-card__header span,
-.summary-item span,
-.exchange-values span {
+.summary-item span {
   display: block;
   color: rgba($muted, 0.86);
   font-size: 0.7rem;
@@ -238,13 +281,16 @@ $line: rgba(15, 33, 51, 0.1);
   grid-template-columns: minmax(0, 1fr) 310px;
   gap: 10px;
   align-items: stretch;
+  height: var(--rack-workspace-height, auto);
+  min-height: 18rem;
+  min-width: 0;
 }
 
 .rooms-column {
   display: grid;
-  gap: 8px;
-  height: 0;
-  min-height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
   min-width: 0;
 }
 
@@ -257,10 +303,28 @@ $line: rgba(15, 33, 51, 0.1);
 }
 
 .rooms-panel {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
   padding: 12px;
+  overflow: hidden;
+}
+
+.rooms-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.rooms-scroll:focus-visible {
+  outline: 3px solid rgba($cyan, 0.4);
+  outline-offset: -3px;
 }
 
 .rooms-grid {
@@ -350,86 +414,6 @@ $line: rgba(15, 33, 51, 0.1);
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-}
-
-.room-card__quick-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 32px);
-  justify-content: space-between;
-  gap: 4px;
-  padding-top: 6px;
-  border-top: 1px solid rgba($bg, 0.075);
-}
-
-.quick-action {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid rgba($bg, 0.1);
-  border-radius: 9px;
-  color: $ink;
-  background: #ffffff;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba($paper, 0.75), 0 6px 13px rgba(15, 33, 51, 0.075);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    background 180ms ease;
-}
-
-.quick-action i {
-  font-size: 0.98rem;
-  line-height: 1;
-}
-
-.quick-action:hover {
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: inset 0 0 0 1px rgba($paper, 0.88), 0 10px 20px rgba(15, 33, 51, 0.14);
-}
-
-.quick-action:disabled {
-  cursor: wait;
-  opacity: 0.62;
-  transform: none;
-  box-shadow: inset 0 0 0 1px rgba($paper, 0.75), 0 4px 9px rgba(15, 33, 51, 0.06);
-}
-
-.quick-action:focus-visible {
-  outline: 3px solid rgba($cyan, 0.32);
-  outline-offset: 2px;
-}
-
-.quick-action--clean {
-  border-color: #b9d8ff;
-  color: #2f80ed;
-  background: #eef7ff;
-}
-
-.quick-action--clean:hover {
-  background: #e4f1ff;
-}
-
-.quick-action--refresh {
-  border-color: #ffd98a;
-  color: #d9822b;
-  background: #fff8e8;
-}
-
-.quick-action--refresh:hover {
-  background: #fff2d2;
-}
-
-.quick-action--block {
-  border-color: #ffc6c6;
-  color: #dc3545;
-  background: #fff2f2;
-}
-
-.quick-action--block:hover {
-  background: #ffe9e9;
 }
 
 .room-block-modal {
@@ -701,10 +685,18 @@ $line: rgba(15, 33, 51, 0.1);
 
 .side-panel {
   display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
   gap: 8px;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .side-card {
+  align-self: start;
+  height: auto;
   padding: 12px;
 }
 
@@ -779,53 +771,6 @@ $line: rgba(15, 33, 51, 0.1);
   color: $ink;
   font-size: 0.94rem;
   font-weight: 880;
-}
-
-.exchange-card {
-  background:
-    radial-gradient(circle at 88% 12%, rgba($cyan, 0.12), transparent 28%),
-    linear-gradient(180deg, $paper, #f8fbfc);
-}
-
-.exchange-values {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.exchange-values--muted strong {
-  opacity: 0.55;
-}
-
-.exchange-values div {
-  padding: 8px;
-  border: 1px solid rgba($bg, 0.08);
-  border-radius: 14px;
-  background: rgba($bg, 0.035);
-}
-
-.exchange-values strong {
-  display: block;
-  margin-top: 3px;
-  color: $ink;
-  font-size: 1rem;
-  font-weight: 880;
-}
-
-.exchange-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  color: rgba($ink, 0.72);
-  font-size: 0.75rem;
-  font-weight: 760;
-}
-
-.exchange-status--info {
-  margin-top: 8px;
-  margin-bottom: 0;
-  color: rgba($muted, 0.96);
 }
 
 .operations-bar {
@@ -1032,29 +977,6 @@ $line: rgba(15, 33, 51, 0.1);
 }
 .room-card__clean-indicator--dirty { background: linear-gradient(135deg, #6f4428, #b7794b); }
 
-.quick-action {
-  border-radius: 9px;
-  background: #ffffff;
-  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease, background 200ms ease;
-}
-
-.room-card__quick-actions {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding-top: 7px;
-}
-
-.quick-action {
-  width: 100%;
-  min-width: 32px;
-  height: 34px;
-  box-shadow: 0 3px 8px rgba(15, 33, 51, 0.06);
-}
-
-.quick-action i {
-  font-size: 0.96rem;
-}
-
 .status-kpi::before {
   content: '';
   position: absolute;
@@ -1072,8 +994,7 @@ $line: rgba(15, 33, 51, 0.1);
   box-shadow: 0 10px 28px rgba(15, 33, 51, 0.08);
 }
 
-.operations-card,
-.exchange-card {
+.operations-card {
   background: #ffffff;
 }
 
@@ -1125,9 +1046,6 @@ $line: rgba(15, 33, 51, 0.1);
     font-size: 1.66rem;
   }
 
-  .quick-action {
-    height: 32px;
-  }
 }
 
 @media (min-width: 992px) and (max-width: 1199.98px) {
@@ -1148,20 +1066,24 @@ $line: rgba(15, 33, 51, 0.1);
 @media (max-width: 1199.98px) {
   .room-rack-workspace {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    align-items: start;
   }
 
   .rooms-column {
-    height: auto;
-    min-height: 0;
+    height: var(--rack-workspace-height, auto);
+    min-height: 18rem;
   }
 
   .rooms-panel {
-    height: auto;
-    overflow-y: visible;
+    height: 100%;
   }
 
   .side-panel {
-    grid-template-columns: minmax(280px, 1.15fr) repeat(2, minmax(220px, 0.9fr));
+    grid-template-columns: minmax(280px, 1.15fr) minmax(220px, 0.9fr);
+    max-height: none;
+    overflow-y: visible;
   }
 }
 
@@ -1192,13 +1114,6 @@ $line: rgba(15, 33, 51, 0.1);
     min-height: 116px;
   }
 
-  .quick-action {
-    height: 34px;
-  }
-
-  .quick-action i {
-    font-size: 0.96rem;
-  }
 }
 
 @media (max-width: 767.98px) {
@@ -1211,6 +1126,8 @@ $line: rgba(15, 33, 51, 0.1);
   .room-rack-header__context {
     justify-content: stretch;
   }
+
+  .exchange-context { flex: 1 1 286px; }
 
   .hotel-context,
   .refresh-button {
@@ -1232,6 +1149,10 @@ $line: rgba(15, 33, 51, 0.1);
 }
 
 @media (max-width: 575.98px) {
+  .exchange-context { min-width: 0; width: 100%; }
+}
+
+@media (max-width: 575.98px) {
   .rooms-panel {
     padding: 10px;
   }
@@ -1250,32 +1171,16 @@ $line: rgba(15, 33, 51, 0.1);
     font-size: 1.42rem;
   }
 
-  .room-card__quick-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .quick-action {
-    height: 34px;
-  }
 }
 
 @media (hover: none), (pointer: coarse) {
   .room-card:hover,
   .room-card:focus,
   .status-kpi:hover,
-  .quick-action:hover,
   .operation-button:hover {
     transform: none;
   }
 
-  .quick-action {
-    min-width: 34px;
-    height: 36px;
-  }
-
-  .quick-action i {
-    font-size: 1rem;
-  }
 }
 
 // Shared operational palette: the same state has the same visual meaning in Room Rack and Calendar.
@@ -1506,6 +1411,7 @@ $line: rgba(15, 33, 51, 0.1);
 
 .rack-results {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -1541,8 +1447,6 @@ $line: rgba(15, 33, 51, 0.1);
     white-space: nowrap;
   }
   .room-card__statuses { gap: 3px; }
-  .room-card__quick-actions { padding-top: 3px; }
-  .quick-action { min-width: 30px; height: 29px; }
 }
 
 @media (max-width: 575.98px) {
@@ -1551,4 +1455,147 @@ $line: rgba(15, 33, 51, 0.1);
   .rack-field--density { flex-basis: 100%; }
   .rack-order { width: 100%; flex-wrap: wrap; }
   .rack-order select { flex: 1; }
+}
+
+// The observer sets a stable column count from the full inventory and the grid's own width.
+.rooms-grid,
+.rooms-grid--compact {
+  grid-template-columns: repeat(var(--rack-columns, 1), minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+
+.rooms-grid--compact { gap: 6px; }
+
+@media (min-width: 1200px) {
+  .status-kpis { overflow-x: auto; }
+  .status-kpi { flex: 0 0 auto; }
+}
+
+.room-card,
+.rooms-grid--compact .room-card {
+  overflow: visible;
+  grid-template-rows: auto;
+  align-self: stretch;
+  align-content: start;
+  min-height: 104px;
+  padding: 11px 7px 8px;
+  gap: 0;
+}
+
+.room-card__primary {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-card__primary:focus-visible { outline: 3px solid rgba($cyan, 0.5); outline-offset: 3px; }
+
+.rooms-grid--compact .room-card {
+  min-height: 88px;
+  padding: 9px 6px 7px;
+}
+
+.room-card__content,
+.rooms-grid--compact .room-card__content {
+  gap: 3px;
+  padding-right: 0;
+}
+
+.room-card__number,
+.rooms-grid--compact .room-card__number {
+  padding-right: 39px;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.rooms-grid--compact .room-card__number { font-size: 1.42rem; }
+
+.room-card__category,
+.rooms-grid--compact .room-card__category {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: 0.68rem;
+}
+
+.room-card__clean-indicator {
+  top: 13px;
+  right: 43px;
+  pointer-events: auto;
+}
+
+.room-card__menu-trigger {
+  position: absolute;
+  z-index: 3;
+  top: 7px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #17324d;
+  background: transparent;
+  cursor: pointer;
+}
+
+.room-card__menu-trigger:hover,
+.room-card__menu-trigger[aria-expanded='true'] { background: #eaf3fb; }
+.room-card__menu-trigger:focus-visible { outline: 3px solid rgba($cyan, 0.5); outline-offset: 1px; }
+
+.room-card__status,
+.rooms-grid--compact .room-card__status {
+  min-height: 20px;
+  padding: 4px 6px;
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+
+.room-card__statuses { flex-direction: column; align-items: start; gap: 3px; }
+
+.room-action-menu {
+  display: grid;
+  min-width: 210px;
+  padding: 5px;
+  border: 1px solid rgba(15, 33, 51, 0.16);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 14px 32px rgba(15, 33, 51, 0.2);
+}
+
+.room-action-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #17324d;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-action-menu button:hover:not(:disabled),
+.room-action-menu button:focus-visible { background: #eaf3fb; outline: none; }
+.room-action-menu button:disabled { opacity: 0.5; cursor: wait; }
+.room-action-menu i { width: 18px; font-size: 1rem; }
+
+@media (pointer: coarse) {
+  .room-card__menu-trigger { width: 38px; height: 38px; }
+  .room-action-menu button { min-height: 44px; }
 }

@@ -219,7 +219,7 @@
 }
 
 .reserva-table .table {
-  min-width: 1180px;
+  min-width: 1250px;
   table-layout: fixed;
 }
 
@@ -235,6 +235,7 @@
 .nights-column { width: 44px; }
 .rooms-column { width: 50px; }
 .status-column { width: 86px; }
+.meal-plan-column { width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .total-column { width: 98px; }
 .operator-column { width: 92px; }
 .actions-column { width: 62px; }

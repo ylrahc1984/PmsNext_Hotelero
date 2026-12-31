@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { Router, NavigationExtras } from '@angular/router';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom, forkJoin, fromEvent, interval, merge, Observable, of } from 'rxjs';
@@ -34,6 +36,7 @@ import { GuestRegistrationSheetPdfService } from './printing/guest-registration-
 import { PoliticasHojaRegistroService } from '../../services/politicas-hoja-registro.service';
 import { RegistrationSheetLanguage } from '../../models/politica-hoja-registro.model';
 import { RoomBlockRequest, RoomRackService } from './services/room-rack.service';
+import { RoomRackDensity, roomColumnsForWidth } from './room-rack-layout';
 
 type EstadoHabitacion =
   | 'Disponible'
@@ -48,8 +51,15 @@ type EstadoHabitacion =
 
 type EstadoOperacional = Exclude<EstadoHabitacion, 'Limpia' | 'Sucia'>;
 type EstadoLimpieza = 'Limpia' | 'Sucia';
-type RoomRackDensity = 'comfortable' | 'compact';
 type RoomRackOrder = 'room-number';
+
+const SHORT_OPERATIONAL_LABELS: Partial<Record<EstadoHabitacion, string>> = {
+  Disponible: 'Libre',
+  'Entrada hoy': 'Entra hoy',
+  'Salida Hoy': 'Sale hoy',
+  'Salida Mañana': 'Sale mañana',
+  'Requiere atención': 'Atención'
+};
 
 interface HabitacionRack {
   numero       : string;
@@ -95,12 +105,12 @@ interface BloqueoHabitacionForm {
 @Component({
   selector: 'app-room-rack',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedModule],
+  imports: [CommonModule, FormsModule, SharedModule, CdkConnectedOverlay, CdkOverlayOrigin, CdkScrollable],
   templateUrl: './room-rack.component.html',
   styleUrls: ['./room-rack.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RoomRackComponent implements OnInit {
+export class RoomRackComponent implements OnInit, AfterViewInit {
   private static readonly automaticRefreshIntervalMs = 30_000;
   private static readonly operationalStateStorageKey = 'pmsnext:room-rack:operational-state';
   private readonly router               = inject(Router);
@@ -116,6 +126,20 @@ export class RoomRackComponent implements OnInit {
   private readonly politicasHojaRegistroService = inject(PoliticasHojaRegistroService);
   private readonly destroyRef           = inject(DestroyRef);
   private readonly cdr                  = inject(ChangeDetectorRef);
+  private readonly overlay              = inject(Overlay);
+  @ViewChild('roomsGrid') private roomsGrid?: ElementRef<HTMLElement>;
+  @ViewChild('rackWorkspace') private rackWorkspace?: ElementRef<HTMLElement>;
+  private roomGridObserver?: ResizeObserver;
+  private workspaceObserver?: ResizeObserver;
+  private roomGridWidth = 0;
+  private menuTrigger: HTMLElement | null = null;
+  readonly roomMenuScrollStrategy = this.overlay.scrollStrategies.reposition();
+  readonly roomMenuPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 }
+  ];
   private readonly operationalDate$     = toObservable(this.operationalDateService.operationalDate);
   private isRackRefreshInProgress        = false;
   private pendingRackRefresh             = false;
@@ -150,6 +174,9 @@ export class RoomRackComponent implements OnInit {
   estadoLimpiezaSeleccionado      : EstadoLimpieza | 'Todas' = 'Todas';
   ordenSeleccionado               : RoomRackOrder = 'room-number';
   densidad                        : RoomRackDensity = 'compact';
+  roomColumns                     = 1;
+  menuRoom                        : HabitacionRack | null = null;
+  menuOrigin                      : CdkOverlayOrigin | null = null;
   hayFiltrosActivos               = false;
   grupos                          : RoomGroup[] = [];
   gruposLoading                   = true;
@@ -188,6 +215,108 @@ export class RoomRackComponent implements OnInit {
     this.cargarGrupos();
     this.bindOperationalDate();
     this.bindAutomaticRefresh();
+  }
+
+  ngAfterViewInit(): void {
+    const grid = this.roomsGrid?.nativeElement;
+    if (grid) {
+      this.roomGridObserver = new ResizeObserver((entries) => {
+        this.roomGridWidth = entries[0]?.contentRect.width ?? 0;
+        this.updateRoomColumns();
+      });
+      this.roomGridObserver.observe(grid);
+    }
+
+    const workspace = this.rackWorkspace?.nativeElement;
+    if (workspace) {
+      this.workspaceObserver = new ResizeObserver(() => this.updateWorkspaceHeight());
+      let sibling = workspace.previousElementSibling;
+      while (sibling) {
+        this.workspaceObserver.observe(sibling);
+        sibling = sibling.previousElementSibling;
+      }
+      const footer = document.querySelector<HTMLElement>('.pc-footer');
+      if (footer) this.workspaceObserver.observe(footer);
+      window.addEventListener('resize', this.updateWorkspaceHeight);
+      this.updateWorkspaceHeight();
+    }
+
+    this.destroyRef.onDestroy(() => {
+      this.roomGridObserver?.disconnect();
+      this.workspaceObserver?.disconnect();
+      window.removeEventListener('resize', this.updateWorkspaceHeight);
+    });
+  }
+
+  private readonly updateWorkspaceHeight = (): void => {
+    const workspace = this.rackWorkspace?.nativeElement;
+    if (!workspace) return;
+    const top = workspace.getBoundingClientRect().top + window.scrollY;
+    const footerHeight = document.querySelector<HTMLElement>('.pc-footer')?.getBoundingClientRect().height ?? 0;
+    const gap = Number.parseFloat(window.getComputedStyle(workspace.parentElement!).rowGap) || 0;
+    const availableHeight = Math.max(0, window.innerHeight - top - footerHeight - gap);
+    const height = `${Math.round(availableHeight)}px`;
+    if (workspace.style.getPropertyValue('--rack-workspace-height') !== height) {
+      workspace.style.setProperty('--rack-workspace-height', height);
+    }
+  };
+
+  setDensity(density: RoomRackDensity): void {
+    this.densidad = density;
+    this.updateRoomColumns();
+    this.closeRoomMenu(false);
+  }
+
+  private updateRoomColumns(): void {
+    this.roomColumns = roomColumnsForWidth(this.habitaciones.length, this.densidad, this.roomGridWidth);
+    this.cdr.markForCheck();
+  }
+
+  toggleRoomMenu(event: Event, room: HabitacionRack, origin: CdkOverlayOrigin): void {
+    event.stopPropagation();
+    if (this.menuRoom?.numero === room.numero) {
+      this.closeRoomMenu();
+      return;
+    }
+    this.menuRoom = room;
+    this.menuOrigin = origin;
+    this.menuTrigger = event.currentTarget as HTMLElement;
+  }
+
+  closeRoomMenu(restoreFocus = true): void {
+    const trigger = this.menuTrigger;
+    this.menuRoom = null;
+    this.menuOrigin = null;
+    this.menuTrigger = null;
+    if (restoreFocus) trigger?.focus();
+  }
+
+  focusRoomMenu(): void {
+    queueMicrotask(() => document.querySelector<HTMLButtonElement>('.room-action-menu button:not(:disabled)')?.focus());
+  }
+
+  onRoomMenuKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeRoomMenu();
+    }
+  }
+
+  runRoomMenuAction(action: 'clean' | 'refresh' | 'block'): void {
+    const room = this.menuRoom;
+    if (!room) return;
+    this.closeRoomMenu();
+    if (action === 'clean') this.onLimpiarHabitacion(room);
+    else if (action === 'refresh') this.onRepasarHabitacion(room);
+    else void this.onBloquearHabitacion(room);
+  }
+
+  displayRoomStatus(state: EstadoHabitacion): string {
+    return this.densidad === 'compact' ? SHORT_OPERATIONAL_LABELS[state] ?? state : state;
+  }
+
+  displayKpiLabel(state: EstadoHabitacion | 'Todas'): string {
+    return state === 'Todas' ? state : SHORT_OPERATIONAL_LABELS[state] ?? state;
   }
 
   async seleccionarHabitacion(habitacion: HabitacionRack): Promise<void> {
@@ -246,15 +375,6 @@ export class RoomRackComponent implements OnInit {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  onRoomCardKeydown(event: KeyboardEvent, habitacion: HabitacionRack): void {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-      return;
-    }
-
-    event.preventDefault();
-    void this.seleccionarHabitacion(habitacion);
   }
 
   onLimpiarHabitacion(room: HabitacionRack): void {
@@ -641,9 +761,9 @@ export class RoomRackComponent implements OnInit {
     habitacion.stateClass = this.getEstadoClass(habitacion.estado);
     habitacion.cardClass = habitacion.turnoverToday ? 'state-turnover-today' : habitacion.stateClass;
     const state = habitacion.turnoverToday ? 'Salida hoy y entrada hoy' : habitacion.estado;
-    habitacion.ariaLabel = 'Habitacion ' + habitacion.numero + ' ' + habitacion.categoria + '. ' + state + '.';
     habitacion.cleanCode = this.normalizeText(habitacion.data.CR05_Clean).toUpperCase();
     habitacion.cleanLabel = habitacion.cleanCode === 'S' ? 'Habitación sucia' : 'Habitación limpia';
+    habitacion.ariaLabel = 'Habitacion ' + habitacion.numero + ' ' + habitacion.categoria + '. ' + state + '. ' + habitacion.cleanLabel + '.';
   }
 
   trackByHabitacion(_: number, habitacion: HabitacionRack): string {
@@ -784,6 +904,8 @@ export class RoomRackComponent implements OnInit {
     this.habitaciones = rooms
       .filter((room) => this.normalizeText(room.CR05_Activo).toUpperCase() !== 'N')
       .map((room) => this.mapRoomRackRoom(room, arrivalRoomNumbers));
+    this.closeRoomMenu(false);
+    this.updateRoomColumns();
     this.kpis = this.generarKpis(this.estadosOperacionales);
     this.kpisLimpieza = this.generarKpis(this.estadosLimpieza);
     this.resumen = this.generarResumen();

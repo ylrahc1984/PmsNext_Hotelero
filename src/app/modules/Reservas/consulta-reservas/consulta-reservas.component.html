@@ -138,6 +138,7 @@
               <th class="text-center nights-column" title="Noches"><span aria-hidden="true">Noc.</span><span class="visually-hidden">Noches</span></th>
               <th class="text-center rooms-column" title="Habitaciones"><span aria-hidden="true">Hab.</span><span class="visually-hidden">Habitaciones</span></th>
               <th class="status-column">Estado</th>
+              <th class="meal-plan-column" title="Código del plan alimenticio">Plan</th>
               <th class="text-end total-column">Total</th>
               <th class="text-end prepago-column" title="Prepago"><span aria-hidden="true">Prep.</span><span class="visually-hidden">Prepago</span></th>
               <th class="operator-column">Operador</th>
@@ -179,6 +180,7 @@
               <td class="text-center">{{ reserva.noches }}</td>
               <td class="text-center">{{ reserva.habitaciones }}</td>
               <td><span class="badge border" [ngClass]="statusClass(reserva.estado)">{{ estadoLabel(reserva.estado) }}</span></td>
+              <td class="meal-plan-column" [title]="reserva.codPlan || 'Sin plan alimenticio registrado'">{{ reserva.codPlan || '—' }}</td>
               <td class="text-end fw-semibold">{{ reserva.moneda || 'USD' }} {{ reserva.total | number: '1.2-2' }}</td>
               <td
                 class="text-end prepago-column"
