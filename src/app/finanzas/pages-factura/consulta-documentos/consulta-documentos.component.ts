@@ -440,6 +440,15 @@ export class ConsultaDocumentosComponent implements OnInit {
     return 'estado-docu';
   }
 
+  notaCreditoEstado(nc: string | null | undefined): string {
+    const value = String(nc ?? '').trim();
+    const normalized = value.toUpperCase();
+    if (!value) return 'Sin dato';
+    if (['S', 'SI', 'SÍ', '1', 'TRUE'].includes(normalized)) return 'Sí';
+    if (['N', 'NO', '0', 'FALSE'].includes(normalized)) return 'No';
+    return value;
+  }
+
   estadoElectronicoClass(estado: string): string {
     const normalized = estado?.toUpperCase().trim();
     if (normalized === 'ACEPTADO') return 'estado-elec estado-elec--aceptado';
@@ -456,7 +465,7 @@ export class ConsultaDocumentosComponent implements OnInit {
     const headers = [
       'Tipo', 'Número documento', 'Consecutivo', 'Fecha', 'Cliente', 'Identificación', 'Punto de venta',
       'Reserva', 'Habitación', 'Forma de pago', 'Neto', 'Impuesto', 'Propina', 'Total', 'Moneda',
-      'Estado', 'Operador'
+      'Estado', 'Nota crédito', 'Operador'
     ];
     const detailRows = documentos.map((documento) => [
       documento.tipoDocu ?? '',
@@ -475,6 +484,7 @@ export class ConsultaDocumentosComponent implements OnInit {
       Number(documento.totalDocu ?? 0),
       documento.moneda ?? '',
       documento.estDocu ?? '',
+      this.notaCreditoEstado(documento.nc),
       documento.operador ?? ''
     ]);
     const totals = documentos.reduce((result, documento) => ({
@@ -485,7 +495,7 @@ export class ConsultaDocumentosComponent implements OnInit {
     }), { neto: 0, impuesto: 0, propinas: 0, total: 0 });
     const totalRow = [
       'TOTAL GENERAL', `${documentos.length} documentos`, '', '', '', '', '', '', '', '',
-      totals.neto, totals.impuesto, totals.propinas, totals.total, '', '', ''
+      totals.neto, totals.impuesto, totals.propinas, totals.total, '', '', '', ''
     ];
     const worksheet = XLSX.utils.aoa_to_sheet([
       ['Consulta de documentos'],
@@ -510,7 +520,7 @@ export class ConsultaDocumentosComponent implements OnInit {
     worksheet['!cols'] = [
       { wch: 13 }, { wch: 18 }, { wch: 24 }, { wch: 13 }, { wch: 34 }, { wch: 20 }, { wch: 16 },
       { wch: 18 }, { wch: 13 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 17 },
-      { wch: 12 }, { wch: 16 }, { wch: 20 }
+      { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 20 }
     ];
 
     const titleCell = worksheet['A1'];

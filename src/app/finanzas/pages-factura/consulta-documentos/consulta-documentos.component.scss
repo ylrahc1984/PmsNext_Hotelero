@@ -10,7 +10,17 @@
 }
 
 .consulta-documentos__table {
-  min-width: 1450px;
+  min-width: 1540px;
+}
+
+.consulta-documentos__nc--yes {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid #bfd5ee;
+  border-radius: 999px;
+  color: #173b61;
+  background: #e7f0f8;
+  font-weight: 700;
 }
 
 .consulta-documentos__origin {

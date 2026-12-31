@@ -263,8 +263,9 @@
     <aside class="panel panel--resumen" aria-label="Resumen de cuenta">
       <h2>Resumen de Cuenta</h2>
       <div class="resumen-list">
-        <div><span>Subtotal</span><strong>{{ subtotal | number:'1.2-2' }}</strong></div>
+        <div><span>Subtotal</span><strong>{{ subtotalSinImpuesto | number:'1.2-2' }}</strong></div>
         <div><span>Descuento</span><strong>{{ descuento | number:'1.2-2' }}</strong></div>
+        <div><span>Neto</span><strong>{{ netoSinImpuesto | number:'1.2-2' }}</strong></div>
         <div><span>Impuestos</span><strong>{{ impuestos | number:'1.2-2' }}</strong></div>
         <div><span>Propina</span><strong>{{ propina | number:'1.2-2' }}</strong></div>
       </div>

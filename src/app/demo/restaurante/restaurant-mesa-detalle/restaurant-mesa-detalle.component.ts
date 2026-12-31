@@ -172,7 +172,9 @@ export class RestaurantMesaDetalleComponent implements OnInit {
   notaPedidoInfo                : NotaPedidoMesaInfo | null = null;
   monedaActual                  = 'USD';
   subtotal                      = 0;
+  subtotalSinImpuesto           = 0;
   descuento                     = 0;
+  netoSinImpuesto               = 0;
   impuestos                     = 0;
   propina                       = 0;
   total                         = 0;
@@ -1603,6 +1605,9 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     this.notaPedidoError = message;
     this.consumoActual = [];
     this.subtotal = 0;
+    this.subtotalSinImpuesto = 0;
+    this.descuento = 0;
+    this.netoSinImpuesto = 0;
     this.impuestos = 0;
     this.propina = 0;
     this.total = 0;
@@ -1846,7 +1851,9 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     this.mesaDetalle.comentario = '';
     this.consumoActual = [];
     this.subtotal = 0;
+    this.subtotalSinImpuesto = 0;
     this.descuento = 0;
+    this.netoSinImpuesto = 0;
     this.impuestos = 0;
     this.propina = 0;
     this.total = 0;
@@ -1909,8 +1916,16 @@ export class RestaurantMesaDetalleComponent implements OnInit {
     const firstCurrency = this.consumoActual[0]?.moneda;
     this.monedaActual = firstCurrency || this.monedaActual;
     this.subtotal = Number(response.totales?.subtotalneto || 0);
+    this.subtotalSinImpuesto = (response.detalles || []).reduce(
+      (total, detalle) => total + Number(detalle.ppV08_PrecioSinImp || 0),
+      0
+    );
     this.descuento = (response.detalles || []).reduce(
       (total, detalle) => total + Number(detalle.ppV08_Descuento || 0),
+      0
+    );
+    this.netoSinImpuesto = (response.detalles || []).reduce(
+      (total, detalle) => total + Number(detalle.ppV08_PrecioSinImpNeto || 0),
       0
     );
     this.impuestos = Number(response.totales?.impuestos || 0);

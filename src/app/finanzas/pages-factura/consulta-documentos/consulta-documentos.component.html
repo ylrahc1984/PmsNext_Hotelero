@@ -130,6 +130,7 @@
                 <th class="text-end">Total</th>
                 <th>Moneda</th>
                 <th>Estado</th>
+                <th>Nota crédito</th>
                 <th>Operador</th>
                 <th>Acciones</th>
               </tr>
@@ -158,6 +159,11 @@
                 <td>
                   <span class="badge rounded-pill" [ngClass]="estadoDocumentoClass(documento.estDocu)">
                     {{ documento.estDocu || 'N/D' }}
+                  </span>
+                </td>
+                <td class="text-nowrap">
+                  <span class="consulta-documentos__nc" [class.consulta-documentos__nc--yes]="notaCreditoEstado(documento.nc) === 'Sí'">
+                    {{ notaCreditoEstado(documento.nc) }}
                   </span>
                 </td>
                 <td class="text-nowrap">{{ documento.operador || 'N/D' }}</td>
