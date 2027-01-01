@@ -33,14 +33,22 @@
         </div>
         <div class="filters-grid">
           <div class="filter-field filter-field--name">
-            <label class="small-label">Nombre</label>
-            <input
-              type="search"
-              class="form-control"
-              [(ngModel)]="filterNombre"
-              placeholder="Buscar por nombre"
-              (keyup.enter)="onBuscar()"
-            >
+            <label class="small-label" for="commercial-search-mode">Buscar por</label>
+            <div class="search-combo">
+              <select id="commercial-search-mode" [(ngModel)]="modoBusqueda" aria-label="Modalidad de búsqueda">
+                <option value="nombre">Nombre de receta</option>
+                <option value="ingrediente">Ingrediente</option>
+              </select>
+              <span class="search-combo__divider" aria-hidden="true"></span>
+              <input
+                type="search"
+                [(ngModel)]="filterNombre"
+                [placeholder]="modoBusqueda === 'ingrediente' ? 'Buscar ingrediente...' : 'Buscar por nombre...'"
+                [attr.aria-label]="modoBusqueda === 'ingrediente' ? 'Nombre del ingrediente' : 'Nombre de la receta'"
+                (keyup.enter)="onBuscar()"
+              >
+              <i class="feather icon-search" aria-hidden="true"></i>
+            </div>
           </div>
           <div class="filter-field">
             <label class="small-label">Categoria</label>
@@ -101,7 +109,14 @@
           </div>
         </div>
       </div>
-      <div class="table-responsive commercial-table-shell">
+      <div class="ingredient-summary" *ngIf="ingredienteAplicado">
+        <span class="ingredient-summary__label">Ingrediente:</span>
+        <button type="button" class="ingredient-chip" (click)="quitarIngrediente()" [attr.aria-label]="'Quitar búsqueda por ingrediente ' + ingredienteAplicado">
+          {{ ingredienteAplicado }} <i class="feather icon-x" aria-hidden="true"></i>
+        </button>
+        <span class="ingredient-summary__count">{{ totalRegistros }} recetas encontradas</span>
+      </div>
+      <div class="table-responsive commercial-table-shell" tabindex="0" aria-label="Resultados del catálogo comercial">
         <table class="table commercial-table">
           <colgroup>
             <col class="commercial-col-code">
@@ -134,32 +149,32 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngIf="isLoading && !filteredServicios.length">
+            <tr class="commercial-state-row" *ngIf="isLoading && !filteredServicios.length">
               <td colspan="12" class="commercial-state-cell">
                 <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
                 Cargando catalogo comercial...
               </td>
             </tr>
             <tr *ngFor="let servicio of filteredServicios">
-              <td><span class="service-code">{{ servicio.codReceta }}</span></td>
-              <td>
-                <div class="servicio-name">{{ servicio.nomReceta }}</div>
+              <td data-label="Código"><span class="service-code">{{ servicio.codReceta }}</span></td>
+              <td data-label="Producto">
+                <div class="servicio-name" [title]="servicio.nomReceta">{{ servicio.nomReceta }}</div>
                 <small class="servicio-short-name" *ngIf="servicio.nomCorto">{{ servicio.nomCorto }}</small>
               </td>
-              <td>{{ servicio.codGrupo || '—' }}</td>
-              <td><span class="cabys-cell">{{ servicio.cabys || '—' }}</span></td>
-              <td>{{ servicio.uMedida || '—' }}</td>
-              <td class="text-end numeric-cell">₡{{ servicio.ctoReceta | number:'1.2-2' }}</td>
-              <td class="text-end numeric-cell numeric-cell--final">
+              <td data-label="Grupo">{{ servicio.codGrupo || '—' }}</td>
+              <td data-label="CABYS"><span class="cabys-cell">{{ servicio.cabys || '—' }}</span></td>
+              <td data-label="Unidad">{{ servicio.uMedida || '—' }}</td>
+              <td data-label="Costo receta" class="text-end numeric-cell">₡{{ servicio.ctoReceta | number:'1.2-2' }}</td>
+              <td data-label="Costo neto" class="text-end numeric-cell numeric-cell--final">
                 <span class="numeric-cell__value">₡{{ servicio.ctoNeto | number:'1.2-2' }}</span>
                 <small class="numeric-cell__detail">Producción: ₡{{ servicio.ctoProduccion | number:'1.2-2' }}</small>
               </td>
-              <td class="text-end numeric-cell">
+              <td data-label="Utilidad" class="text-end numeric-cell">
                 <span class="numeric-cell__value">₡{{ servicio.totalCUtilidad | number:'1.2-2' }}</span>
                 <small class="numeric-cell__detail">Margen: {{ servicio.utilidad | number:'1.2-2' }}%</small>
               </td>
-              <td class="text-end numeric-cell">₡{{ servicio.ctoTotal | number:'1.2-2' }}</td>
-              <td class="text-center status-cell">
+              <td data-label="Precio sugerido" class="text-end numeric-cell">₡{{ servicio.ctoTotal | number:'1.2-2' }}</td>
+              <td data-label="Estado" class="text-center status-cell">
                 <span
                   class="status-badge"
                   [ngClass]="{
@@ -171,8 +186,8 @@
                   {{ servicio.visible === 1 ? 'Activo' : 'Inactivo' }}
                 </span>
               </td>
-              <td><span class="user-cell">{{ servicio.operador || '—' }}</span></td>
-              <td class="text-end action-cell">
+              <td data-label="Usuario"><span class="user-cell">{{ servicio.operador || '—' }}</span></td>
+              <td data-label="Acciones" class="text-end action-cell">
                 <div ngbDropdown container="body" placement="bottom-end" class="action-menu">
                   <button type="button" ngbDropdownToggle class="action-toggle" aria-label="Abrir acciones del servicio">
                     <span class="action-toggle__icon">
@@ -210,6 +225,13 @@
                       <span class="action-item__content">
                         <span class="action-item__label">Agregar a lista de precios</span>
                       </span>
+                    </button>
+
+                    <div class="action-dropdown__divider"></div>
+                    <div class="action-dropdown__section-title">Inventario</div>
+                    <button type="button" ngbDropdownItem class="dropdown-item action-item" (click)="abrirAlmacenesDescarga(servicio)">
+                      <span class="action-item__icon action-item__icon--inventory"><i class="feather icon-package" aria-hidden="true"></i></span>
+                      <span class="action-item__content"><span class="action-item__label">Almacenes de descarga</span></span>
                     </button>
 
                     <div class="action-dropdown__divider"></div>
@@ -256,27 +278,28 @@
                 </div>
               </td>
             </tr>
-            <tr *ngIf="!isLoading && !filteredServicios.length">
+            <tr class="commercial-state-row" *ngIf="!isLoading && !filteredServicios.length">
               <td colspan="12" class="commercial-state-cell commercial-state-cell--empty">
                 <i class="feather icon-inbox" aria-hidden="true"></i>
                 <strong>No se encontraron productos</strong>
-                <span>Prueba cambiando los filtros de busqueda.</span>
+                <span *ngIf="ingredienteAplicado">No se encontraron recetas que utilicen el ingrediente «{{ ingredienteAplicado }}»{{ filterCategoria || filterGrupo ? ' con los filtros seleccionados' : '' }}.</span>
+                <span *ngIf="!ingredienteAplicado">Prueba cambiando los filtros de busqueda.</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="row mt-3 align-items-center" *ngIf="totalPages > 0">
-        <div class="col-md-4 text-muted">
+      <div class="catalog-pagination" *ngIf="totalPages > 0">
+        <div class="catalog-pagination__summary text-muted">
           Pagina {{ currentPage }} de {{ totalPages }} ({{ totalRegistros }} registros)
         </div>
-        <div class="col-md-4 text-center">
-          <select class="form-select form-select-sm d-inline-block w-auto" [(ngModel)]="pageSize" (change)="onPageSizeChange()" [disabled]="isLoading">
+        <div class="catalog-pagination__size">
+          <select class="form-select form-select-sm" [(ngModel)]="pageSize" (change)="onPageSizeChange()" [disabled]="isLoading" aria-label="Registros por página">
             <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }} por pagina</option>
           </select>
         </div>
-        <div class="col-md-4 text-end">
+        <div class="catalog-pagination__actions">
           <div class="btn-group" role="group">
             <button class="btn btn-outline-secondary btn-sm" [disabled]="currentPage === 1 || isLoading" (click)="goToPageRelative(-1)">Prev</button>
             <button class="btn btn-outline-secondary btn-sm" [disabled]="currentPage === totalPages || isLoading" (click)="goToPageRelative(1)">Next</button>

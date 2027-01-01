@@ -1,0 +1,456 @@
+<div class="descarga-page">
+  <nav class="crumb" aria-label="Ruta de navegación">
+    <button type="button" (click)="volver()">Catálogo Comercial</button>
+    <span>/</span>
+    <strong>Almacenes de descarga</strong>
+  </nav>
+  <header class="page-head">
+    <div class="title">
+      <span class="hero-icon"><i class="feather icon-package"></i></span>
+      <div>
+        <h1>Almacenes de descarga de recetas</h1>
+        <p>Configura y diagnostica los almacenes de descarga de inventario por receta y lista de precios.</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button class="btn btn-outline-primary" type="button" (click)="abrirGeneral()" [disabled]="!lista">
+        <i class="feather icon-refresh-cw"></i>
+        Diagnóstico de lista
+      </button>
+      <button class="btn btn-light" type="button" (click)="volver()">
+        <i class="feather icon-arrow-left"></i>
+        Volver al catálogo
+      </button>
+    </div>
+  </header>
+  <div class="notice error" *ngIf="errorReceta" role="alert">
+    {{ errorReceta }}
+    <button type="button" (click)="cargarReceta()">Reintentar</button>
+  </div>
+  <section class="overview" *ngIf="!vistaLista">
+    <article class="surface recipe-card">
+      <span class="recipe-icon"><i class="feather icon-book-open"></i></span>
+      <div *ngIf="receta; else recetaLoading">
+        <h2>{{ receta.codReceta }} — {{ receta.nomReceta }}</h2>
+        <div class="recipe-facts">
+          <span>
+            Grupo:
+            <b>{{ receta.codGrupo || '—' }}</b>
+          </span>
+          <span>
+            Unidad:
+            <b>{{ receta.uMedida || '—' }}</b>
+          </span>
+          <span *ngIf="receta.ctoReceta != null">
+            Costo receta:
+            <b>{{ receta.ctoReceta | currency: 'CRC' : 'symbol' : '1.2-2' }}</b>
+          </span>
+          <span *ngIf="receta.ctoNeto != null">
+            Costo neto:
+            <b>{{ receta.ctoNeto | currency: 'CRC' : 'symbol' : '1.2-2' }}</b>
+          </span>
+        </div>
+      </div>
+      <ng-template #recetaLoading>
+        <span>{{ loadingReceta ? 'Cargando receta…' : 'Receta no disponible' }}</span>
+      </ng-template>
+    </article>
+    <article class="surface metrics" aria-label="Indicadores de la lista seleccionada">
+      <div *ngFor="let item of metricas" class="metric" [ngClass]="item.tono">
+        <strong>{{ loadingDiagnostico ? '…' : item.valor }}</strong>
+        <span>{{ item.etiqueta }}</span>
+      </div>
+      <button class="metric composition-link" type="button" (click)="composicionVisible = !composicionVisible">
+        <i class="feather icon-layers"></i>
+        <span>{{ composicionVisible ? 'Ocultar' : 'Ver composición' }}</span>
+      </button>
+    </article>
+  </section>
+  <div class="workspace" *ngIf="!vistaLista">
+    <aside class="surface lists">
+      <div class="panel-heading">
+        <h2>
+          <i class="feather icon-list"></i>
+          Listas de precios
+        </h2>
+        <small>{{ listas.length }} disponibles</small>
+      </div>
+      <p class="muted" *ngIf="loadingListas">Cargando listas…</p>
+      <div class="notice error" *ngIf="errorListas">
+        {{ errorListas }}
+        <button type="button" (click)="cargarListas()">Reintentar</button>
+      </div>
+      <button
+        type="button"
+        class="list-item"
+        *ngFor="let item of listas; trackBy: trackLista"
+        [class.selected]="lista?.codigo === item.codigo"
+        (click)="seleccionarLista(item)"
+      >
+        <span>
+          <strong>{{ item.codigo }}</strong>
+          <small>{{ item.descripcion }}</small>
+          <em>{{ item.vigente === 'S' ? 'Vigente' : 'No vigente' }} · {{ estadosLista[item.codigo] || 'No consultada' }}</em>
+        </span>
+        <i class="feather icon-chevron-right"></i>
+      </button>
+      <p class="muted" *ngIf="!loadingListas && !listas.length && !errorListas">No hay listas disponibles.</p>
+      <p class="list-note">Seleccione una lista para consultar la descarga. La relación comercial de la receta no está confirmada.</p>
+    </aside>
+    <main class="main-panel">
+      <section class="surface config">
+        <div class="panel-heading">
+          <div>
+            <h2>
+              <i class="feather icon-box"></i>
+              {{ lista ? lista.codigo + ' — ' + lista.descripcion : 'Seleccione una lista' }}
+            </h2>
+            <small>Configuración de líneas y almacenes de descarga para esta receta.</small>
+          </div>
+          <button
+            class="btn btn-sm btn-outline-primary"
+            type="button"
+            (click)="seleccionarLista(lista)"
+            [disabled]="!lista || loadingDiagnostico"
+            title="Actualizar configuración"
+            aria-label="Actualizar configuración"
+          >
+            <i class="feather icon-refresh-cw"></i>
+          </button>
+        </div>
+        <div class="notice error" *ngIf="errorContexto">
+          {{ errorContexto }}
+          <button type="button" (click)="seleccionarLista(lista)">Reintentar</button>
+        </div>
+        <p class="muted" *ngIf="loadingOriginales">Cargando registros originales…</p>
+        <div class="table-wrap" *ngIf="lista">
+          <table>
+            <thead>
+              <tr>
+                <th>Línea de producto</th>
+                <th>Almacén de descarga</th>
+                <th>Registros</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of diagnosticos; trackBy: trackLinea" [attr.id]="'linea-' + (row.codLinea || 'vacia')">
+                <td>
+                  <strong>{{ row.codLinea || 'Sin línea asignada' }}</strong>
+                  <small>{{ row.nomLinea || '—' }}</small>
+                </td>
+                <td>
+                  <ng-container *ngIf="row.tieneConflicto; else almacenUnico">
+                    Múltiples almacenes ({{ row.almacenesDiferentes }})
+                  </ng-container>
+                  <ng-template #almacenUnico>
+                    <strong>{{ row.codAlmacen || 'Sin almacén asignado' }}</strong>
+                    <small>{{ row.nomAlmacen || '—' }}</small>
+                  </ng-template>
+                </td>
+                <td>{{ row.cantidadRegistros }}</td>
+                <td>
+                  <span class="status" [ngClass]="tono(row.estado)">{{ etiqueta(row.estado) }}</span>
+                </td>
+                <td class="actions">
+                  <button
+                    *ngIf="row.estado === 'PENDIENTE'"
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    (click)="abrirDialogo('asignar', row)"
+                  >
+                    Asignar
+                  </button>
+                  <button
+                    *ngIf="
+                      ['CONFIGURADO', 'INVALIDO'].includes(row.estado) &&
+                      registrosLinea(row.codLinea) === 1 &&
+                      originalesLinea(row.codLinea).length
+                    "
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    (click)="abrirDialogo('editar', row, originalesLinea(row.codLinea)[0])"
+                  >
+                    {{ row.estado === 'INVALIDO' ? 'Corregir' : 'Editar' }}
+                  </button>
+                  <button
+                    *ngIf="
+                      ['DUPLICADO', 'CONFLICTO'].includes(row.estado) || (row.estado === 'INVALIDO' && registrosLinea(row.codLinea) > 1)
+                    "
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    (click)="abrirDialogo('regularizar', row)"
+                  >
+                    {{ row.estado === 'INVALIDO' ? 'Corregir' : 'Regularizar' }}
+                  </button>
+                  <button
+                    *ngIf="['REVISAR_COMPOSICION', 'NO_REQUERIDO', 'REVISAR'].includes(row.estado)"
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    (click)="composicionVisible = true"
+                  >
+                    Ver diagnóstico
+                  </button>
+                  <details *ngIf="originalesLinea(row.codLinea).length" class="records">
+                    <summary>Originales</summary>
+                    <div *ngFor="let original of originalesLinea(row.codLinea)">
+                      <span>
+                        {{ original.codLinea || '(línea vacía)' }} → {{ original.codAlmacen || '(almacén vacío)' }} ·
+                        {{ original.operador || 'Sin operador' }} · {{ original.cantidadRegistros }} registro(s)
+                      </span>
+                      <button type="button" class="link danger" (click)="abrirDialogo('eliminar', row, original)">Eliminar</button>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+              <tr *ngIf="!loadingDiagnostico && !diagnosticos.length">
+                <td colspan="5" class="empty">
+                  {{
+                    errorContexto
+                      ? 'Diagnóstico no disponible.'
+                      : 'No se encontraron líneas en esta lista. Consulte la composición para más detalles.'
+                  }}
+                </td>
+              </tr>
+              <tr *ngIf="loadingDiagnostico"><td colspan="5" class="empty">Cargando diagnóstico…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="lower">
+        <section class="surface">
+          <div class="panel-heading">
+            <h2>
+              <i class="feather icon-shield"></i>
+              Diagnóstico de la receta
+            </h2>
+          </div>
+          <p class="muted" *ngIf="!composicion && !loadingLineas">No disponible</p>
+          <p class="muted" *ngIf="loadingLineas">Cargando composición…</p>
+          <ul class="checks" *ngIf="composicion">
+            <li [class.issue]="composicion.tieneCiclo">
+              {{ composicion.tieneCiclo ? 'Referencias circulares detectadas' : 'Sin referencias circulares detectadas' }}
+            </li>
+            <li [class.issue]="composicion.limiteProfundidad">
+              {{ composicion.limiteProfundidad ? 'Límite de profundidad alcanzado' : 'Límite de profundidad no alcanzado' }}
+            </li>
+            <li [class.issue]="composicion.referenciaInvalida">
+              {{ composicion.referenciaInvalida ? 'Referencias inválidas detectadas' : 'Sin referencias inválidas detectadas' }}
+            </li>
+            <li [class.issue]="composicion.inventarioIndefinido">
+              {{ composicion.inventarioIndefinido ? 'Componentes con inventario indefinido' : 'Sin inventario indefinido detectado' }}
+            </li>
+          </ul>
+          <div class="composition" *ngIf="composicionVisible">
+            <h3>Líneas de composición</h3>
+            <p *ngIf="!lineas.length">No hay líneas para mostrar.</p>
+            <span *ngFor="let row of lineas">{{ row.codLinea || 'Sin línea' }} — {{ row.nomLinea || 'Sin nombre' }}</span>
+          </div>
+        </section>
+        <section class="surface recommendations">
+          <div class="panel-heading">
+            <h2>
+              <i class="feather icon-target"></i>
+              Acciones recomendadas
+            </h2>
+          </div>
+          <p *ngIf="!loadingDiagnostico && !recomendaciones.length">No se encontraron configuraciones que requieran atención.</p>
+          <p *ngIf="loadingDiagnostico">Cargando recomendaciones…</p>
+          <button *ngFor="let row of recomendaciones" type="button" (click)="irALinea(row)" class="recommendation">
+            <i class="feather icon-alert-circle"></i>
+            {{ etiqueta(row.estado) }} · {{ row.codLinea || 'Sin línea asignada' }} — {{ row.nomLinea || 'Línea histórica' }}
+          </button>
+        </section>
+      </div>
+    </main>
+  </div>
+  <section class="surface general" *ngIf="vistaLista">
+    <div class="panel-heading">
+      <div>
+        <h2>Diagnóstico de lista · {{ lista?.codigo }}</h2>
+        <small>Indicadores por receta</small>
+      </div>
+      <div>
+        <button type="button" class="btn btn-sm btn-outline-primary" (click)="cargarGeneral()" [disabled]="loadingGeneral">
+          Actualizar
+        </button>
+        <button type="button" class="btn btn-sm btn-light" (click)="vistaLista = false">Volver a receta</button>
+      </div>
+    </div>
+    <div class="general-metrics">
+      <div *ngFor="let item of metricasGeneral" class="metric" [ngClass]="item.tono">
+        <strong>{{ item.valor }}</strong>
+        <span>{{ item.etiqueta }}</span>
+      </div>
+    </div>
+    <div class="general-filters">
+      <input
+        class="form-control"
+        type="search"
+        placeholder="Buscar código o receta"
+        [(ngModel)]="buscarGeneral"
+        (ngModelChange)="paginaGeneral = 1"
+        aria-label="Buscar recetas"
+      />
+      <select class="form-select" [(ngModel)]="filtroGeneral" (ngModelChange)="paginaGeneral = 1" aria-label="Filtrar estado">
+        <option value="">Todos los estados</option>
+        <option
+          *ngFor="let estado of ['CONFIGURADO', 'PENDIENTE', 'DUPLICADO', 'CONFLICTO', 'INVALIDO', 'REVISAR', 'REVISAR_COMPOSICION']"
+          [value]="estado"
+        >
+          {{ etiqueta(estado) }}
+        </option>
+      </select>
+      <select class="form-select" [(ngModel)]="ordenGeneral" aria-label="Ordenar">
+        <option value="codReceta">Código</option>
+        <option value="nomReceta">Nombre</option>
+        <option value="estado">Estado</option>
+      </select>
+    </div>
+    <div class="notice error" *ngIf="errorGeneral">
+      {{ errorGeneral }}
+      <button type="button" (click)="cargarGeneral()">Reintentar</button>
+    </div>
+    <p *ngIf="loadingGeneral">Cargando diagnóstico general…</p>
+    <div class="table-wrap" *ngIf="!loadingGeneral">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Receta</th>
+            <th>Requeridas</th>
+            <th>Configuradas</th>
+            <th>Pendientes</th>
+            <th>Duplicadas</th>
+            <th>Conflictos</th>
+            <th>Inválidas</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of paginaResultados; trackBy: trackGeneral">
+            <td>
+              <strong>{{ row.codReceta }}</strong>
+            </td>
+            <td>{{ row.nomReceta || '—' }}</td>
+            <td>{{ row.lineasRequeridas }}</td>
+            <td>{{ row.configuradas }}</td>
+            <td>{{ row.pendientes }}</td>
+            <td>{{ row.duplicadas }}</td>
+            <td>{{ row.conflictos }}</td>
+            <td>{{ row.invalidas }}</td>
+            <td>
+              <span class="status" [ngClass]="tono(row.estado)">{{ etiqueta(row.estado) }}</span>
+            </td>
+            <td><button class="btn btn-sm btn-outline-primary" type="button" (click)="administrar(row)">Administrar</button></td>
+          </tr>
+          <tr *ngIf="!paginaResultados.length"><td colspan="10" class="empty">No hay resultados.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="pagination">
+      <span>{{ resultadosGeneral.length }} recetas</span>
+      <button type="button" (click)="paginaGeneral = paginaGeneral - 1" [disabled]="paginaGeneral <= 1">Anterior</button>
+      <span>Página {{ paginaGeneral }}</span>
+      <button
+        type="button"
+        (click)="paginaGeneral = paginaGeneral + 1"
+        [disabled]="paginaGeneral * tamanoGeneral >= resultadosGeneral.length"
+      >
+        Siguiente
+      </button>
+    </footer>
+  </section>
+  <div class="modal-backdrop-custom" *ngIf="dialogo" (click)="cerrarDialogo()">
+    <section
+      class="dialog surface"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Administrar almacén de descarga"
+      (click)="$event.stopPropagation()"
+    >
+      <header>
+        <h2>
+          {{
+            dialogo === 'asignar'
+              ? 'Asignar almacén'
+              : dialogo === 'editar'
+                ? 'Modificar asignación'
+                : dialogo === 'eliminar'
+                  ? 'Eliminar asignación'
+                  : 'Regularizar línea'
+          }}
+        </h2>
+        <button type="button" class="close" (click)="cerrarDialogo()" aria-label="Cerrar">×</button>
+      </header>
+      <p class="context">{{ codReceta }} · {{ lista?.codigo }} · {{ fila?.codLinea || 'Línea histórica vacía' }}</p>
+      <div *ngIf="dialogo === 'regularizar'" class="originals">
+        <h3>Configuraciones originales</h3>
+        <div *ngFor="let item of originalesLinea(fila?.codLinea || '')">
+          {{ item.codLinea || '(vacía)' }} → {{ item.codAlmacen || '(vacío)' }} · {{ item.operador || 'Sin operador' }} ·
+          {{ item.cantidadRegistros }} registro(s)
+        </div>
+        <p>Total: {{ registrosLinea(fila?.codLinea || '') }} · Permanecerá una configuración.</p>
+      </div>
+      <div *ngIf="dialogo === 'editar'" class="originals">
+        Original: {{ original?.codLinea || '(vacía)' }} → {{ original?.codAlmacen || '(vacío)' }}
+      </div>
+      <div *ngIf="dialogo === 'eliminar'" class="originals">
+        Se eliminarán todas las coincidencias de {{ original?.codLinea || '(línea vacía)' }} →
+        {{ original?.codAlmacen || '(almacén vacío)' }} ({{ original?.cantidadRegistros }}). Total de registros de la línea:
+        {{ registrosLinea(fila?.codLinea || '') }}.
+      </div>
+      <ng-container *ngIf="dialogo !== 'eliminar'">
+        <label>
+          Línea definitiva
+          <select
+            class="form-select"
+            [(ngModel)]="nuevaLinea"
+            [disabled]="dialogo === 'asignar' || (dialogo === 'editar' && fila?.estado !== 'INVALIDO')"
+          >
+            <option value="">Seleccione una línea</option>
+            <option *ngFor="let item of lineas" [value]="item.codLinea">{{ item.codLinea }} — {{ item.nomLinea }}</option>
+            <option *ngFor="let item of catalogoLineas" [value]="item.CAC02_CodLinea">
+              {{ item.CAC02_CodLinea }} — {{ item.CAC02_LineaProdu }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Almacén definitivo
+          <input class="form-control" type="search" placeholder="Buscar código o descripción" [(ngModel)]="buscarAlmacen" />
+          <select class="form-select" size="5" [(ngModel)]="nuevoAlmacen">
+            <option *ngFor="let item of almacenesFiltrados" [value]="item.CAC05_CodAlmacen">
+              {{ item.CAC05_CodAlmacen }} — {{ item.CAC05_NomAlmacen }}
+            </option>
+          </select>
+        </label>
+        <p class="muted" *ngIf="loadingAlmacenes">Cargando almacenes…</p>
+      </ng-container>
+      <div class="notice error" *ngIf="errorDialogo" role="alert">{{ errorDialogo }}</div>
+      <footer>
+        <button class="btn btn-light" type="button" (click)="cerrarDialogo()" [disabled]="guardando">Cancelar</button>
+        <button
+          class="btn"
+          [ngClass]="dialogo === 'eliminar' ? 'btn-danger' : 'btn-primary'"
+          type="button"
+          (click)="guardar()"
+          [disabled]="guardando || (dialogo !== 'eliminar' && loadingAlmacenes)"
+        >
+          {{
+            guardando
+              ? dialogo === 'eliminar'
+                ? 'Eliminando…'
+                : 'Guardando…'
+              : dialogo === 'eliminar'
+                ? 'Eliminar asignación'
+                : dialogo === 'regularizar'
+                  ? 'Confirmar regularización'
+                  : 'Guardar asignación'
+          }}
+        </button>
+      </footer>
+    </section>
+  </div>
+</div>

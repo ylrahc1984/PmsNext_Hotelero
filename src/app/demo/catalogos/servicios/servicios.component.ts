@@ -1,7 +1,7 @@
 ﻿import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { OperatorFunction } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs/operators';
@@ -17,6 +17,8 @@ import {
   DetalleListaPrecioHotelModel
 } from '../listas-precios/models/detalle-lista-precio-hotel.model';
 
+type ModoBusqueda = 'nombre' | 'ingrediente';
+
 @Component({
   selector: 'app-servicios',
   imports: [CommonModule, SharedModule, FormsModule, RouterModule],
@@ -29,6 +31,8 @@ export class ServiciosComponent implements OnInit {
   isLoading             = false;
 
   filterNombre               = '';
+  modoBusqueda: ModoBusqueda   = 'nombre';
+  ingredienteAplicado         = '';
   filterCategoria            = '';
   filterGrupo                = '';
   filterVisible              = '1';
@@ -65,7 +69,12 @@ export class ServiciosComponent implements OnInit {
   private readonly listaPrecioService = inject(ListaPrecioService);
   private readonly detalleListaPrecioService = inject(DetalleListaPrecioHotelService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private priceListCheckRequestId = 0;
+  private searchRequestId = 0;
+  private modoConsulta: ModoBusqueda = 'nombre';
+  private terminoIngrediente = '';
+  private ingredienteCache: { termino: string; visible: number; data: ServicioUI[] } | null = null;
 
   readonly searchCategorias: OperatorFunction<string, readonly CategoriaOption[]> = (text$) => text$.pipe(
     debounceTime(150),
@@ -141,14 +150,68 @@ export class ServiciosComponent implements OnInit {
   }
 
   ngOnInit() {
+    const q = this.route.snapshot.queryParamMap;
+    this.filterNombre = q.get('nombre') ?? '';
+    this.modoBusqueda = q.get('modo') === 'ingrediente' ? 'ingrediente' : 'nombre';
+    this.terminoIngrediente = q.get('ingrediente')?.trim() ?? '';
+    if (this.terminoIngrediente) {
+      this.modoConsulta = 'ingrediente';
+      this.ingredienteAplicado = this.terminoIngrediente;
+    }
+    this.filterCategoria = q.get('categoria') ?? '';
+    this.filterGrupo = q.get('grupo') ?? '';
+    this.categoriaSearchValue = this.filterCategoria;
+    this.grupoSearchValue = this.filterGrupo;
+    this.filterVisible = q.get('visible') ?? '1';
+    this.currentPage = Math.max(1, Number(q.get('pagina')) || 1);
+    this.pageSize = this.pageSizeOptions.includes(Number(q.get('tamano'))) ? Number(q.get('tamano')) : 10;
     this.loadCategoriaOptions();
     this.loadGrupoOptions();
     this.loadServicios();
   }
 
+  abrirAlmacenesDescarga(servicio: ServicioUI): void {
+    void this.router.navigate([this.baseRoute, 'almacenes-descarga'], {
+      queryParams: {
+        codReceta: servicio.codReceta,
+        nombre: this.filterNombre, categoria: this.filterCategoria, grupo: this.filterGrupo,
+        visible: this.filterVisible, pagina: this.currentPage, tamano: this.pageSize,
+        modo: this.modoBusqueda, ingrediente: this.ingredienteAplicado || null
+      }
+    });
+  }
+
   loadServicios(): void {
+    const requestId = ++this.searchRequestId;
     this.isLoading = true;
     const visible   = Number(this.filterVisible);
+    if (this.modoConsulta === 'ingrediente' && this.terminoIngrediente) {
+      const termino = this.terminoIngrediente;
+      if (this.ingredienteCache?.termino === termino && this.ingredienteCache.visible === visible) {
+        this.servicios = this.ingredienteCache.data;
+        this.ingredienteAplicado = termino;
+        this.applyLocalFilters();
+        this.isLoading = false;
+        return;
+      }
+      this.serviciosService.buscarRecetasPorIngrediente(termino, visible).subscribe({
+        next: (data) => {
+          if (requestId !== this.searchRequestId) return;
+          this.ingredienteCache = { termino, visible, data };
+          this.servicios = data;
+          this.ingredienteAplicado = termino;
+          this.applyLocalFilters();
+          this.isLoading = false;
+        },
+        error: (error) => {
+          if (requestId !== this.searchRequestId) return;
+          console.error('Error al buscar recetas por ingrediente:', error);
+          this.isLoading = false;
+          void Swal.fire({ title: 'Error', text: 'No se pudieron buscar las recetas por ingrediente.', icon: 'error' });
+        }
+      });
+      return;
+    }
     const codGrupo  = this.filterGrupo.trim() || undefined;
     const codCateg  = this.filterCategoria.trim() || undefined;
     const nombre    = this.normalizeNombre(this.filterNombre);
@@ -165,15 +228,18 @@ export class ServiciosComponent implements OnInit {
 
     request.subscribe({
       next: (result) => {
+        if (requestId !== this.searchRequestId) return;
         this.servicios               = result.data ?? [];
         this.totalRegistros          = Number(result.totalRegistros ?? this.servicios.length) || this.servicios.length;
         this.currentPage             = Number(result.paginaActual ?? this.currentPage) || this.currentPage;
         this.pageSize                = Number(result.pageSize ?? this.pageSize) || this.pageSize;
         this.totalPages              = Number(result.totalPages ?? 1) || 1;
+        this.ingredienteAplicado      = '';
         this.applyLocalFilters       ();
         this.isLoading               = false;
       },
       error: (error) => {
+        if (requestId !== this.searchRequestId) return;
         console.error('Error al cargar servicios:', error);
         Swal.fire({
           title: 'Error',
@@ -230,22 +296,50 @@ export class ServiciosComponent implements OnInit {
     const grupo = this.filterGrupo.trim();
     const visible = Number(this.filterVisible);
 
-    this.filteredServicios = this.servicios.filter((item) => {
+    const coincidencias = this.servicios.filter((item) => {
       const matchesCategoria = !categoria || item.codCateg === categoria;
       const matchesGrupo = !grupo || item.codGrupo === grupo;
       const matchesVisible = item.visible === visible;
       return matchesCategoria && matchesGrupo && matchesVisible;
     });
+    if (this.modoConsulta === 'ingrediente' && this.ingredienteAplicado) {
+      this.totalRegistros = coincidencias.length;
+      this.totalPages = Math.max(1, Math.ceil(coincidencias.length / this.pageSize));
+      this.currentPage = Math.min(this.currentPage, this.totalPages);
+      this.filteredServicios = coincidencias.slice((this.currentPage - 1) * this.pageSize, this.currentPage * this.pageSize);
+    } else {
+      this.filteredServicios = coincidencias;
+    }
   }
 
   onBuscar(): void {
     this.filterNombre = this.normalizeNombre(this.filterNombre);
+    this.modoConsulta = this.modoBusqueda;
+    this.terminoIngrediente = this.modoConsulta === 'ingrediente' ? this.filterNombre : '';
+    if (this.modoConsulta === 'ingrediente' && !this.terminoIngrediente) {
+      this.modoConsulta = 'nombre';
+      this.ingredienteAplicado = '';
+    }
+    this.currentPage = 1;
+    this.loadServicios();
+  }
+
+  quitarIngrediente(): void {
+    this.modoBusqueda = 'nombre';
+    this.modoConsulta = 'nombre';
+    this.terminoIngrediente = '';
+    this.ingredienteAplicado = '';
+    this.filterNombre = '';
     this.currentPage = 1;
     this.loadServicios();
   }
 
   onLimpiar(): void {
     this.filterNombre              = '';
+    this.modoBusqueda              = 'nombre';
+    this.modoConsulta              = 'nombre';
+    this.terminoIngrediente        = '';
+    this.ingredienteAplicado       = '';
     this.filterCategoria           = '';
     this.filterGrupo               = '';
     this.categoriaSearchValue      = '';
@@ -562,6 +656,7 @@ export class ServiciosComponent implements OnInit {
             text: 'Servicio eliminado correctamente.',
             icon: 'success'
           });
+          this.ingredienteCache = null;
           this.loadServicios();
         },
         error: (error) => {
@@ -601,6 +696,7 @@ export class ServiciosComponent implements OnInit {
             text: `El servicio se ha ${accionPasada} correctamente.`,
             icon: 'success'
           });
+          this.ingredienteCache = null;
           this.loadServicios();
         },
         error: (error) => {

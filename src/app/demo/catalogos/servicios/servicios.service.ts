@@ -283,6 +283,13 @@ export class ServiciosService {
       .pipe(map((response) => this.mapPagedResponse(response, pageNumber, pageSize)));
   }
 
+  buscarRecetasPorIngrediente(nomProducto: string, visible: number): Observable<ServicioUI[]> {
+    const params = new HttpParams().set('nomProducto', nomProducto.trim()).set('visible', String(visible));
+    return this.http
+      .get<ServicioDto[]>(`${this.apiUrl}/buscar-por-producto`, { params })
+      .pipe(map((response) => (response ?? []).map((item) => this.mapFromApi(item))));
+  }
+
   getServicios(
     visible: number | undefined,
     pageNumber = 1,

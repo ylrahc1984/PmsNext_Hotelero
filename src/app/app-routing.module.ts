@@ -329,6 +329,10 @@ const routes: Routes = [
         loadComponent: () => import('./demo/catalogos/servicios/servicios.component').then((c) => c.ServiciosComponent)
       },
       {
+        path: 'servicios/almacenes-descarga',
+        loadComponent: () => import('./demo/catalogos/servicios/almacenes-descarga-recetas.component').then((c) => c.AlmacenesDescargaRecetasComponent)
+      },
+      {
         path: 'servicios/nuevo',
         loadComponent: () => import('./demo/catalogos/servicios/servicio-form.component').then((c) => c.ServicioFormComponent)
       },
@@ -388,6 +392,12 @@ const routes: Routes = [
           { title: 'Catálogo Comercial' }
         ] },
         loadComponent: () => import('./demo/catalogos/servicios/servicios.component').then((c) => c.ServiciosComponent)
+      },
+      {
+        path: 'configuracion/servicios/almacenes-descarga',
+        canActivate: [ModuleAccessGuard],
+        data: { requiredModules: ['PNTVT'] },
+        loadComponent: () => import('./demo/catalogos/servicios/almacenes-descarga-recetas.component').then((c) => c.AlmacenesDescargaRecetasComponent)
       },
       {
         path: 'configuracion/servicios/nuevo',
@@ -1024,6 +1034,10 @@ const routes: Routes = [
       {
         path: 'servicios',
         loadComponent: () => import('./demo/catalogos/servicios/servicios.component').then((c) => c.ServiciosComponent)
+      },
+      {
+        path: 'servicios/almacenes-descarga',
+        loadComponent: () => import('./demo/catalogos/servicios/almacenes-descarga-recetas.component').then((c) => c.AlmacenesDescargaRecetasComponent)
       },
       {
         path: 'servicios/nuevo',
